@@ -3,13 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Lawn Mower Game 3D — Yard 1</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Patrick+Hand&display=swap" rel="stylesheet">
+<title>Grass Routes</title>
+<style>
+  /* the fonts live next to the game (no calls to Google's servers): Barlow Semi Condensed for printed text, Gochi Hand for handwriting */
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; font-display: swap; src: url('fonts/BarlowSemiCondensed-Medium.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; font-display: swap; src: url('fonts/BarlowSemiCondensed-SemiBold.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 800; font-display: swap; src: url('fonts/BarlowSemiCondensed-ExtraBold.woff2') format('woff2'); }
+  @font-face { font-family: 'Gochi Hand'; font-weight: 400; font-display: swap; src: url('fonts/GochiHand-Regular.woff2') format('woff2'); }
+</style>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d8ff;
-    font-family: Fredoka, "Trebuchet MS", sans-serif; touch-action: none; user-select: none; }
+    font-family: "Barlow Semi Condensed", "Arial Narrow", sans-serif; touch-action: none; user-select: none; }
   #view { display: block; width: 100%; height: 100%; }
 
   /* ---- top bar ---- */
@@ -123,13 +127,17 @@
   #pauseCard .btns { flex-wrap: wrap; gap: 12px; }
   #pauseCard .small { margin-top: 10px; }
 
+  /* ---- little hand-drawn icons ---- */
+  .ic { width: 1.05em; height: 1.05em; vertical-align: -0.17em; fill: none; stroke: currentColor; stroke-width: 2.1;
+        stroke-linecap: round; stroke-linejoin: round; display: inline-block; flex: none; }
+  button .ic { margin-right: 0.18em; } button .ic:only-child { margin: 0; }
   /* ---- phone held upright: ask to turn it sideways ---- */
   #rotateMsg { display: none; }
   @media (orientation: portrait) and (pointer: coarse) {
     #rotateMsg { display: flex; position: fixed; inset: 0; z-index: 50; flex-direction: column; align-items: center;
       justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #e8f5e0; font-size: 20px;
       background: rgba(22, 33, 15, 0.97); }
-    #rotateMsg .phone { font-size: 64px; animation: turnme 1.6s ease-in-out infinite; }
+  #rotateMsg .phone { font-size: 64px; animation: turnme 1.6s ease-in-out infinite; }
     #rotateMsg small { font-size: 14px; color: #ffe9a3; }
   }
   @keyframes turnme { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
@@ -205,7 +213,7 @@
      (These rules come last, so they win over the older styles above.)
      ===================================================================== */
   :root { --paper: #f6eed6; --paper2: #efe4c4; --ink: #2a2a33; --pencil: #6b6457; --red: #b3261e; --green: #2f6f22;
-          --hand: 'Patrick Hand', 'Comic Sans MS', cursive; }
+          --hand: 'Gochi Hand', 'Comic Sans MS', cursive; --print: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; }
   /* the top bar: a clipboard with lined paper and a metal clip */
   #hud { background: repeating-linear-gradient(0deg, transparent 0 15px, rgba(80,110,160,.16) 15px 16px), linear-gradient(var(--paper), var(--paper2));
     color: var(--ink); font-family: var(--hand); font-size: 21px;
@@ -248,6 +256,13 @@
     background: repeating-linear-gradient(0deg, transparent 0 25px, rgba(80,110,160,.14) 25px 26px), linear-gradient(var(--paper), var(--paper2));
     box-shadow: 0 0 0 7px #a07a46, 0 0 0 9px #6e5230, 0 10px 30px rgba(0,0,0,.5); }
   .card h1 { font-weight: 400; font-size: 30px; }
+  #hud button, #style, #timer, .edBtns button { white-space: nowrap; }
+  .pedal { font-family: var(--print) !important; font-weight: 800 !important; letter-spacing: 1px; }
+  /* like a real form: printed text, with the things that change written in by hand */
+  .card p, .card .note, .card li, .card .sub2, .card small, .card .hint, .card .selbox, #editor .hint, #editor .selbox, #help { font-family: var(--print); font-weight: 500; }
+  .card p, .card .note, .card li { font-size: 0.92em; line-height: 1.35; }
+  #hub h2, #title h2 { font-family: var(--print); font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
+  #hub h2 { font-size: 15px; }
   .card p { font-size: 17px; }
   .card .small, .tiltnote { color: var(--pencil); font-size: 15px; }
   .card button.big { background: #dff0c8; font-size: 22px; }
@@ -285,8 +300,14 @@
   /* ---- the title screen ---- */
   body.intitle #hub { display: none !important; }
   #title { min-width: 380px; max-width: 560px; padding: 22px 34px 24px; max-height: calc(100vh - 60px); overflow-y: auto; box-sizing: border-box; }
-  #title .gameTitle { font-size: 58px; line-height: 0.95; margin: 6px 0 2px; transform: rotate(-2deg); color: var(--green);
-    text-shadow: 2px 2px 0 rgba(0,0,0,0.12); }
+  /* the logo: tall printed letters with mowed stripes running through them */
+  #title .gameTitle { font-family: var(--print); font-weight: 800; font-size: 66px; line-height: 0.9; letter-spacing: 1px;
+    margin: 4px 0 0; text-transform: uppercase; color: #3f7d2c;
+    background: repeating-linear-gradient(100deg, #3c7a2a 0 9px, #5f9c42 9px 18px); -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px #234d18; }
+  #title .route { display: block; width: 78%; height: 26px; margin: 2px auto 0; }
+  #title .route path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 5.5; }
+  #title .route circle { fill: var(--red); }
   #title .tag { font-size: 21px; color: var(--pencil); margin-bottom: 4px; }
   #title .stripes { height: 14px; margin: 8px auto 2px; width: 70%; border-radius: 3px;
     background: repeating-linear-gradient(90deg, #6aa84f 0 22px, #8cc66d 22px 44px); }
@@ -392,21 +413,21 @@
 
 <div id="hud">
   <div class="bar"><div id="cutFill"></div><div id="cutTxt">0% cut</div></div>
-  <div class="fuel">⛽<div class="fbar"><div id="fuelFill"></div></div></div>
-  <div id="timer">⏱ 0.0s</div>
+  <div class="fuel"><i data-ic="gas"></i><div class="fbar"><div id="fuelFill"></div></div></div>
+  <div id="timer"><i data-ic="clock"></i> <span id="timerTxt">0.0s</span></div>
   <div id="medalNext"><span id="medalIcon" class="medal gold"></span><span id="medalTxt"></span></div>
   <div id="style">★ 0</div>
   <div id="combo"></div>
   <div id="stripe" title="Clean stripe building up"><div id="stripeFill"></div><span>STRIPE</span></div>
   <div id="ghostDelta"></div>
   <div class="spacer"></div>
-  <button id="ctrlBtn" class="quiet hidden">🎮<span class="lbl"></span></button>
+  <button id="ctrlBtn" class="quiet hidden"><i data-ic="pad"></i><span class="lbl"></span></button>
   <button id="levelBtn" class="quiet hidden">⟲ Level</button>
-  <button id="toolBtn" class="hidden" title="Swap mower / trimmer (T)">🌿 Trimmer</button>
+  <button id="toolBtn" class="hidden" title="Swap mower / trimmer (T)"><i data-ic="trim"></i> Trimmer</button>
   <button id="altBtn" class="hidden" title="Swap mowers at the trailer (Y)">⇄ Push mower</button>
-  <button id="pauseBtn" class="quiet" title="Pause (P)">⏸</button>
-  <button id="hubBtn" class="quiet" title="Clipboard (Esc)">📋</button>
-  <button id="camBtn" class="quiet">🎥</button>
+  <button id="pauseBtn" class="quiet" title="Pause (P)"><i data-ic="pause"></i></button>
+  <button id="hubBtn" class="quiet" title="Clipboard (Esc)"><i data-ic="board"></i></button>
+  <button id="camBtn" class="quiet"><i data-ic="cam"></i></button>
   <button id="finishBtn">Finish ✓</button>
 </div>
 
@@ -421,14 +442,14 @@
 <div id="intro" class="card"></div>
 <div id="results" class="card hidden"></div>
 <div id="pauseCard" class="card hidden"></div>
-<div id="rotateMsg"><div class="phone">📱</div>Turn your phone sideways to mow<small>The game pauses until you do</small></div>
+<div id="rotateMsg"><div class="phone"><i data-ic="phone"></i></div>Turn your phone sideways to mow<small>The game pauses until you do</small></div>
 <div id="hub" class="card hidden"></div>
 <div id="title" class="card hidden"></div>
 <div id="editor" class="hidden">
   <div id="edPlanWrap"><canvas id="edPlan"></canvas><div id="edMsg"></div></div>
   <div id="edSide">
     <div id="edPanel"></div>
-    <div class="edBtns"><button id="edPlayBtn" class="big">▶ Mow it!</button><button id="edShareBtn">🔗 Share</button><button id="edBack" class="quiet">← My yards</button></div>
+    <div class="edBtns"><button id="edPlayBtn" class="big">▶ Mow it!</button><button id="edShareBtn"><i data-ic="link"></i> Share</button><button id="edBack" class="quiet">← My yards</button></div>
   </div>
 </div>
 <div id="flash"></div>
@@ -436,6 +457,33 @@
 <div id="pops"></div>
 
 <script type="module">
+// ---- little hand-drawn icons (instead of emoji) ----
+const ICONS = {
+  gas: 'M5 21V5.5A2.4 2.4 0 0 1 7.4 3h5.3a2.3 2.3 0 0 1 2.3 2.4V21M3.5 21h13M7.5 8.5h5.2M15 9.5l3 2.2v6.5a1.5 1.5 0 0 0 3 .1V8.3l-3.2-3.1',
+  clock: 'M12 21.2a8 8 0 1 0-.1 0zM12 9v4.3l3 1.8M9.8 2.6h4.6',
+  pause: 'M9 5.2v13.7M15.1 5v14',
+  board: 'M8.3 3.6h7.5v3.3H8.3zM6.2 5H5.1a1.1 1.1 0 0 0-1.1 1.1v13.8A1.1 1.1 0 0 0 5.1 21h13.8a1.1 1.1 0 0 0 1.1-1.1V6.1A1.1 1.1 0 0 0 18.9 5h-1.1M8 12.2h8.1M8 16.1h5.2',
+  cam: 'M3 8.2h3.2l2-3h7.6l2 3H21v11H3zM12 17a3.5 3.5 0 1 0-.1 0z',
+  trim: 'M4.5 20.5c2-5 2-9.2.8-13.3M9.2 20.5c-.2-5 1-9.3 4-14.2M14 20.5c1-4 3.2-7.3 7-9.2M2 20.6h20',
+  mower: 'M4 16.6h11.2l2-4.7H7zM7.4 11.8 4.2 4M2.8 4.1h3M7 20.3a1.8 1.8 0 1 0-.1 0zM14.2 20.3a1.8 1.8 0 1 0-.1 0z',
+  sound: 'M4 9.8h3.1l5-4v12.5l-5-4H4zM16 9c1.5 1.6 1.5 4.6 0 6.2M18.9 6.6c3.1 3 3.1 7.8 0 10.9',
+  mute: 'M4 9.8h3.1l5-4v12.5l-5-4H4zM16 9.2l5 5.7M21 9.2l-5 5.7',
+  link: 'M10 14.1a4 4 0 0 0 5.9.1l3-3a4.1 4.1 0 0 0-5.9-5.8l-1 1M14 9.9a4 4 0 0 0-5.9-.1l-3 3a4.1 4.1 0 0 0 5.9 5.8l1-1',
+  pencil: 'M4.1 19.9 5 15 16.2 3.9l3.9 3.9L8.9 19zM14 6.1l3.9 3.9',
+  trash: 'M4 7h16M9.1 7V4.1h5.8V7M6.1 7l1 13h9.8l1-13',
+  phone: 'M8.6 2.2h6.8a1.6 1.6 0 0 1 1.6 1.6v16.4a1.6 1.6 0 0 1-1.6 1.6H8.6A1.6 1.6 0 0 1 7 20.2V3.8a1.6 1.6 0 0 1 1.6-1.6zM11 18.3h2',
+  lock: 'M5.2 11h13.6v10H5.2zM8.2 11V7.4a3.8 3.8 0 0 1 7.6 0V11',
+  rain: 'M7.2 14.8a4 4 0 0 1-.2-8 5.2 5.2 0 0 1 9.8-1A3.5 3.5 0 0 1 17 14.8zM8.2 18l-1 3M12.2 18l-1 3M16.2 18l-1 3',
+  sun: 'M12 16.1a4 4 0 1 0-.1 0zM12 2v2.8M12 19.2V22M2 12h2.8M19.2 12H22M4.9 4.9l2 2M17.1 17.1l2 2M4.9 19.1l2-2M17.1 6.9l2-2',
+  home: 'M3 11.2 12 4l9 7.2M5.1 9.8V20h13.8V9.8M10 20v-6h4v6',
+  chat: 'M4 5h16v11.2H9.2L4 20.1z',
+  pad: 'M6.4 8.6h11.2a4.3 4.3 0 0 1 .3 8.6c-2.1 0-3-2-5.9-2s-3.8 2-5.9 2a4.3 4.3 0 0 1 .3-8.6zM8.3 11.2v3.6M6.5 13h3.6M15.6 12.2h.1M17.4 13.8h.1',
+  share: 'M12 3.2v11.6M7.2 7.9 12 3.1l4.8 4.8M5 13.8V20h14v-6.2',
+  person: 'M12 10.2a3.2 3.2 0 1 0-.1 0zM5.6 21c.2-4.2 3-7 6.4-7s6.2 2.8 6.4 7'
+};
+const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+function fillIcons(root = document) { root.querySelectorAll('i[data-ic]').forEach(i => { i.outerHTML = ic(i.dataset.ic); }); }
+fillIcons();
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -656,7 +704,7 @@ const BRANDS = {
   hollis:   { name: 'HOLLIS & PIKE', tagline: 'Built to outlast you',  font: 'bold italic 60px Georgia, "Times New Roman", serif', fg: '#f1e4c3', bg: '#5a1d24' },
   sprigg:   { name: 'SPRIGG',        tagline: 'Cheap and cheerful',    font: '900 66px "Trebuchet MS", Arial, sans-serif', fg: '#ffffff', bg: null },
   badger:   { name: 'BADGERLINE',    tagline: 'Commercial since 1971', font: '900 62px Impact, "Arial Black", sans-serif', fg: '#c6ef3a', bg: '#1d2329' },
-  meadow:   { name: 'Meadowfield',   tagline: 'Sunday-morning easy',   font: '600 70px Fredoka, "Trebuchet MS", sans-serif', fg: '#ffffff', bg: null },
+  meadow:   { name: 'Meadowfield',   tagline: 'Sunday-morning easy',   font: '800 74px "Barlow Semi Condensed", "Arial Narrow", sans-serif', fg: '#ffffff', bg: null },
   ironhorn: { name: 'IRONHORN',      tagline: 'Stand tall. Mow fast.', font: '900 64px Impact, "Arial Black", sans-serif', fg: '#f2d27a', bg: '#10302e' },
   kestrel:  { name: 'KESTREL',       tagline: 'Turns on a dime',       font: 'bold italic 64px "Arial Black", Arial, sans-serif', fg: '#f2b632', bg: null },
 };
@@ -2780,7 +2828,7 @@ function swapMowers() {
   const dm = driveMesh(); dm.position.y = 0; dm.userData.worker.visible = true;
   placeModel(dm, m.x, m.y, m.rot);
   SFX.setProfile(activeMower().id);
-  pop(m.x, m.y, toWalk ? `Push mower! Good for the tight spots` : `🚜 Back on the ${shortName(currentMower()).toLowerCase()}`, '#c6f0a8', 20);
+  pop(m.x, m.y, toWalk ? `Push mower! Good for the tight spots` : `Back on the ${shortName(currentMower()).toLowerCase()}`, '#c6f0a8', 20);
   G.throttle = 0;
   SFX.pull(); buzz(30);
 }
@@ -3314,7 +3362,7 @@ const medalT = { gold: 0, silver: 0, bronze: 0 };
 // Throw away the old customer's yard and build a new one
 function loadYard(id) {
   YARD = typeof id === 'object' ? id : (YARDS.find(y => y.id === id) || YARDS[0]);   // (an object = a yard from the editor)
-  document.title = `Lawn Mower Game 3D — ${YARD.name}`;
+  document.title = `Grass Routes — ${YARD.name}`;
   // 0. the yard's size: everything that depends on it gets resized
   YARD_W = YARD.w || 640; YARD_H = YARD.h || 448;
   COLS = YARD_W / CELL; ROWS = YARD_H / CELL;
@@ -3541,7 +3589,7 @@ function toggleCamera() {
   pop(G.mower.x, G.mower.y, camMode === 'turning' ? 'Camera: turns with you' : 'Camera: always faces north', '#e8f5e0');
 }
 function updateCamButton() {
-  document.getElementById('camBtn').innerHTML = '🎥<span class="lbl"> ' + (camMode === 'turning' ? 'Turns with mower (C)' : 'Fixed view (C)') + '</span>';
+  document.getElementById('camBtn').innerHTML = ic('cam') + '<span class="lbl"> ' + (camMode === 'turning' ? 'Turns with mower (C)' : 'Fixed view (C)') + '</span>';
 }
 const clickBtn = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
 clickBtn('camBtn', toggleCamera);
@@ -3852,7 +3900,7 @@ function frame(now) {
 }
 
 // =====================================================================
-//  PAUSE — the ⏸ button or P. The game also pauses by itself when you
+//  PAUSE — the button or P. The game also pauses by itself when you
 //  switch apps, get a call, lock the phone, or hold the phone upright.
 // =====================================================================
 const PAUSE = { on: false, drawn: 0 };
@@ -3869,17 +3917,17 @@ function pauseGame() {
   document.body.classList.add('paused');
   const locked = RUN.paid && !RUN.watch;   // paid jobs: no do-overs, no leaving halfway
   const card = $('pauseCard');
-  card.innerHTML = `<h1>⏸ Paused</h1>
+  card.innerHTML = `<h1>Paused</h1>
     <p>The clock is stopped at <b>${G.elapsed.toFixed(1)}s</b>.</p>
     <div class="btns">
       <button id="resumeBtn" class="big">▶ Keep mowing</button>
-      <button id="pSoundBtn" class="quiet">${SFX.on ? '🔊 Sound on' : '🔇 Sound off'}</button>
-      ${locked ? '' : '<button id="pRestartBtn" class="quiet">⟲ Start yard over</button><button id="pHubBtn" class="quiet">📋 Clipboard</button>'}
+      <button id="pSoundBtn" class="quiet">${SFX.on ? ic('sound') + ' Sound on' : ic('mute') + ' Sound off'}</button>
+      ${locked ? '' : '<button id="pRestartBtn" class="quiet">⟲ Start yard over</button><button id="pHubBtn" class="quiet">' + ic('board') + ' Clipboard</button>'}
     </div>
     ${locked ? '<div class="small">Paid job — finish it to get paid.</div>' : ''}`;
   card.classList.remove('hidden');
   clickBtn('resumeBtn', resumeGame);
-  clickBtn('pSoundBtn', () => { SFX.toggle(); if (SFX.ctx) SFX.ctx.suspend(); $('pSoundBtn').textContent = SFX.on ? '🔊 Sound on' : '🔇 Sound off'; });
+  clickBtn('pSoundBtn', () => { SFX.toggle(); if (SFX.ctx) SFX.ctx.suspend(); $('pSoundBtn').innerHTML = SFX.on ? ic('sound') + ' Sound on' : ic('mute') + ' Sound off'; });
   if (!locked) {
     clickBtn('pRestartBtn', () => { resumeGame(); newRun(); });
     clickBtn('pHubBtn', () => { resumeGame(); showHub(); });
@@ -4058,7 +4106,7 @@ function update(dt) {
     G.mowDoneAt = G.elapsed;
     if (edgesLeft > 0) {
       SFX.chime(3); flash('gold');
-      pop(m.x, m.y, 'Lawn mowed! 🌿 Trim the edges for a big tip — or tap Finish', '#fff3a0', 20);
+      pop(m.x, m.y, 'Lawn mowed! Trim the edges for a big tip — or tap Finish', '#fff3a0', 20);
     }
   }
   if (G.cutCount >= grassTotal && edgesLeft <= 0) finish();
@@ -4076,7 +4124,7 @@ function updateSwap() {
   if (z) { swapRing.position.set(z.x, 2.5, z.y); swapRing.material.opacity = nearSwap() ? 0.6 + 0.25 * Math.sin(performance.now() / 150) : 0.25; }
   const b = $('toolBtn');
   b.classList.toggle('hidden', !(show && nearSwap()));
-  b.textContent = G.trimming ? '🚜 Mower' : '🌿 Trimmer';
+  b.innerHTML = G.trimming ? ic('mower') + ' Mower' : ic('trim') + ' Trimmer';
   const a = $('altBtn');
   a.classList.toggle('hidden', !(show && G.alt && !G.trimming && nearSwap()));
   if (G.alt) a.textContent = '⇄ ' + (G.tool === 'walk' ? shortName(currentMower()) : 'Push mower');
@@ -4100,7 +4148,7 @@ function toggleTool() {
     driveMesh().userData.worker.visible = false;   // he got off the mower
     SFX.setProfile('trimmer');
     G.hunting = true;   // the arrow now points at the edges
-    pop(m.x, m.y, `🌿 Trimmer! ${G.trimTotal - G.trimCount} edge spots to trim`, '#c6f0a8', 20);
+    pop(m.x, m.y, `Trimmer! ${G.trimTotal - G.trimCount} edge spots to trim`, '#c6f0a8', 20);
   } else {
     Object.assign(MOWER, G.savedSpec);
     Object.assign(m, G.parked);
@@ -4109,7 +4157,7 @@ function toggleTool() {
     driveMesh().userData.worker.visible = true;
     SFX.setProfile(activeMower().id);
     G.hunting = G.cutCount / grassTotal >= 0.95;
-    pop(m.x, m.y, '🚜 Back on the mower', '#c6f0a8', 18);
+    pop(m.x, m.y, 'Back on the mower', '#c6f0a8', 18);
   }
   G.throttle = 0;
   SFX.pull(); buzz(30);
@@ -4449,7 +4497,7 @@ function updateHud() {
   fuel.style.width = (ff * 100) + '%';
   fuel.style.background = ff > 0.5 ? '#8fd16a' : ff > 0.2 ? '#f2c94c' : '#ff5c4a';
   fuel.classList.toggle('low', ff <= 0.2);
-  $('timer').textContent = `⏱ ${G.elapsed.toFixed(1)}s`;
+  $('timerTxt').textContent = `${G.elapsed.toFixed(1)}s`;
   const t = G.elapsed;
   const next = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : t <= medalT.bronze ? 'bronze' : 'none';
   $('medalIcon').className = 'medal ' + next;
@@ -4468,7 +4516,7 @@ function updateHud() {
   const gd = $('ghostDelta');
   if (G.ghostCut !== null && G.started && !G.finished) {
     const d = (f - G.ghostCut) * 100;
-    gd.textContent = Math.abs(d) < 0.5 ? '👻 even' : d > 0 ? `👻 ▲${d.toFixed(0)}%` : `👻 ▼${(-d).toFixed(0)}%`;
+    gd.textContent = Math.abs(d) < 0.5 ? 'even with lesson 1' : d > 0 ? `▲${d.toFixed(0)}% vs lesson 1` : `▼${(-d).toFixed(0)}% vs lesson 1`;
     gd.className = Math.abs(d) < 0.5 ? '' : d > 0 ? 'ahead' : 'behind';
   } else gd.textContent = '';
 }
@@ -4498,11 +4546,11 @@ function showIntro() {
     <div class="medals">
       ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${medalT[k]}s</span>`).join('')}
     </div>
-    ${RUN.lesson && G.ghostData ? `<p style="color:#2f6fae">👻 The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
+    ${RUN.lesson && G.ghostData ? `<p style="color:#2f6fae">The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
     ${isPhone
-      ? `<p>Straight stripes earn tips · chain them for a combo · don't overlap · watch your gas ⛽</p>`
+      ? `<p>Straight stripes earn tips · chain them for a combo · don't overlap · watch your gas </p>`
       : `<p>Long, straight stripes on uncut grass earn tips.<br>Do them in a row for a combo!<br>
-         Don't drive over cut grass too long, and watch your gas ⛽</p>`}
+         Don't drive over cut grass too long, and watch your gas </p>`}
     ${isPhone ? `<p class="small">${{ auto: 'Nudge forward to go', tilt: 'Tilt away from you to go', touch: 'Hold GO to start' }[ctrl.mode]} · tap here to close</p>`
     : `<p class="small">Drive to start · C switches the camera · M = sound on/off</p>`}`;
   el.classList.remove('hidden');
@@ -4583,7 +4631,7 @@ function finish(reason) {
     if (stars) bizLines.push(`<span style="color:#ffe9a3">+${stars} ★ reputation</span> (you have ${career.rep} ★)`);
     else bizLines.push(`<span style="color:#ffab7a">No ★ — cut at least ${Math.round(BIZ.starCut * 100)}% to earn reputation</span>`);
     if (RUN.lesson) bizLines.push(recordLesson(RUN.lesson, cut, t));
-    news = checkUnlocks().map(y => `<div class="note" style="text-align:left">📞 <b>New customer: ${y.name}!</b> ${y.story}</div>`).join('');
+    news = checkUnlocks().map(y => `<div class="note" style="text-align:left"><b>New customer: ${y.name}!</b> ${y.story}</div>`).join('');
     saveCareer();
   }
 
@@ -4592,14 +4640,14 @@ function finish(reason) {
   const lines = [
     `Time: ${t.toFixed(1)}s &nbsp;·&nbsp; Cut: ${pct(cut)} &nbsp;·&nbsp; Skipped: ${pct(1 - cut)}`,
     `Clean stripes: ${G.cleanStripes} &nbsp;·&nbsp; Best combo: ×${G.bestCombo}`,
-    G.trimTotal ? `🌿 Edges trimmed: ${Math.round(trimFrac * 100)}%${trimFrac < 1 ? ` (all of them earns a ${money(YARD.pay * BIZ.trimTip)} tip)` : ' — perfect edges!'}` : '',
+    G.trimTotal ? `Edges trimmed: ${Math.round(trimFrac * 100)}%${trimFrac < 1 ? ` (all of them earns a ${money(YARD.pay * BIZ.trimTip)} tip)` : ' — perfect edges!'}` : '',
     `Overlap: ${Math.round(G.wasted / Math.max(1, G.distance) * 100)}% of your driving was over cut grass`,
     RUN.paid
       ? `Paid ${money(pay)}${RUN.payFactor < 1 ? ` (grass was overgrown: ${Math.round(RUN.payFactor * 100)}%)` : ''}`
         + (payRate < 1 ? ` (${Math.round(payRate * 100)}% — you missed spots)` : '')
         + (bonus - firstTip - trimTip ? ` + medal bonus ${money(bonus - firstTip - trimTip)}` : '')
         + (firstTip ? ` + first-job tip ${money(firstTip)}` : '')
-        + (trimTip ? ` + 🌿 trim tip ${money(trimTip)}` : '')
+        + (trimTip ? ` + trim tip ${money(trimTip)}` : '')
         + ` + tips ${money(tips)} = <b id="payTotal" style="color:#9be37a">$0.00</b>`
       : `Practice — a paid job would have earned ${money(total)}`,
     ...bizLines,
@@ -4613,10 +4661,10 @@ function finish(reason) {
     <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
     <p>${lines.join('<br>')}</p>${news}
     <div class="btns">${RUN.paid
-      ? `<button id="hubBtn2">📋 Back to the clipboard</button>`
-      : YARD.custom ? `<button id="againBtn">Mow again</button><button id="editBtn2">✏️ Edit this yard</button><button id="shareBtn2">🔗 Share</button>`
-      : `<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">📋 Clipboard</button>`}
-      <button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">💬 Feedback</button></div>`;
+      ? `<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`
+      : YARD.custom ? `<button id="againBtn">Mow again</button><button id="editBtn2">${ic('pencil')} Edit this yard</button><button id="shareBtn2">${ic('link')} Share</button>`
+      : `<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}
+      <button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">${ic('chat')} Feedback</button></div>`;
   el.classList.remove('hidden');
   if (!RUN.paid) clickBtn('againBtn', newRun);
   if (YARD.custom) {
@@ -4674,7 +4722,7 @@ function loadCareer() {
       c.wearOf = { walk30: Math.min(40, (c.wearOf || {})[c.mower] || 15) };
       c.tank = Math.min(c.tank || 0, MOWERS[0].tank);
       c.v = 2;
-      (c.notes = c.notes || []).push('🚜 <b>New mowers in the shop!</b> Dad found his old 30" mower for you, and the mowers you had bought were sold back for what you paid.');
+      (c.notes = c.notes || []).push('<b>New mowers in the shop!</b> Dad found his old 30" mower for you, and the mowers you had bought were sold back for what you paid.');
     }
     if (c && c.v === 2) return c;
   } catch (e) {}
@@ -4687,7 +4735,7 @@ for (const [hid, h] of Object.entries(career.helpers)) {
   for (const [yid, L] of Object.entries(h.lessons || {})) {
     if (mowerById(L.mower || 'walk30').deck > max) {
       delete h.lessons[yid];
-      (career.notes = career.notes || []).push(`🧑‍🏫 New rule: helpers start on Dad's 30" mower and move up with experience. ${HELPERS.find(v => v.id === hid).name}'s lessons on ${YARDS.find(y => y.id === yid).name}'s yard were on a bigger mower, so you'll need to teach that yard again.`);
+      (career.notes = career.notes || []).push(`New rule: helpers start on Dad's 30" mower and move up with experience. ${HELPERS.find(v => v.id === hid).name}'s lessons on ${YARDS.find(y => y.id === yid).name}'s yard were on a bigger mower, so you'll need to teach that yard again.`);
     }
   }
 }
@@ -4766,7 +4814,7 @@ function openFeedback(where) {
 const lessonGhostKey = (hid, yid) => `lmg3d_lessonghost_${hid}_${yid}`;
 function recordLesson(hid, cut, t) {
   const h = career.helpers[hid], name = HELPERS.find(v => v.id === hid).name, need = HELP.lessonsNeeded;
-  if (cut < HELP.lessonCut) return `🧑‍🏫 ${name} got confused by all the missed spots — a lesson only counts if you cut at least ${Math.round(HELP.lessonCut * 100)}%.`;
+  if (cut < HELP.lessonCut) return `${name} got confused by all the missed spots — a lesson only counts if you cut at least ${Math.round(HELP.lessonCut * 100)}%.`;
   const L = h.lessons[YARD.id] || { n: 0, cut: 0, time: 1e9 };
   L.n++;
   const route = [];
@@ -4777,8 +4825,8 @@ function recordLesson(hid, cut, t) {
     try { localStorage.setItem(lessonGhostKey(hid, YARD.id), JSON.stringify(G.rec)); } catch (e) {}
   }
   h.lessons[YARD.id] = L;
-  return L.n >= need ? `🧑‍🏫 ${name} watched closely. <b>${name} can mow ${YARD.name}'s yard alone now!</b> Send them from the clipboard.`
-                     : `🧑‍🏫 Lesson ${L.n} of ${need}: ${name} is learning ${YARD.name}'s yard.`;
+  return L.n >= need ? `${name} watched closely. <b>${name} can mow ${YARD.name}'s yard alone now!</b> Send them from the clipboard.`
+                     : `Lesson ${L.n} of ${need}: ${name} is learning ${YARD.name}'s yard.`;
 }
 
 // =====================================================================
@@ -4869,7 +4917,7 @@ function runHelperJob(hid, yid) {
   if (stalled) notes.push(`the mower stalled — it took a while to restart it (tune-up?)`);
   if (ranOut) notes.push(`<span class="warn">ran out of gas before finishing — fill up your gas can!</span>`);
   if (lessonM.deck > mw.deck + 1) notes.push(`you taught with a wider mower than ${hd.name} has, so the stripes didn't quite meet`);
-  if (promoted) notes.push(`<span class="good">🎉 ${hd.name} has enough experience to use mowers up to ${promoted}" now!</span>`);
+  if (promoted) notes.push(`<span class="good">${hd.name} has enough experience to use mowers up to ${promoted}" now!</span>`);
   lastHelperRun = { hid, yid, path: path.map(([x, y]) => [Math.round(x), Math.round(y)]), mower: mw.id,
     report: { hd, y, cut, pay, tip, share, plan: h.plan, notes, repChange, err, jobs: h.jobs[yid], mower: mw } };
   showHelperReport(lastHelperRun.report);
@@ -4879,7 +4927,7 @@ function showHelperReport(r) {
   document.body.classList.add('inhub');
   $('hub').classList.add('hidden');
   const money = (v) => '$' + v.toFixed(2), pct = (r.cut * 100).toFixed(1);
-  const grade = r.cut >= BIZ.fullPayCut ? '😀 Great job!' : r.cut >= BIZ.okPayCut ? '🙂 Not bad (85% pay)' : '😬 Needs more practice (half pay)';
+  const grade = r.cut >= BIZ.fullPayCut ? 'Great job!' : r.cut >= BIZ.okPayCut ? 'Not bad (85% pay)' : 'Needs more practice (half pay)';
   const el = $('results');
   el.innerHTML = `
     <div class="head"><h1>${r.hd.name} mowed ${r.y.name}'s yard</h1></div>
@@ -4890,7 +4938,7 @@ function showHelperReport(r) {
                            : `${r.hd.name} is on a daily wage ($${HELP.wage}/day), so <b style="color:#9be37a">you keep all ${money(r.pay + r.tip)}</b>`}<br>
       ${r.repChange > 0 ? '<span style="color:#ffe9a3">+1 ★ — the customer was impressed</span>' : r.repChange < 0 ? '<span class="warn">−1 ★ — the customer complained</span>' : ''}<br>
       <span style="color:#c9dcbf">Jobs on this yard: ${r.jobs} · fewer mistakes each time</span></p>
-    <div class="btns"><button id="watchBtn">▶ Watch ${r.hd.name}'s run</button><button id="hubBtn2" class="quiet">📋 Back to the clipboard</button></div>`;
+    <div class="btns"><button id="watchBtn">▶ Watch ${r.hd.name}'s run</button><button id="hubBtn2" class="quiet">${ic('board')} Back to the clipboard</button></div>`;
   el.classList.remove('hidden');
   clickBtn('watchBtn', startWatch);
   clickBtn('hubBtn2', showHub);
@@ -5022,7 +5070,7 @@ function showHub() {
   const notes = [];
   if (!c.seen.welcome) {
     c.seen.welcome = true;
-    notes.push(`👋 <b>Welcome to your summer job!</b> ${YARDS[0].story}<br>
+    notes.push(`<b>Welcome to your summer job!</b> ${YARDS[0].story}<br>
       Lawns need ${BIZ.readyDays} days to grow back. You can do ${BIZ.jobsPerDay} jobs a day. Good jobs earn ★ reputation,
       and word gets around — new neighbors will call. Keep gas in your can and your mower tuned up!`);
   }
@@ -5030,12 +5078,12 @@ function showHub() {
   // nearly broke and out of gas? Mom helps out
   if (c.money < BIZ.gasPrice && c.gasCan + c.tank < 0.3) {
     c.gasCan += 1;
-    notes.push('⛽ Mom put a liter of gas in your can. "Pay me back when you\'re rich!"');
+    notes.push('Mom put a liter of gas in your can. "Pay me back when you\'re rich!"');
   }
-  for (const y of checkUnlocks()) notes.push(`📞 <b>New customer: ${y.name}!</b> ${y.story}`);
-  if (wet) notes.push('🌧️ <b>It\'s raining.</b> Nobody wants their lawn mowed in the rain. The grass keeps growing, though! Go shopping, practice, or skip to tomorrow.');
-  else if (left <= 0) notes.push('🌇 That\'s enough work for today. Tap <b>Next day</b> to rest — the grass will keep growing overnight.');
-  if (c.gasCan + c.tank < mw.tank * 0.6) notes.push('⛽ You\'re low on gas — fill up your gas can before your next job.');
+  for (const y of checkUnlocks()) notes.push(`<b>New customer: ${y.name}!</b> ${y.story}`);
+  if (wet) notes.push('<b>It\'s raining.</b> Nobody wants their lawn mowed in the rain. The grass keeps growing, though! Go shopping, practice, or skip to tomorrow.');
+  else if (left <= 0) notes.push('That\'s enough work for today. Tap <b>Next day</b> to rest — the grass will keep growing overnight.');
+  if (c.gasCan + c.tank < mw.tank * 0.6) notes.push('You\'re low on gas — fill up your gas can before your next job.');
 
   // jobs
   const jobRows = [];
@@ -5045,7 +5093,7 @@ function showHub() {
     const bestTxt = best && best.time && (best.cut || 0) >= 0.95
       ? ` · best ${best.time.toFixed(1)}s <span class="medal ${best.medal || 'none'}" style="width:11px;height:11px"></span>` : '';
     if (!c.unlocked.includes(y.id)) {
-      jobRows.push(`<div class="row locked"><div class="info"><div class="name">🔒 ${y.name}</div>
+      jobRows.push(`<div class="row locked"><div class="info"><div class="name">${ic('lock')} ${y.name}</div>
         <div class="sub2">Will call when you have ${y.stars} ★ (you have ${c.rep})</div></div></div>`);
       break;   // only show the next one coming up
     }
@@ -5094,7 +5142,7 @@ function showHub() {
     if (h) {
       const mid = helperMower(hd.id), known = YARDS.filter(y => trained(hd.id, y.id)).map(y => y.name);
       const net = h.earned - h.cost;
-      helperRows.push(`<div class="row"><div class="info"><div class="name">👷 ${hd.name}</div>
+      helperRows.push(`<div class="row"><div class="info"><div class="name">${ic('person')} ${hd.name}</div>
         <div class="sub2">${h.plan === 'share' ? `Paid per job: ${Math.round(HELP.share * 100)}% of each job` : `Daily wage: $${HELP.wage} every day (even rainy days)`}
         · jobs today ${h.today || 0}/${HELP.jobsPerDay}<br>
         Mower: ${mid ? mowerById(mid).name : `<span class="warn">none they can use yet — they need a spare mower up to ${helperLicence(hd.id).deck}" (like Dad's 30")</span>`}
@@ -5103,13 +5151,13 @@ function showHub() {
         So far they brought in ${money(h.earned)} and cost you ${money(h.cost)} → <b class="${net >= 0 ? 'good' : 'warn'}">${net >= 0 ? '+' : '−'}${money(Math.abs(net))}</b></div></div>
         <button class="quiet" data-plan="${hd.id}">Switch to ${h.plan === 'share' ? 'daily wage' : 'pay per job'}</button></div>`);
     } else if (c.rep >= hd.stars) {
-      helperRows.push(`<div class="row"><div class="info"><div class="name">🙋 ${hd.name} wants a job!</div>
+      helperRows.push(`<div class="row"><div class="info"><div class="name">${ic('person')} ${hd.name} wants a job!</div>
         <div class="sub2">${hd.story}</div></div>
         <button data-hire="${hd.id}|share">Hire · ${Math.round(HELP.share * 100)}% per job</button>
         <button data-hire="${hd.id}|wage">Hire · $${HELP.wage}/day</button></div>`);
     } else if (!teased) {
       teased = true;
-      helperRows.push(`<div class="row locked"><div class="info"><div class="name">🔒 A helper</div>
+      helperRows.push(`<div class="row locked"><div class="info"><div class="name">${ic('lock')} A helper</div>
         <div class="sub2">Someone will ask for a summer job when you have ${hd.stars} ★ (you have ${c.rep})</div></div></div>`);
     }
   }
@@ -5117,10 +5165,10 @@ function showHub() {
   const el = $('hub');
   el.innerHTML = `
     <button class="quiet menuBtn" data-menu>☰ Menu</button>
-    <h1 id="hubTitle" style="user-select:none">📋 My Mowing Business</h1>
-    <div class="top"><span>Day <b>${c.day}</b></span><span>${wet ? '🌧️ Rain' : '☀️ Sunny'}</span>
+    <h1 id="hubTitle" style="user-select:none">My Mowing Business</h1>
+    <div class="top"><span>Day <b>${c.day}</b></span><span>${wet ? ic('rain') + ' Rain' : ic('sun') + ' Sunny'}</span>
       <span>${left > 0 ? (c.slot === 0 ? 'Morning' : 'Afternoon') + ` · ${left} job${left > 1 ? 's' : ''} left` : 'Evening'}</span>
-      <span>💵 <b>${money(c.money)}</b></span><span>★ <b>${c.rep}</b></span></div>
+      <span><b>${money(c.money)}</b></span><span>★ <b>${c.rep}</b></span></div>
     ${notes.map(n => `<div class="note">${n}</div>`).join('')}
     <h2>Customers</h2>${jobRows.join('')}
     <h2>Helpers</h2>${helperRows.join('')}
@@ -5132,7 +5180,7 @@ function showHub() {
       <div class="sub2">Mower tank ${meter(c.tank / mw.tank)} ${c.tank.toFixed(2)} L &nbsp; Gas can ${meter(c.gasCan / can)} ${c.gasCan.toFixed(1)} of ${can} L · $${BIZ.gasPrice.toFixed(2)}/L</div></div>
       <button data-gas ${fillL > 0.05 && c.money >= 0.5 ? '' : 'disabled'}>Fill can · ${money(fillCost)}</button></div>
     <h2>Mower shop</h2>${shopRows}
-    ${c.seen.cheats ? `<h2>🛠 Practice tools</h2>
+    ${c.seen.cheats ? `<h2>Practice tools</h2>
     <div class="sub2" style="font-size:12px;color:#c9dcbf;margin-bottom:4px">For testing. Tap the title 5 times (or type "cheat") to hide these.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">
       <button data-cheat="money100">+ $100</button><button data-cheat="money1000">+ $1,000</button>
@@ -5140,7 +5188,7 @@ function showHub() {
       <button data-cheat="ready">All lawns ready</button><button data-cheat="gas">Free full gas</button>
       <button data-cheat="worn">Wear out mower (test stalls)</button><button data-cheat="jobs">More jobs today</button>
       <button data-cheat="sun">Make it sunny</button><button data-cheat="rain">Make it rain</button>
-      <button data-cheat="dog">🐕 Dog out next job</button><button data-cheat="cat">🐈 Cat out next job</button>
+      <button data-cheat="dog">Dog out next job</button><button data-cheat="cat">Cat out next job</button>
     </div>` : ''}
     <div class="foot"><button class="quiet" data-reset>Start over</button>
       <span class="sub2" style="font-size:12px;color:#c9dcbf">Earned so far: ${money(c.earned)} · ${c.jobsDone} jobs</span>
@@ -5267,7 +5315,7 @@ function resumeRun(sv) {
 //  THE TITLE SCREEN: the game's name, Play, How to play, Settings, Credits.
 //  Behind it, the camera slowly circles the yard.
 // =====================================================================
-const GAME_TITLE = 'Lawn Mower Game', GAME_TAG = 'a summer of stripes';   // (working title: change it here)
+const GAME_TITLE = 'Grass Routes', GAME_TAG = 'a summer of stripes';
 const TITLE = { on: false, t: 0 };
 function showTitle(page = 'main') {
   $('editor').classList.add('hidden');
@@ -5278,33 +5326,34 @@ function showTitle(page = 'main') {
   const el = $('title');
   const back = '<div class="back"><button class="quiet" data-tpage="main">← Back</button></div>';
   if (page === 'main') {
-    el.innerHTML = `<div class="stripes"></div>
-      <h1 class="gameTitle">${GAME_TITLE}</h1><div class="tag">${GAME_TAG}</div>
+    el.innerHTML = `<h1 class="gameTitle">${GAME_TITLE}</h1>
+      <svg class="route" viewBox="0 0 300 26" aria-hidden="true"><path d="M4 6H290Q296 6 296 12Q296 18 290 18H16"/><circle cx="16" cy="18" r="3.2"/></svg>
+      <div class="tag">${GAME_TAG}</div>
       <div class="menu">
         ${(() => { const sv = savedRun(); if (!sv) return '';
           const y = YARDS.find(v => v.id === sv.yard);
           return `<button class="big" data-continue>▶ Continue ${y.name}'s yard<br><small>${Math.round(sv.cut * 100)}% cut · ${sv.g.elapsed.toFixed(0)}s${sv.run.paid ? ' · paid job' : ''}</small></button>`; })()}
         <button class="${savedRun() ? '' : 'big'}" data-play>▶ ${savedRun() ? 'Play (start fresh)' : 'Play'}</button>
         ${ED.incoming && ED.slots.concat().length >= 0 ? (() => { edLoad(); const s = ED.slots.find(v => v.id === ED.incoming);
-          return s ? `<button class="big" data-edplay="${s.id}">🏡 Mow the yard you were sent:<br><small>${s.design.name.replace(/</g, '')}${s.design.best ? ` · time to beat ${s.design.best}s` : ''}</small></button>` : ''; })() : ''}
-        <button data-tpage="myyards">🏡 My yards <small>(design your own)</small></button>
+          return s ? `<button class="big" data-edplay="${s.id}">${ic('home')} Mow the yard you were sent:<br><small>${s.design.name.replace(/</g, '')}${s.design.best ? ` · time to beat ${s.design.best}s` : ''}</small></button>` : ''; })() : ''}
+        <button data-tpage="myyards">${ic('home')} My yards <small>(design your own)</small></button>
         <button data-tpage="howto">How to play</button>
         <button data-tpage="settings">Settings</button>
         <button data-tpage="credits">Credits</button>
-        <button class="quiet" data-feedback>💬 Send feedback</button>
+        <button class="quiet" data-feedback>${ic('chat')} Send feedback</button>
       </div>`;
   } else if (page === 'howto') {
     el.innerHTML = `<h2>How to play</h2>
       <ol>
-        <li>🌱 <b>Mow every patch of grass</b> in the yard. The faster you finish, the better your medal.</li>
-        <li>➖ <b>Long straight stripes</b> on uncut grass earn tips. Do them one after another for a combo.</li>
-        <li>⛽ <b>Watch your gas</b>, and don't drive over grass you've already cut for too long.</li>
-        <li>🌿 <b>Swap to the trimmer</b> at the end of the driveway to tidy up around trees and fences.</li>
-        <li>🚚 Got a <b>riding mower</b>? Your push mower rides on Dad's trailer by the gate. Swap to it for the tight spots.</li>
-        <li>📋 Back at <b>your clipboard</b>: take jobs, earn money, buy bigger mowers and hire helpers.</li>
+        <li><b>Mow every patch of grass</b> in the yard. The faster you finish, the better your medal.</li>
+        <li><b>Long straight stripes</b> on uncut grass earn tips. Do them one after another for a combo.</li>
+        <li><b>Watch your gas</b>, and don't drive over grass you've already cut for too long.</li>
+        <li><b>Swap to the trimmer</b> at the end of the driveway to tidy up around trees and fences.</li>
+        <li>Got a <b>riding mower</b>? Your push mower rides on Dad's trailer by the gate. Swap to it for the tight spots.</li>
+        <li>Back at <b>your clipboard</b>: take jobs, earn money, buy bigger mowers and hire helpers.</li>
       </ol>
       <div class="keys">${isPhone ? 'Phone: hold <b>GO</b> to drive (REV to back up) and drag the pad on the left to steer.'
-        : 'Computer: <b>arrow keys</b> or <b>WASD</b> to drive · <b>T</b> trimmer · <b>P</b> pause · <b>C</b> camera · <b>G</b> ghost of your best run · <b>Esc</b> clipboard'}</div>
+        : 'Computer: <b>arrow keys</b> or <b>WASD</b> to drive · <b>T</b> trimmer · <b>P</b> pause · <b>C</b> camera · <b>Y</b> swap mowers at the trailer · <b>Esc</b> clipboard'}</div>
       ${TITLE.firstPlay ? '<div class="back"><button class="big" data-play>Got it — let\'s mow!</button></div>' : back}`;
   } else if (page === 'settings') {
     const opt = (key, val, label, on) => `<button data-set="${key}|${val}" class="${on ? 'on' : ''}">${label}</button>`;
@@ -5323,7 +5372,7 @@ function showTitle(page = 'main') {
       <div class="credits">
         Made by <b>John Schafer</b>, with help from Claude.<br>
         3D engine: <b>three.js</b> <small>(MIT licence)</small><br>
-        Fonts: <b>Fredoka</b> and <b>Patrick Hand</b> <small>(SIL Open Font Licence, via Google Fonts)</small><br>
+        Fonts: <b>Barlow Semi Condensed</b> by Jeremy Tribby and <b>Gochi Hand</b> by Huerta Tipográfica <small>(SIL Open Font Licence)</small><br>
         Sounds: made in code, no recordings.<br>
         <small>All mower brands and customers in this game are made up.</small>
       </div>${back}`;
@@ -5387,19 +5436,19 @@ const ED = {
   LOTS: { small: { w: 640, h: 448, ref: 'walk30', label: 'Small' }, big: { w: 960, h: 640, ref: 'tractor42', label: 'Big' } },
   HOUSES: { S: { w: 200, h: 130 }, M: { w: 260, h: 150 }, L: { w: 330, h: 170 } },
   ITEMS: {
-    tree:     { label: '🌳 Tree', r: 24 },
-    bed:      { label: '🌷 Flower bed', w: 112, h: 40 },
-    shed:     { label: '🛖 Shed', w: 96, h: 72 },
-    pool:     { label: '🏊 Pool', w: 224, h: 144 },
-    hedge:    { label: '🟩 Hedge', w: 160, h: 26 },
-    fountain: { label: '⛲ Fountain', w: 112, h: 112 },
-    court:    { label: '🏀 Hoop court', w: 160, h: 128 },
-    garden:   { label: '🥕 Veggies', w: 128, h: 80 },
-    swing:    { label: '🪁 Swing set', w: 128, h: 56 },
-    slide:    { label: '🎢 Slide', w: 48, h: 112 },
-    treehouse:{ label: '🌲 Treehouse', w: 112, h: 112 },
-    dogrun:   { label: '🐕 Dog run', w: 128, h: 96 },
-    bbq:      { label: '🍔 Barbecue', w: 128, h: 96 }
+    tree:     { label: 'Tree', r: 24 },
+    bed:      { label: 'Flower bed', w: 112, h: 40 },
+    shed:     { label: 'Shed', w: 96, h: 72 },
+    pool:     { label: 'Pool', w: 224, h: 144 },
+    hedge:    { label: 'Hedge', w: 160, h: 26 },
+    fountain: { label: 'Fountain', w: 112, h: 112 },
+    court:    { label: 'Hoop court', w: 160, h: 128 },
+    garden:   { label: 'Veggies', w: 128, h: 80 },
+    swing:    { label: 'Swing set', w: 128, h: 56 },
+    slide:    { label: 'Slide', w: 48, h: 112 },
+    treehouse:{ label: 'Treehouse', w: 112, h: 112 },
+    dogrun:   { label: 'Dog run', w: 128, h: 96 },
+    bbq:      { label: 'Barbecue', w: 128, h: 96 }
   },
   WALLS: [0xf3e6c9, 0xcfe0ee, 0xf1e7d0, 0xdfe8d4, 0xf4f4f1, 0xe8cfc4, 0xd9d2e6, 0xc9b79a],
   ROOFS: ['#c4603a', '#8a3b32', '#3f5a3c', '#3b3f45', '#2f3440', '#5a4636'],
@@ -5542,20 +5591,20 @@ function edListPage() {
     const b = edBest(s.id), t = b && b.time ? `your best ${b.time.toFixed(1)}s` : 'not mowed yet';
     const beat = s.design.best ? ` · time to beat ${s.design.best}s` : '';
     return `<div class="myrow"><div><b>${s.design.name.replace(/</g, '')}</b><br><small>${s.from ? 'sent to you · ' : ''}${t}${beat}</small></div>
-      <div class="opts"><button data-edplay="${s.id}" class="big">▶ Mow</button><button data-edit="${s.id}">✏️ Edit</button>
-      <button data-edshare="${s.id}">🔗 Share</button><button data-eddel="${s.id}" class="quiet">🗑</button></div></div>`;
+      <div class="opts"><button data-edplay="${s.id}" class="big">▶ Mow</button><button data-edit="${s.id}">${ic('pencil')} Edit</button>
+      <button data-edshare="${s.id}">${ic('link')} Share</button><button data-eddel="${s.id}" class="quiet">${ic('trash')}</button></div></div>`;
   }).join('') || '<p>No yards yet. Make one — your own house, maybe?</p>';
-  return `<h2>🏡 My yards</h2>${rows}
+  return `<h2>My yards</h2>${rows}
     <div class="menu" style="margin-top:12px"><button class="big" data-ednew>+ Design a new yard</button></div>
     <div class="set"><span>Got a code?</span><span class="opts"><input id="edCode" placeholder="paste a yard code or link"><button data-edpaste>Open</button></span></div>
     <div class="back"><button class="quiet" data-tpage="main">← Back</button></div>`;
 }
 function edSharePage(id) {
   const s = ED.slots.find(v => v.id === id), link = edLink(s);
-  return `<h2>🔗 Share "${s.design.name.replace(/</g, '')}"</h2>
+  return `<h2>Share "${s.design.name.replace(/</g, '')}"</h2>
     <p>Send this link to a friend. When they open it, they can mow your yard and try to beat your time.</p>
     <textarea id="edLinkBox" readonly rows="3">${link}</textarea>
-    <div class="menu">${navigator.share ? '<button class="big" data-ednshare>📤 Share…</button>' : ''}<button data-edcopy>📋 Copy link</button></div>
+    <div class="menu">${navigator.share ? '<button class="big" data-ednshare>' + ic('share') + ' Share…</button>' : ''}<button data-edcopy>${ic('link')} Copy link</button></div>
     <div class="keys" id="edCopied"></div>
     <div class="back"><button class="quiet" data-tpage="myyards">← Back</button></div>`;
 }
@@ -5586,7 +5635,7 @@ function edWireTitle(el) {
 function confirmDelete(s) {
   if (ED.armed === s.id && Date.now() - ED.armedAt < 3000) { ED.armed = null; return true; }
   ED.armed = s.id; ED.armedAt = Date.now();
-  const b = document.querySelector(`[data-eddel="${s.id}"]`); if (b) b.textContent = 'Sure? 🗑';
+  const b = document.querySelector(`[data-eddel="${s.id}"]`); if (b) b.textContent = 'Sure?';
   return false;
 }
 
@@ -5640,7 +5689,7 @@ function edDraw() {
   x.fillStyle = '#ffffff'; for (const [gx, gw] of g.garages) x.fillRect(H.x + gx - gw / 2, H.y + H.h - 6, gw, 6);
   x.fillStyle = '#2f5d8a'; x.fillRect(H.x + g.door - 10, H.y + H.h - 6, 20, 6);
   if (d.car !== 'none') { x.fillStyle = d.car === 'pickup' ? '#7a1f1f' : '#1c2f45'; x.fillRect(g.drive.x + (g.drive.w - 58) / 2, g.drive.y + 10, 58, 136); }
-  x.fillStyle = 'rgba(0,0,0,0.55)'; x.font = `${Math.max(12, 14 / ED.scale * 0.9)}px 'Patrick Hand', cursive`; x.textAlign = 'center';
+  x.fillStyle = 'rgba(0,0,0,0.55)'; x.font = `${Math.max(12, 14 / ED.scale * 0.9)}px 'Gochi Hand', cursive`; x.textAlign = 'center';
   x.fillText(d.name, H.x + H.w / 2, H.y + H.h / 2 - 6);
   // the things you placed
   d.items.forEach((it, i) => {
@@ -5652,8 +5701,9 @@ function edDraw() {
       const col = { bed: '#6b4a2b', shed: '#8a5a3a', pool: '#d9d2c3', hedge: '#2f6b2a', fountain: '#d4cec0', ...FUN_COL }[it.k];
       x.fillStyle = col; x.fillRect(it.x, it.y, it.w, it.h);
       if (FUN_COL[it.k]) {                                    // backyard fun: show its picture in the middle
-        x.font = `${Math.min(it.w, it.h) * 0.55}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillText(ED.ITEMS[it.k].label.split(' ')[0], it.x + it.w / 2, it.y + it.h / 2 + 2); x.textBaseline = 'alphabetic';
+        const nm = ED.ITEMS[it.k].label, fs = Math.max(13, Math.min(22, it.w / (nm.length * 0.5), it.h * 0.4));
+        x.font = `${fs}px 'Gochi Hand', sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillStyle = 'rgba(255,255,255,0.92)'; x.fillText(nm, it.x + it.w / 2, it.y + it.h / 2 + 1); x.textBaseline = 'alphabetic';
       }
       if (it.k === 'pool') { x.fillStyle = '#4fb0de'; x.fillRect(it.x + 14, it.y + 14, it.w - 28, it.h - 28); }
       if (it.k === 'fountain') { x.fillStyle = '#5fb3d9'; x.beginPath(); x.arc(it.x + it.w / 2, it.y + it.h / 2, it.w / 2 - 6, 0, 7); x.fill(); }
@@ -5669,11 +5719,11 @@ function edDraw() {
   });
   if (ED.sel === 'drive') { x.save(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.setLineDash([8, 5]); x.strokeRect(g.drive.x - 3, g.drive.y, g.drive.w + 6, g.drive.h + 14); x.restore(); }
   if (ED.sel === 'house') { x.save(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.setLineDash([8, 5]); x.strokeRect(H.x - 4, H.y - 4, H.w + 8, H.h + 8); x.restore(); }
-  x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = `${Math.max(11, 12 / ED.scale * 0.9)}px 'Patrick Hand', cursive`;
+  x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = `${Math.max(11, 12 / ED.scale * 0.9)}px 'Gochi Hand', cursive`;
   x.fillText('street', L.w / 2, L.h + 38);
   const ok = ED.bad.size === 0;
   $('edPlayBtn').disabled = !ok;
-  edMsg(ok ? (ED.tool ? `Tap the plan to put the ${ED.ITEMS[ED.tool].label.slice(3).toLowerCase()} there.` : '') : 'Red = overlapping or outside the fence. Drag it somewhere else.');
+  edMsg(ok ? (ED.tool ? `Tap the plan to put the ${ED.ITEMS[ED.tool].label.toLowerCase()} there.` : '') : 'Red = overlapping or outside the fence. Drag it somewhere else.');
 }
 const edSnap = (v) => Math.round(v / ED.SNAP) * ED.SNAP;
 function edPoint(e) { const r = ED.canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / ED.scale, y: (e.clientY - r.top) / ED.scale }; }
@@ -5740,12 +5790,12 @@ function edPanel() {
   const opt = (k, v, label, on) => `<button data-ed="${k}|${v}" class="${on ? 'on' : ''}">${label}</button>`;
   const sw = (k, v, col, on) => `<button data-ed="${k}|${v}" class="sw ${on ? 'on' : ''}" style="background:${col}"></button>`;
   let selHtml = '';
-  if (sel === 'house') selHtml = `<div class="selbox">🏠 House selected — drag it on the plan, or change it in the <b>House</b> tab.</div>`;
-  else if (sel === 'drive') selHtml = `<div class="selbox">🚗 Driveway — drag it left or right. The garage moves with it.</div>`;
+  if (sel === 'house') selHtml = `<div class="selbox">House selected — drag it on the plan, or change it in the <b>House</b> tab.</div>`;
+  else if (sel === 'drive') selHtml = `<div class="selbox">Driveway — drag it left or right. The garage moves with it.</div>`;
   else if (sel !== null && d.items[sel]) {
     const it = d.items[sel], name = ED.ITEMS[it.k].label;
     const turn = it.k !== 'tree' && it.k !== 'fountain' ? `<button data-edsel="turn">↻ Turn</button>` : '';
-    selHtml = `<div class="selbox">${name} <span class="opts"><button data-edsel="smaller">−</button><button data-edsel="bigger">+</button>${turn}<button data-edsel="delete" class="quiet">🗑</button></span></div>`;
+    selHtml = `<div class="selbox">${name} <span class="opts"><button data-edsel="smaller">−</button><button data-edsel="bigger">+</button>${turn}<button data-edsel="delete" class="quiet"></button></span></div>`;
   }
   let body = '';
   if (ED.tab === 'place') {
