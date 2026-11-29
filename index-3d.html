@@ -230,7 +230,7 @@
   button.quiet:hover { background: #ebdfbf; }
   #hud button { transform: rotate(-1.2deg); }
   #hud button:nth-child(odd) { transform: rotate(1deg); }
-  #toolBtn { background: #e9f5d8; }
+  #toolBtn, #altBtn { background: #e9f5d8; }
   /* Finish: a red rubber stamp */
   #hud #finishBtn { color: var(--red); border-color: var(--red); box-shadow: 2px 2px 0 var(--red); background: rgba(255,250,240,.65);
     text-transform: uppercase; letter-spacing: 2px; transform: rotate(-4deg); }
@@ -403,6 +403,7 @@
   <button id="ctrlBtn" class="quiet hidden">🎮<span class="lbl"></span></button>
   <button id="levelBtn" class="quiet hidden">⟲ Level</button>
   <button id="toolBtn" class="hidden" title="Swap mower / trimmer (T)">🌿 Trimmer</button>
+  <button id="altBtn" class="hidden" title="Swap mowers at the trailer (Y)">⇄ Push mower</button>
   <button id="pauseBtn" class="quiet" title="Pause (P)">⏸</button>
   <button id="hubBtn" class="quiet" title="Clipboard (Esc)">📋</button>
   <button id="camBtn" class="quiet">🎥</button>
@@ -2702,6 +2703,88 @@ const swapRing = new THREE.Mesh(new THREE.RingGeometry(BIZ.swapZone - 6, BIZ.swa
 swapRing.rotation.x = -Math.PI / 2; swapRing.renderOrder = 8; swapRing.visible = false;
 scene.add(swapRing);
 
+// ---- Dad's truck and the trailer ----
+// When you bring a riding mower (a tractor, a stand-on or a zero-turn), it comes on a trailer behind Dad's
+// pickup, parked on the street by the gate. Your walk-behind rides along too, for the tight spots the big
+// mower can't reach — just like mowing with a John Deere, a push mower and a trimmer on the trailer.
+const trailerGroup = new THREE.Group();
+scene.add(trailerGroup);
+let altMesh = null;                       // the walk-behind's 3D model
+const TRAILER_BED = 13.5;                 // how high the trailer floor is
+const specOf = (mw) => ({ speed: mw.speed * (RUN.tall ? 0.9 : 1), reverseSpeed: mw.reverse, turnSpeed: mw.turn, deckRadius: mw.deck * 0.8, bodyRadius: mw.body });
+const shortName = (mw) => ({ tractor: 'Tractor', standon: 'Stand-on', zt: 'Zero-turn', walk: 'Push mower' })[mw.type] || 'Mower';
+function activeMower() { return G.tool === 'walk' && G.alt ? G.alt : currentMower(); }
+function driveMesh() { return G.tool === 'walk' && altMesh ? altMesh : mowerMesh; }
+function trailerMower() {
+  if (RUN.watch || RUN.lesson || currentMower().type === 'walk') return null;
+  const walks = career.owned.map(mowerById).filter(m => m.type === 'walk' && !m.hidden).sort((a, b) => b.deck - a.deck);
+  return walks[0] || mowerById('walk30');
+}
+function clearTrailer() {
+  while (trailerGroup.children.length) disposeModel(trailerGroup.children[0]);
+  if (altMesh) { disposeModel(altMesh); altMesh = null; }
+  mowerMesh.position.y = 0; mowerMesh.userData.worker.visible = true;
+  if (G) { G.alt = null; G.tool = 'main'; G.trailer = null; }
+}
+function onTrailer(model) {
+  const t = G.trailer;
+  model.position.set(t.x + 6, TRAILER_BED, t.z); model.rotation.y = 0;
+  model.userData.worker.visible = false;
+}
+function setupTrailer() {
+  clearTrailer();
+  G.alt = trailerMower();
+  if (!G.alt) return;
+  G.mainSpec = { ...specOf(currentMower()) };
+  const TX = G.zone.x, TZ = YARD_H + 72, P = trailerGroup;
+  G.trailer = { x: TX, z: TZ };
+  const steel = mat(0x33363a, { roughness: 0.5, metalness: 0.6 }), deck = mat(0x6b5236, { roughness: 0.9 });
+  const rubber = mat(0x151515, { roughness: 0.9 }), hub = mat(0xb9bdc0, { roughness: 0.3, metalness: 0.8 });
+  // the trailer: a wooden floor on a steel frame, side rails, two wheels, a tongue to the truck's hitch, and the ramp folded up at the back
+  addMesh(new RoundedBoxGeometry(124, 3, 66, 1, 1), deck, TX, TRAILER_BED - 1.5, TZ, P);
+  for (const z of [-33, 33]) {
+    barC([TX - 62, TRAILER_BED, TZ + z], [TX + 62, TRAILER_BED, TZ + z], 1.6, steel, P, true);
+    barC([TX - 62, TRAILER_BED + 9, TZ + z], [TX + 62, TRAILER_BED + 9, TZ + z], 1.2, steel, P, true);
+    for (const x of [-60, -20, 20, 60]) barC([TX + x, TRAILER_BED, TZ + z], [TX + x, TRAILER_BED + 9, TZ + z], 1, steel, P, true);
+    const tire = addMesh(new THREE.CylinderGeometry(9.5, 9.5, 7, 20), rubber, TX, 9.5, TZ + z * 1.13, P); tire.rotation.x = Math.PI / 2;
+    const cap = addMesh(new THREE.CylinderGeometry(5, 5, 7.4, 16), hub, TX, 9.5, TZ + z * 1.13, P); cap.rotation.x = Math.PI / 2;
+    const fender = addMesh(new THREE.CylinderGeometry(12, 12, 9, 16, 1, true, -Math.PI / 2, Math.PI), steel, TX, 9.5, TZ + z * 1.13, P);
+    fender.rotation.x = Math.PI / 2; fender.material = fender.material.clone(); fender.material.side = THREE.DoubleSide;
+  }
+  for (const z of [-30, 30]) barC([TX + 62, TRAILER_BED - 2, TZ + z], [TX + 92, TRAILER_BED - 2, TZ], 1.6, steel, P, true);   // the tongue
+  barC([TX - 62, TRAILER_BED, TZ - 31], [TX - 62, TRAILER_BED + 30, TZ - 31], 1.3, steel, P, true);                              // the ramp, folded up
+  barC([TX - 62, TRAILER_BED, TZ + 31], [TX - 62, TRAILER_BED + 30, TZ + 31], 1.3, steel, P, true);
+  barC([TX - 62, TRAILER_BED + 30, TZ - 31], [TX - 62, TRAILER_BED + 30, TZ + 31], 1.3, steel, P, true);
+  const ramp = addMesh(new THREE.PlaneGeometry(62, 29), chainMat(62, 29), TX - 62, TRAILER_BED + 15, TZ, P, false); ramp.rotation.y = Math.PI / 2;
+  // Dad's pickup, nose pointing down the street
+  const truck = new THREE.Group();
+  buildCar({ kind: 'pickup', x: -29, y: -68, w: 58, h: 136, color: 0x2f5a3c }, truck);
+  truck.rotation.y = -Math.PI / 2; truck.position.set(TX + 94 + 68, 0, TZ);
+  P.add(truck);
+  // the walk-behind rides on the trailer until you need it
+  altMesh = buildMower(false, G.alt.type, scene, null, G.alt);
+  styleMower(G.alt, altMesh);
+  onTrailer(altMesh);
+}
+// at the trailer: swap the big mower for the walk-behind (or back again)
+function swapMowers() {
+  if (G.finished || G.stalled || G.inHub || !G.alt) return;
+  const m = G.mower;
+  if (G.trimming) { pop(m.x, m.y, 'Put the trimmer away first', '#ffab7a'); return; }
+  if (!nearSwap()) { pop(m.x, m.y, 'Swap mowers at the trailer, by the gate', '#ffab7a'); return; }
+  const toWalk = G.tool === 'main';
+  onTrailer(driveMesh());                                  // the one you were using goes up on the trailer
+  G.tool = toWalk ? 'walk' : 'main';
+  Object.assign(MOWER, toWalk ? specOf(G.alt) : G.mainSpec);
+  Object.assign(m, { x: G.zone.x, y: G.zone.y, rot: YARD.start.angle });   // and you roll the other one down the ramp
+  const dm = driveMesh(); dm.position.y = 0; dm.userData.worker.visible = true;
+  placeModel(dm, m.x, m.y, m.rot);
+  SFX.setProfile(activeMower().id);
+  pop(m.x, m.y, toWalk ? `Push mower! Good for the tight spots` : `🚜 Back on the ${shortName(currentMower()).toLowerCase()}`, '#c6f0a8', 20);
+  G.throttle = 0;
+  SFX.pull(); buzz(30);
+}
+
 // The helper watching a lesson, standing just outside the fence near the driveway
 let watcher = null;
 function placeWatcher(hid) {
@@ -3370,7 +3453,7 @@ function newRun() {
     run: null, overlapRun: 0, overlapWarned: false, wasted: 0, sinceFresh: 0,
     throttle: 0, bumpCD: 0, shake: 0, milestone: 0, medalStage: 0, lastTick: -1,
     hunting: false, finderT: 0, target: null, stalled: null, ghostCut: null,
-    trimming: false, parked: null, trimCount: 0, mowDoneAt: null, zone: { x: st.x, y: st.y }, savedSpec: null,
+    trimming: false, parked: null, trimCount: 0, mowDoneAt: null, zone: { x: st.x, y: st.y }, savedSpec: null, tool: 'main',
     // a worn-out mower might die halfway through the job (paid jobs only)
     stallAt: RUN.paid && Math.random() < getWear() / 100 ? perfectT * (0.25 + Math.random() * 0.5) : null
   });
@@ -3380,6 +3463,7 @@ function newRun() {
   if (isPhone && ctrl.mode !== 'touch') setMode('touch');   // phones: GO / REV buttons and the steering pad
   trimMesh.visible = false; mowerMesh.visible = true; mowerMesh.userData.worker.visible = true;
   placeWatcher(RUN.lesson || null);
+  setupTrailer();
   // now and then the customer's dog or cat is out on the lawn (practice tools can call one out)
   spawnPet(career.nextPet || null);
   career.nextPet = null;
@@ -3423,6 +3507,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space' && G.stalled) pullCord();
   if (e.code === 'KeyT') toggleTool();
+  if (e.code === 'KeyY') swapMowers();
   if (e.code === 'Enter' && !G.finished) finish();
   if (e.code === 'KeyH' && G.finished) document.getElementById('results').classList.toggle('hidden');
   if (e.code === 'KeyM') { const on = SFX.toggle(); pop(G.mower.x, G.mower.y, on ? 'Sound on' : 'Sound off', '#e8f5e0'); }
@@ -3457,6 +3542,7 @@ function updateCamButton() {
 const clickBtn = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
 clickBtn('camBtn', toggleCamera);
 clickBtn('toolBtn', toggleTool);
+clickBtn('altBtn', swapMowers);
 clickBtn('hubBtn', () => {
   if (RUN.paid && G.started && !G.finished) pop(G.mower.x, G.mower.y, 'Finish the job first (Finish ✓)', '#ffab7a');
   else showHub();
@@ -3845,7 +3931,7 @@ function update(dt) {
     G.saveT = (G.saveT || 0) + dt;
     if (G.saveT > 12) { G.saveT = 0; saveRun(); }   // and every 12 seconds while you mow
     if (G.stallAt && G.elapsed >= G.stallAt && !G.trimming) stall();
-    if (!G.stalled && !G.trimming) G.fuel -= dt * (IDLE_BURN + (1 - IDLE_BURN) * Math.min(1, Math.abs(G.throttle)));
+    if (!G.stalled && !G.trimming) G.fuel -= dt * (IDLE_BURN + (1 - IDLE_BURN) * Math.min(1, Math.abs(G.throttle))) * (activeMower().burn / currentMower().burn);
     if (G.fuel <= 0) {
       G.fuel = 0;
       pop(m.x, m.y, 'Out of gas!', '#ff8a6b', 24);
@@ -3864,7 +3950,7 @@ function update(dt) {
   const prevX = m.x, prevY = m.y;
 
   // a lawn tractor steers its front wheels, so it can only turn while it's rolling
-  if (currentMower().type === 'tractor' && !G.trimming) turn *= Math.min(1, Math.abs(G.throttle) * 3);
+  if (activeMower().type === 'tractor' && !G.trimming) turn *= Math.min(1, Math.abs(G.throttle) * 3);
   m.rot += turn * MOWER.turnSpeed * dt;
   // magnetic straight lines (phones): near straight and only steering lightly? get pulled into line.
   // The harder you steer, the weaker the pull — steer past assistHold and you're free to turn.
@@ -3929,7 +4015,7 @@ function update(dt) {
 
   // move the 3D model, swing the worker's legs as he walks, bob him up and down,
   // and make the mower shake from the engine (more when it's chewing through grass)
-  const mm = G.trimming ? trimMesh : mowerMesh;    // while trimming, the mower stays parked
+  const mm = G.trimming ? trimMesh : driveMesh();   // while trimming, the mower stays parked
   placeModel(mm, m.x, m.y, m.rot);
   G.walk += moved * (th < 0 ? -1 : 1);
   const swing = moved > 0.1 ? Math.sin(G.walk * 0.12) * 0.45 : 0;
@@ -3987,6 +4073,9 @@ function updateSwap() {
   const b = $('toolBtn');
   b.classList.toggle('hidden', !(show && nearSwap()));
   b.textContent = G.trimming ? '🚜 Mower' : '🌿 Trimmer';
+  const a = $('altBtn');
+  a.classList.toggle('hidden', !(show && G.alt && !G.trimming && nearSwap()));
+  if (G.alt) a.textContent = '⇄ ' + (G.tool === 'walk' ? shortName(currentMower()) : 'Push mower');
 }
 function toggleTool() {
   if (G.finished || G.stalled || G.inHub) return;
@@ -4004,7 +4093,7 @@ function toggleTool() {
     const sx = m.x - Math.sin(m.rot) * (G.savedSpec.bodyRadius + 14), sy = m.y + Math.cos(m.rot) * (G.savedSpec.bodyRadius + 14);
     if (!collides(sx, sy)) { m.x = sx; m.y = sy; }
     trimMesh.visible = true;
-    mowerMesh.userData.worker.visible = false;   // he got off the mower
+    driveMesh().userData.worker.visible = false;   // he got off the mower
     SFX.setProfile('trimmer');
     G.hunting = true;   // the arrow now points at the edges
     pop(m.x, m.y, `🌿 Trimmer! ${G.trimTotal - G.trimCount} edge spots to trim`, '#c6f0a8', 20);
@@ -4013,8 +4102,8 @@ function toggleTool() {
     Object.assign(m, G.parked);
     G.trimming = false;
     trimMesh.visible = false;
-    mowerMesh.userData.worker.visible = true;
-    SFX.setProfile(currentMower().id);
+    driveMesh().userData.worker.visible = true;
+    SFX.setProfile(activeMower().id);
     G.hunting = G.cutCount / grassTotal >= 0.95;
     pop(m.x, m.y, '🚜 Back on the mower', '#c6f0a8', 18);
   }
@@ -4303,7 +4392,7 @@ function updateCamera(dt, snap) {
     const targetYaw = camMode === 'turning' ? m.rot : -Math.PI / 2;
     camYaw = snap ? targetYaw : camYaw + wrapAngle(targetYaw - camYaw) * (1 - Math.exp(-dt * cfg.lag));
     const fx = Math.cos(camYaw), fz = Math.sin(camYaw), rx = -fz, rz = fx;
-    const z = G.trimming ? 0.8 : currentMower().cam;   // bigger machines: the camera sits a bit further back
+    const z = G.trimming ? 0.8 : activeMower().cam;   // bigger machines: the camera sits a bit further back
     pos = new THREE.Vector3(m.x - fx * cfg.dist * z + rx * cfg.side, cfg.height * z, m.y - fz * cfg.dist * z + rz * cfg.side);
     look = new THREE.Vector3(m.x + fx * cfg.ahead * z, 0, m.y + fz * cfg.ahead * z);
   }
@@ -4430,7 +4519,7 @@ function finish(reason) {
   guide.visible = false; guide.material.opacity = 0;
   SFX.engine(false);
 
-  swapRing.visible = false; $('toolBtn').classList.add('hidden');
+  swapRing.visible = false; $('toolBtn').classList.add('hidden'); $('altBtn').classList.add('hidden');
   // the medal time is how long the MOWING took — trimming the edges afterwards doesn't count against you
   const cut = G.cutCount / grassTotal, t = G.mowDoneAt ?? G.elapsed, done = cut >= 0.95;
   const trimFrac = G.trimTotal ? G.trimCount / G.trimTotal : 0;
@@ -4896,8 +4985,9 @@ function showHub() {
   finder.visible = false;
   guide.visible = false; guide.material.opacity = 0;
   ghostMesh.visible = false;
-  swapRing.visible = false; $('toolBtn').classList.add('hidden');
+  swapRing.visible = false; $('toolBtn').classList.add('hidden'); $('altBtn').classList.add('hidden');
   if (pet) { disposeModel(pet.g); pet = null; }   // the pet goes back inside
+  clearTrailer();
   SFX.engine(false);
   RUN.mowerOverride = null; RUN.watch = null;
   placeWatcher(null);
@@ -5113,7 +5203,8 @@ const unrle = (data, arr, stride = 1, off = 0) => {
 };
 function saveRun() {
   if (!G.started || G.finished || RUN.watch || YARD.custom) return;
-  const m = G.trimming && G.parked ? G.parked : G.mower;     // (if you're on the trimmer, you continue on the mower)
+  const m = G.tool === 'walk' ? { x: G.zone.x, y: G.zone.y, rot: YARD.start.angle }    // (on the push mower: you carry on from the trailer)
+          : G.trimming && G.parked ? G.parked : G.mower;       // (if you're on the trimmer, you continue on the mower)
   const keep = ['elapsed', 'distance', 'fuel', 'style', 'combo', 'bestCombo', 'cleanStripes', 'wasted', 'trimCount', 'cutCount',
                 'mowDoneAt', 'stallAt', 'milestone', 'medalStage', 'rec'];
   const g = {}; for (const k of keep) g[k] = G[k];
