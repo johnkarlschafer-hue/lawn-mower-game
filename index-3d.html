@@ -456,7 +456,38 @@
 <button id="pullBtn" class="hidden">PULL THE CORD<small>tap fast · or press SPACE</small></button>
 <div id="pops"></div>
 
+<script src="lang/es.js"></script>
 <script type="module">
+// ---- languages ----
+// Every piece of text in the game is written like txt`Some text ${x}`. txt looks the English text up in the
+// chosen language's list (lang/es.js etc.), with {} where the ${...} parts go (or {0}, {1}… to change their order).
+// Text that isn't translated yet just stays in English.
+const LANGS = [['en', 'English'], ['es', 'Español']];     // add a language here and give it a file in lang/
+const LANG = (() => {
+  let c = null; try { c = localStorage.getItem('lmg3d_lang'); } catch (e) {}
+  if (!c) c = (navigator.language || 'en').slice(0, 2).toLowerCase();       // first visit: use the device's language
+  return LANGS.some(l => l[0] === c) ? c : 'en';
+})();
+document.documentElement.lang = LANG;
+const DICT = (window.GR_LANG && window.GR_LANG[LANG]) || {};
+function txt(strs, ...vals) {
+  const key = typeof strs === 'string' ? strs : strs.join('{}');
+  const tr = DICT[key];
+  if (tr === undefined) { let i = 0; return key.replace(/\{\}/g, () => vals[i++] ?? ''); }
+  let i = 0;
+  return tr.replace(/\{(\d*)\}/g, (_, n) => n === '' ? (vals[i++] ?? '') : (vals[+n] ?? ''));
+}
+// the few words written straight into the page (the HUD, the pedals, the editor buttons…)
+function translatePage(root = document.body) {
+  if (LANG === 'en') return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const t = n.nodeValue.trim();
+    if (t && DICT[t] !== undefined && n.parentElement && n.parentElement.tagName !== 'SCRIPT') n.nodeValue = n.nodeValue.replace(t, DICT[t]);
+  }
+  root.querySelectorAll('[title]').forEach(e => { if (DICT[e.title] !== undefined) e.title = DICT[e.title]; });
+}
+translatePage();
 // ---- little hand-drawn icons (instead of emoji) ----
 const ICONS = {
   gas: 'M5 21V5.5A2.4 2.4 0 0 1 7.4 3h5.3a2.3 2.3 0 0 1 2.3 2.4V21M3.5 21h13M7.5 8.5h5.2M15 9.5l3 2.2v6.5a1.5 1.5 0 0 0 3 .1V8.3l-3.2-3.1',
@@ -570,8 +601,8 @@ const STEERING = {
 //  bottom edge (that's where the street is). house.look = colors, door/garage/window spots.
 //  pay = what they pay for a full mow. stars = reputation (★) you need before they ask you.
 const YARDS = [
-  { id: 'peterson', name: 'Mrs. Peterson', pay: 25, stars: 0, pet: { kind: 'cat', name: 'Whiskers' },
-    story: 'Mrs. Peterson next door needs her lawn mowed every few days. Dad gave you his old push mower. Time to start a business!',
+  { id: 'peterson', name: txt`Mrs. Peterson`, pay: 25, stars: 0, pet: { kind: 'cat', name: 'Whiskers' },
+    story: txt`Mrs. Peterson next door needs her lawn mowed every few days. Dad gave you his old push mower. Time to start a business!`,
     house:    { x: 30,  y: 20,  w: 220, h: 150 },
     // Mrs. Peterson's house is the oldest on the street: faded paint, a mossy roof, a chain-link fence
     look:     { wall: 0xf3e6c9, roof: '#c4603a', garage: 100, door: 185, chimney: [158, 34], old: true,
@@ -581,8 +612,8 @@ const YARDS = [
     beds:     [ { x: 460, y: 24, w: 150, h: 46 } ],
     trees:    [ { x: 420, y: 150, r: 26 }, { x: 545, y: 330, r: 22 }, { x: 300, y: 365, r: 18 } ],
     start:    { x: 130, y: 415, angle: -Math.PI / 2 } },
-  { id: 'alvarez', name: 'Mr. Alvarez', pay: 30, stars: 1, pet: { kind: 'dog', name: 'Bruno' },
-    story: 'Mr. Alvarez saw your stripes from across the street. "Can you do mine too? Watch out for my roses."',
+  { id: 'alvarez', name: txt`Mr. Alvarez`, pay: 30, stars: 1, pet: { kind: 'dog', name: 'Bruno' },
+    story: txt`Mr. Alvarez saw your stripes from across the street. "Can you do mine too? Watch out for my roses."`,
     house:    { x: 380, y: 20,  w: 230, h: 140 },
     look:     { wall: 0xdfe9d4, roof: '#4f6b8a', garage: 125, door: 200, chimney: [60, 30],
                 windows: [[40, 's'], [40, 'n'], [115, 'n'], [190, 'n'], [40, 'e'], [100, 'e'], [40, 'w'], [100, 'w']] },
@@ -590,8 +621,8 @@ const YARDS = [
     beds:     [ { x: 36, y: 30, w: 46, h: 150 } ], roses: true,
     trees:    [ { x: 210, y: 120, r: 30 }, { x: 130, y: 335, r: 20 }, { x: 330, y: 270, r: 16 } ],
     start:    { x: 505, y: 415, angle: -Math.PI / 2 } },
-  { id: 'kowalski', name: 'The Kowalskis', pay: 36, stars: 3, pet: { kind: 'dog', name: 'Daisy' },
-    story: 'The Kowalskis heard about you from Mrs. Peterson. Their driveway cuts the lawn right down the middle — plan your route!',
+  { id: 'kowalski', name: txt`The Kowalskis`, pay: 36, stars: 3, pet: { kind: 'dog', name: 'Daisy' },
+    story: txt`The Kowalskis heard about you from Mrs. Peterson. Their driveway cuts the lawn right down the middle — plan your route!`,
     house:    { x: 200, y: 20,  w: 240, h: 130 },
     look:     { wall: 0xf6f0e4, roof: '#6d4c3d', garage: 120, door: 195, chimney: [40, 30],
                 windows: [[40, 's'], [50, 'n'], [120, 'n'], [190, 'n'], [40, 'e'], [95, 'e'], [40, 'w'], [95, 'w']] },
@@ -599,8 +630,8 @@ const YARDS = [
     beds:     [ { x: 30, y: 30, w: 120, h: 40 }, { x: 490, y: 30, w: 120, h: 40 } ],
     trees:    [ { x: 110, y: 260, r: 28 }, { x: 530, y: 250, r: 28 }, { x: 190, y: 390, r: 16 }, { x: 450, y: 390, r: 16 } ],
     start:    { x: 320, y: 415, angle: -Math.PI / 2 } },
-  { id: 'daniels', name: 'Coach Daniels', pay: 55, stars: 6, pet: { kind: 'dog', name: 'Champ' }, w: 800, h: 560, ref: 'walk36',
-    story: 'Coach Daniels has a big lot, lots of trees and not much patience. "Make it look like a ball field, kid." He pays well, though.',
+  { id: 'daniels', name: txt`Coach Daniels`, pay: 55, stars: 6, pet: { kind: 'dog', name: 'Champ' }, w: 800, h: 560, ref: 'walk36',
+    story: txt`Coach Daniels has a big lot, lots of trees and not much patience. "Make it look like a ball field, kid." He pays well, though.`,
     house:    { x: 30,  y: 20,  w: 180, h: 120 },
     // a roomy house with a two-car garage, a basketball hoop and a covered front porch
     look:     { wall: 0xcfe0ee, roof: '#8a3b32', garages: [[62, 110]], door: 152, chimney: [40, 30], hoop: 62,
@@ -613,8 +644,8 @@ const YARDS = [
                 { x: 330, y: 330, r: 22 }, { x: 490, y: 380, r: 26 }, { x: 650, y: 330, r: 16 }, { x: 260, y: 480, r: 18 },
                 { x: 700, y: 480, r: 22 } ],
     start:    { x: 90, y: 527, angle: -Math.PI / 2 } },
-  { id: 'henderson', name: 'The Hendersons', pay: 85, stars: 10, pet: { kind: 'cat', name: 'Mittens' }, w: 960, h: 640, ref: 'tractor42', medalEase: 1.15,
-    story: 'The Hendersons have the biggest lot on the street — and a garden shed in the corner. "We\'re told you\'re the best in town."',
+  { id: 'henderson', name: txt`The Hendersons`, pay: 85, stars: 10, pet: { kind: 'cat', name: 'Mittens' }, w: 960, h: 640, ref: 'tractor42', medalEase: 1.15,
+    story: txt`The Hendersons have the biggest lot on the street — and a garden shed in the corner. "We're told you're the best in town."`,
     house:    { x: 330, y: 20,  w: 300, h: 160 },
     // the fanciest house on the street: two storeys, a three-car garage, tall columns at the front door,
     // a white picket fence and lanterns at the gate
@@ -630,8 +661,8 @@ const YARDS = [
     props:    [ { kind: 'shed', x: 60, y: 40, w: 90, h: 70, wall: 0xb9603f, roof: '#5a4636' },
                 { kind: 'sedan', x: 449, y: 188, w: 62, h: 146, color: 0x1c2f45 } ],
     start:    { x: 480, y: 607, angle: -Math.PI / 2 } },
-  { id: 'whitmore', name: 'The Whitmores', pay: 110, stars: 12, pet: { kind: 'dog', name: 'Biscuit' }, w: 960, h: 640, ref: 'tractor42', medalEase: 1.15,
-    story: 'The Whitmores just put in a swimming pool. "Keep the clippings out of the water, please — and mind the hedges."',
+  { id: 'whitmore', name: txt`The Whitmores`, pay: 110, stars: 12, pet: { kind: 'dog', name: 'Biscuit' }, w: 960, h: 640, ref: 'tractor42', medalEase: 1.15,
+    story: txt`The Whitmores just put in a swimming pool. "Keep the clippings out of the water, please — and mind the hedges."`,
     house:    { x: 360, y: 20,  w: 280, h: 150 },
     // a modern two-storey house with a pool and patio beside it
     look:     { wall: 0xf4f4f1, roof: '#3b3f45', storeys: 2, garages: [[70, 58], [136, 58]], door: 220, chimney: [250, 40],
@@ -645,8 +676,8 @@ const YARDS = [
                 { kind: 'hedge', x: 60, y: 520, w: 180, h: 28 }, { kind: 'hedge', x: 300, y: 300, w: 28, h: 140 },
                 { kind: 'sedan', x: 432, y: 178, w: 62, h: 146, color: 0xe9e9e6 } ],
     start:    { x: 463, y: 607, angle: -Math.PI / 2 } },
-  { id: 'church', name: 'Grace Church', pay: 130, stars: 15, pet: { kind: 'cat', name: 'Smokey' }, w: 1120, h: 720, ref: 'standon48',
-    story: 'Pastor Ruth needs the church lawn perfect for weddings every weekend. "Mind the benches and the old oaks, please."',
+  { id: 'church', name: txt`Grace Church`, pay: 130, stars: 15, pet: { kind: 'cat', name: 'Smokey' }, w: 1120, h: 720, ref: 'standon48',
+    story: txt`Pastor Ruth needs the church lawn perfect for weddings every weekend. "Mind the benches and the old oaks, please."`,
     house:    { x: 380, y: 30,  w: 360, h: 180 },
     look:     { wall: 0xe9e4d8, roof: '#4a4f5c', door: 180, wallH: 125,
                 windows: [[60, 's'], [120, 's'], [240, 's'], [300, 's'], [60, 'n'], [180, 'n'], [300, 'n'], [60, 'e'], [120, 'e'], [60, 'w'], [120, 'w']] },
@@ -658,8 +689,8 @@ const YARDS = [
                 { kind: 'bench', x: 200, y: 210, w: 46, h: 14 }, { kind: 'bench', x: 880, y: 420, w: 46, h: 14 },
                 { kind: 'bench', x: 400, y: 450, w: 14, h: 46 } ],
     start:    { x: 600, y: 687, angle: -Math.PI / 2 } },
-  { id: 'school', name: 'Oakridge School field', pay: 180, stars: 21, w: 1280, h: 800, ref: 'zt54',
-    story: 'The school wants its playing field cut before Saturday\'s big game. Huge, flat and open — this is what a zero-turn is for.',
+  { id: 'school', name: txt`Oakridge School field`, pay: 180, stars: 21, w: 1280, h: 800, ref: 'zt54',
+    story: txt`The school wants its playing field cut before Saturday's big game. Huge, flat and open — this is what a zero-turn is for.`,
     house:    { x: 40,  y: 20,  w: 420, h: 150 },
     look:     { wall: 0xc98d6c, roof: '#5b5f66', door: 210, wallH: 110,
                 windows: [[50, 's'], [110, 's'], [170, 's'], [250, 's'], [310, 's'], [370, 's'], [80, 'n'], [210, 'n'], [340, 'n'], [50, 'e'], [100, 'e'], [50, 'w'], [100, 'w']] },
@@ -670,8 +701,8 @@ const YARDS = [
     props:    [ { kind: 'goal', x: 470, y: 400, w: 14, h: 84 }, { kind: 'goal', x: 1096, y: 400, w: 14, h: 84, flip: true },
                 { kind: 'bench', x: 820, y: 210, w: 60, h: 14 }, { kind: 'bench', x: 900, y: 210, w: 60, h: 14 } ],
     start:    { x: 250, y: 767, angle: -Math.PI / 2 } },
-  { id: 'ashford', name: 'Ashford Manor', pay: 240, stars: 27, w: 1280, h: 800, ref: 'zt54', medalEase: 1.1,
-    story: 'Mr. Ashford owns the big house on the hill: a fountain, hedges you could get lost in, and a lawn the size of a park. "Only the best crew in town will do."',
+  { id: 'ashford', name: txt`Ashford Manor`, pay: 240, stars: 27, w: 1280, h: 800, ref: 'zt54', medalEase: 1.1,
+    story: txt`Mr. Ashford owns the big house on the hill: a fountain, hedges you could get lost in, and a lawn the size of a park. "Only the best crew in town will do."`,
     house:    { x: 380, y: 20,  w: 520, h: 200 },
     // a mansion: two storeys, tall columns, three-car garage, wrought-iron fence with stone gate posts
     look:     { wall: 0xefe6d6, roof: '#2f3440', storeys: 2, garages: [[60, 58], [126, 58], [192, 58]], door: 400, chimney: [470, 50],
@@ -709,41 +740,41 @@ const BRANDS = {
   kestrel:  { name: 'KESTREL',       tagline: 'Turns on a dime',       font: 'bold italic 64px "Arial Black", Arial, sans-serif', fg: '#f2b632', bg: null },
 };
 const MOWERS = [
-  { id: 'walk30', type: 'walk', name: 'Dad\'s Hollis & Pike WideCut · 30" walk-behind', price: 0,
+  { id: 'walk30', type: 'walk', name: txt`Dad's Hollis & Pike WideCut · 30" walk-behind`, price: 0,
     brand: 'hollis', model: 'WIDECUT 30', trim: 0xf1e4c3, old: true,
-    like: 'a heavy 30-inch walk-behind from the garage — a wide cut, but you still walk',
+    like: txt`a heavy 30-inch walk-behind from the garage — a wide cut, but you still walk`,
     deck: 30, speed: 125, reverse: 60, turn: 3.0, body: 20, tank: 1.4, burn: 0.0075, wear: 12, color: 0x8c2f39, cam: 1.0 },
-  { id: 'walk36', type: 'walk', shape: 'walkpro', name: 'Badgerline Pro 36 · 36" hydro walk-behind', price: 450,
+  { id: 'walk36', type: 'walk', shape: 'walkpro', name: txt`Badgerline Pro 36 · 36" hydro walk-behind`, price: 450,
     brand: 'badger', model: 'PRO 36', trim: 0xc6ef3a,
-    like: 'the hydro-drive walk-behind lawn crews use — faster, and built to work every day',
+    like: txt`the hydro-drive walk-behind lawn crews use — faster, and built to work every day`,
     deck: 36, speed: 140, reverse: 70, turn: 2.9, body: 24, tank: 2.5, burn: 0.011, wear: 8, color: 0x3b434c, cam: 1.06 },
-  { id: 'tractor42', type: 'tractor', name: 'Meadowfield LT42 · 42" lawn tractor', price: 1400,
+  { id: 'tractor42', type: 'tractor', name: txt`Meadowfield LT42 · 42" lawn tractor`, price: 1400,
     brand: 'meadow', model: 'LT42', trim: 0xf4f4f0,
-    like: 'sit down and steer with a wheel — fast, but it can only turn while it\'s rolling',
+    like: txt`sit down and steer with a wheel — fast, but it can only turn while it's rolling`,
     deck: 42, speed: 170, reverse: 80, turn: 2.3, body: 32, tank: 4, burn: 0.02, wear: 7, color: 0x2f7fc6, cam: 1.15 },
-  { id: 'standon48', type: 'standon', name: 'Ironhorn S48 · 48" stand-on', price: 3200,
+  { id: 'standon48', type: 'standon', name: txt`Ironhorn S48 · 48" stand-on`, price: 3200,
     brand: 'ironhorn', model: 'S48', trim: 0xf2d27a,
-    like: 'you ride standing at the back — quick, nimble and great around trees',
+    like: txt`you ride standing at the back — quick, nimble and great around trees`,
     deck: 48, speed: 180, reverse: 90, turn: 3.3, body: 36, tank: 6, burn: 0.03, wear: 6, color: 0x17807a, cam: 1.2 },
-  { id: 'zt54', type: 'zt', name: 'Kestrel Z54 · 54" zero-turn', price: 5500,
+  { id: 'zt54', type: 'zt', name: txt`Kestrel Z54 · 54" zero-turn`, price: 5500,
     brand: 'kestrel', model: 'Z54', trim: 0xf2b632,
-    like: 'the pro\'s machine: each lever drives one back wheel, so it spins on the spot',
+    like: txt`the pro's machine: each lever drives one back wheel, so it spins on the spot`,
     deck: 54, speed: 200, reverse: 100, turn: 4.2, body: 40, tank: 8, burn: 0.04, wear: 5, color: 0x3d3a9e, cam: 1.26 }
 ];
 // a helper's own mower (not in the shop)
-MOWERS.push({ id: 'push21', type: 'walk', hidden: true, name: 'Tommy\'s family Sprigg 21 · 21" push mower', price: 0,
+MOWERS.push({ id: 'push21', type: 'walk', hidden: true, name: txt`Tommy's family Sprigg 21 · 21" push mower`, price: 0,
   brand: 'sprigg', model: '21', trim: 0xffffff, old: true,
-  like: 'an old 21-inch push mower from the neighbors\' shed', deck: 21, speed: 110, reverse: 55, turn: 3.0, body: 15,
+  like: txt`an old 21-inch push mower from the neighbors' shed`, deck: 21, speed: 110, reverse: 55, turn: 3.0, body: 15,
   tank: 0.9, burn: 0.006, wear: 14, color: 0x4a6fa5, cam: 0.95 });
 const mowerById = (id) => MOWERS.find(m => m.id === id) || MOWERS[0];
 
 // ---- Helpers you can hire ----
 //  stars = reputation needed before they ask for work. shirt/cap = their colors.
 const HELPERS = [
-  { id: 'tommy', name: 'Tommy', stars: 3, shirt: 0x5f7fa6, cap: 0x9a3b33,
-    story: 'Tommy (14) from down the street has been watching you work. "Can I help? I\'ve got my family\'s old push mower, and I learn fast!"' },
-  { id: 'maya', name: 'Maya', stars: 12, shirt: 0x7d6290, cap: 0x2c3e50,
-    story: 'Maya (15) mows her grandpa\'s lawn every week. "Teach me your routes and I\'ll take care of the smaller yards."' }
+  { id: 'tommy', name: txt`Tommy`, stars: 3, shirt: 0x5f7fa6, cap: 0x9a3b33,
+    story: txt`Tommy (14) from down the street has been watching you work. "Can I help? I've got my family's old push mower, and I learn fast!"` },
+  { id: 'maya', name: txt`Maya`, stars: 12, shirt: 0x7d6290, cap: 0x2c3e50,
+    story: txt`Maya (15) mows her grandpa's lawn every week. "Teach me your routes and I'll take care of the smaller yards."` }
 ];
 const HELP = {
   share: 0.4,          // "pay per job": the helper gets 40% of what the customer pays
@@ -906,7 +937,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) SFX.ctx.suspend(); else if (!PAUSE.on) SFX.ctx.resume();
 });
 
-const MEDAL_NAME = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: 'No medal' };
+const MEDAL_NAME = { gold: txt`Gold`, silver: txt`Silver`, bronze: txt`Bronze`, none: txt`No medal` };
 
 // ---------- helpers ----------
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2760,7 +2791,7 @@ scene.add(trailerGroup);
 let altMesh = null;                       // the walk-behind's 3D model
 const TRAILER_BED = 13.5;                 // how high the trailer floor is
 const specOf = (mw) => ({ speed: mw.speed * (RUN.tall ? 0.9 : 1), reverseSpeed: mw.reverse, turnSpeed: mw.turn, deckRadius: mw.deck * 0.8, bodyRadius: mw.body });
-const shortName = (mw) => ({ tractor: 'Tractor', standon: 'Stand-on', zt: 'Zero-turn', walk: 'Push mower' })[mw.type] || 'Mower';
+const shortName = (mw) => ({ tractor: txt`Tractor`, standon: txt`Stand-on`, zt: txt`Zero-turn`, walk: txt`Push mower` })[mw.type] || txt`Mower`;
 function activeMower() { return G.tool === 'walk' && G.alt ? G.alt : currentMower(); }
 function driveMesh() { return G.tool === 'walk' && altMesh ? altMesh : mowerMesh; }
 function trailerMower() {
@@ -2818,8 +2849,8 @@ function setupTrailer() {
 function swapMowers() {
   if (G.finished || G.stalled || G.inHub || !G.alt) return;
   const m = G.mower;
-  if (G.trimming) { pop(m.x, m.y, 'Put the trimmer away first', '#ffab7a'); return; }
-  if (!nearSwap()) { pop(m.x, m.y, 'Swap mowers at the trailer, by the gate', '#ffab7a'); return; }
+  if (G.trimming) { pop(m.x, m.y, txt`Put the trimmer away first`, '#ffab7a'); return; }
+  if (!nearSwap()) { pop(m.x, m.y, txt`Swap mowers at the trailer, by the gate`, '#ffab7a'); return; }
   const toWalk = G.tool === 'main';
   onTrailer(driveMesh());                                  // the one you were using goes up on the trailer
   G.tool = toWalk ? 'walk' : 'main';
@@ -2828,7 +2859,7 @@ function swapMowers() {
   const dm = driveMesh(); dm.position.y = 0; dm.userData.worker.visible = true;
   placeModel(dm, m.x, m.y, m.rot);
   SFX.setProfile(activeMower().id);
-  pop(m.x, m.y, toWalk ? `Push mower! Good for the tight spots` : `Back on the ${shortName(currentMower()).toLowerCase()}`, '#c6f0a8', 20);
+  pop(m.x, m.y, toWalk ? txt`Push mower! Good for the tight spots` : txt`Back on the ${shortName(currentMower()).toLowerCase()}`, '#c6f0a8', 20);
   G.throttle = 0;
   SFX.pull(); buzz(30);
 }
@@ -3037,7 +3068,7 @@ function spawnPet(force) {
   if (!spot) return;
   pet = { kind, name: force ? (kind === 'dog' ? 'Buddy' : 'Whiskers') : info.name, R, x: spot.x, y: spot.y, rot: Math.random() * 6.28,
           state: 'rest', timer: 8 + Math.random() * 10, ...buildPet(kind), walk: 0, cd: 0 };
-  setTimeout(() => pet && pop(pet.x, pet.y, `${pet.name} the ${kind} is out on the lawn — mow around!`, '#ffe9a3', 18), 600);
+  setTimeout(() => pet && pop(pet.x, pet.y, txt`${pet.name} the ${kind} is out on the lawn — mow around!`, '#ffe9a3', 18), 600);
 }
 // the pet walks or runs to a new spot (away from you, if it got startled)
 function petGo(run) {
@@ -3048,8 +3079,8 @@ function petGo(run) {
 function petNotice() {   // a bark or a meow, and off it goes
   if (pet.cd > 0) return;
   pet.cd = 2;
-  if (pet.kind === 'dog') { SFX.bark(); pop(pet.x, pet.y, 'Woof!', '#ffffff', 18); }
-  else { SFX.meow(); pop(pet.x, pet.y, 'Meow!', '#ffffff', 18); }
+  if (pet.kind === 'dog') { SFX.bark(); pop(pet.x, pet.y, txt`Woof!`, '#ffffff', 18); }
+  else { SFX.meow(); pop(pet.x, pet.y, txt`Meow!`, '#ffffff', 18); }
   petGo(true);
 }
 function updatePet(dt) {
@@ -3362,7 +3393,7 @@ const medalT = { gold: 0, silver: 0, bronze: 0 };
 // Throw away the old customer's yard and build a new one
 function loadYard(id) {
   YARD = typeof id === 'object' ? id : (YARDS.find(y => y.id === id) || YARDS[0]);   // (an object = a yard from the editor)
-  document.title = `Grass Routes — ${YARD.name}`;
+  document.title = txt`Grass Routes — ${YARD.name}`;
   // 0. the yard's size: everything that depends on it gets resized
   YARD_W = YARD.w || 640; YARD_H = YARD.h || 448;
   COLS = YARD_W / CELL; ROWS = YARD_H / CELL;
@@ -3529,7 +3560,7 @@ function newRun() {
   resetClips();
   SFX.engine(false);
   document.getElementById('results').classList.add('hidden');
-  document.getElementById('finishBtn').textContent = 'Finish ✓';
+  document.getElementById('finishBtn').textContent = txt`Finish ✓`;
   showIntro();
   updateCamera(0, true);
 }
@@ -3550,11 +3581,11 @@ window.addEventListener('keydown', (e) => {
   const midJob = RUN.paid && G.started && !G.finished;
   if (RUN.watch && (e.code === 'KeyR' || e.code === 'Enter')) { if (e.code === 'Enter') endWatch(); return; }
   if (e.code === 'KeyR') {
-    if (midJob) pop(G.mower.x, G.mower.y, 'Paid job — no do-overs! Press Finish when done', '#ffab7a');
+    if (midJob) pop(G.mower.x, G.mower.y, txt`Paid job — no do-overs! Press Finish when done`, '#ffab7a');
     else if (!RUN.paid || !G.finished) newRun();
   }
   if (e.code === 'Escape') {
-    if (midJob) pop(G.mower.x, G.mower.y, 'Finish the job first (Finish ✓)', '#ffab7a');
+    if (midJob) pop(G.mower.x, G.mower.y, txt`Finish the job first (Finish ✓)`, '#ffab7a');
     else showHub();
   }
   if (e.code === 'Space' && G.stalled) pullCord();
@@ -3562,7 +3593,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyY') swapMowers();
   if (e.code === 'Enter' && !G.finished) finish();
   if (e.code === 'KeyH' && G.finished) document.getElementById('results').classList.toggle('hidden');
-  if (e.code === 'KeyM') { const on = SFX.toggle(); pop(G.mower.x, G.mower.y, on ? 'Sound on' : 'Sound off', '#e8f5e0'); }
+  if (e.code === 'KeyM') { const on = SFX.toggle(); pop(G.mower.x, G.mower.y, on ? txt`Sound on` : txt`Sound off`, '#e8f5e0'); }
   if (e.code === 'KeyC') toggleCamera();
   if (e.code === 'KeyG' && G.ghostData) {
     G.ghostShown = !G.ghostShown;
@@ -3586,17 +3617,17 @@ function toggleCamera() {
   camMode = camMode === 'turning' ? 'fixed' : 'turning';
   try { localStorage.setItem('lmg3d_cam', camMode); } catch (e) {}
   updateCamButton();
-  pop(G.mower.x, G.mower.y, camMode === 'turning' ? 'Camera: turns with you' : 'Camera: always faces north', '#e8f5e0');
+  pop(G.mower.x, G.mower.y, camMode === 'turning' ? txt`Camera: turns with you` : txt`Camera: always faces north`, '#e8f5e0');
 }
 function updateCamButton() {
-  document.getElementById('camBtn').innerHTML = ic('cam') + '<span class="lbl"> ' + (camMode === 'turning' ? 'Turns with mower (C)' : 'Fixed view (C)') + '</span>';
+  document.getElementById('camBtn').innerHTML = ic('cam') + '<span class="lbl"> ' + (camMode === 'turning' ? txt`Turns with mower (C)` : txt`Fixed view (C)`) + '</span>';
 }
 const clickBtn = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
 clickBtn('camBtn', toggleCamera);
 clickBtn('toolBtn', toggleTool);
 clickBtn('altBtn', swapMowers);
 clickBtn('hubBtn', () => {
-  if (RUN.paid && G.started && !G.finished) pop(G.mower.x, G.mower.y, 'Finish the job first (Finish ✓)', '#ffab7a');
+  if (RUN.paid && G.started && !G.finished) pop(G.mower.x, G.mower.y, txt`Finish the job first (Finish ✓)`, '#ffab7a');
   else showHub();
 });
 clickBtn('finishBtn', () => {
@@ -3671,7 +3702,7 @@ function lockSideways() {
   } catch (e) {}
 }
 // if the screen turns anyway, start again from a fresh "level"
-const onTurned = () => { if (tilt.on) levelSoon('Screen turned — level reset'); };
+const onTurned = () => { if (tilt.on) levelSoon(txt`Screen turned — level reset`); };
 if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', onTurned);
 else window.addEventListener('orientationchange', onTurned);
 function setLevel() {
@@ -3690,7 +3721,7 @@ function readTilt() {
   return { drive: clamp(fwd, -1, 1), turn: clamp(steer, -1, 1) };
 }
 async function startTilt() {
-  if (!window.isSecureContext) { tiltProblem('Tilt only works when the game is opened from an https:// web address.'); return; }
+  if (!window.isSecureContext) { tiltProblem(txt`Tilt only works when the game is opened from an https:// web address.`); return; }
   // Some browsers ask for permission first. Both requests must go out at the same
   // moment, right after the tap — a second, later request gets rejected.
   const asks = [window.DeviceOrientationEvent, window.DeviceMotionEvent]
@@ -3698,7 +3729,7 @@ async function startTilt() {
     .map(Ev => { try { return Ev.requestPermission(); } catch (e) { return Promise.reject(e); } });
   // Don't give up if an answer is "no" or an error: just listen anyway — the readout shows what arrives.
   Promise.allSettled(asks).then(results => {
-    tilt.permission = results.length === 0 ? 'not needed'
+    tilt.permission = results.length === 0 ? txt`not needed`
       : results.some(r => r.status === 'fulfilled' && r.value === 'granted') ? 'granted' : 'refused';
   });
   // start listening straight away…
@@ -3718,8 +3749,8 @@ async function startTilt() {
     else if (waited === 2000) {
       const n = document.querySelector('#intro .tiltnote');
       if (n) n.textContent = tilt.events === 0
-        ? 'No tilt readings yet. Your browser may be blocking motion sensors — see the note below the game.'
-        : 'The phone sends tilt readings, but they are empty — the browser is probably blocking motion sensors.';
+        ? txt`No tilt readings yet. Your browser may be blocking motion sensors — see the note below the game.`
+        : txt`The phone sends tilt readings, but they are empty — the browser is probably blocking motion sensors.`;
     }
   }, 250);
 }
@@ -3735,9 +3766,9 @@ function updateTiltDbg() {
 function tiltProblem(msg) {
   tilt.on = false;
   const n = document.querySelector('#intro .tiltnote');
-  if (n) n.textContent = msg + ' You can still drive by holding your finger on the lawn.';
+  if (n) n.textContent = msg + txt` You can still drive by holding your finger on the lawn.`;
 }
-clickBtn('levelBtn', () => { lockSideways(); levelSoon('Level set'); });
+clickBtn('levelBtn', () => { lockSideways(); levelSoon(txt`Level set`); });
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
 
 // =====================================================================
@@ -3746,7 +3777,7 @@ const isPhone = window.matchMedia('(pointer: coarse)').matches;
 //   tilt  = tilt forward for speed, turn like a wheel to steer
 //   touch = on-screen steering pad and GO / REV pedals
 // =====================================================================
-const CTRL_NAMES = { auto: 'Auto-drive + tilt', tilt: 'Tilt to drive', touch: 'Touch' };
+const CTRL_NAMES = { auto: txt`Auto-drive + tilt`, tilt: txt`Tilt to drive`, touch: txt`Touch` };
 const ctrl = { mode: 'none', cruising: false, sm: { turn: 0, drive: 0 } };
 const touch = { id: null, x0: 0, steer: 0, gas: false, rev: false };
 const curve = (v) => Math.sign(v) * Math.pow(Math.abs(v), STEERING.curve);
@@ -3791,7 +3822,7 @@ function setMode(mode) {
   hideIntro();
   if (isTouch) lockSideways();
   else if (!tilt.on) startTilt();
-  const hint = { auto: 'Nudge forward to go · back to stop', tilt: 'Tilt away from you to go!', touch: 'Hold GO · drag the pad to steer' }[mode];
+  const hint = { auto: txt`Nudge forward to go · back to stop`, tilt: txt`Tilt away from you to go!`, touch: txt`Hold GO · drag the pad to steer` }[mode];
   setTimeout(() => pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20), 400);
 }
 clickBtn('ctrlBtn', () => setMode(ctrl.mode === 'auto' ? 'tilt' : ctrl.mode === 'tilt' ? 'touch' : 'auto'));
@@ -3829,9 +3860,9 @@ clickBtn('ctrlBtn', () => setMode(ctrl.mode === 'auto' ? 'tilt' : ctrl.mode === 
 // =====================================================================
 const QUALITY = [
   // (phones draw at 1.5× sharpness at most: their screens are tiny, and double sharpness needs a lot of graphics memory)
-  { name: 'High',   pr: Math.min(window.devicePixelRatio || 1, window.matchMedia('(pointer: coarse)').matches ? 1.5 : 2), grass: 1, post: true, bloom: true, ao: !window.matchMedia('(pointer: coarse)').matches },
-  { name: 'Medium', pr: 1,    grass: 0.6, post: true, bloom: false },
-  { name: 'Low',    pr: 0.75, grass: 0.3, post: false, bloom: false }
+  { name: txt`High`,   pr: Math.min(window.devicePixelRatio || 1, window.matchMedia('(pointer: coarse)').matches ? 1.5 : 2), grass: 1, post: true, bloom: true, ao: !window.matchMedia('(pointer: coarse)').matches },
+  { name: txt`Medium`, pr: 1,    grass: 0.6, post: true, bloom: false },
+  { name: txt`Low`,    pr: 0.75, grass: 0.3, post: false, bloom: false }
 ];
 let qLevel = 0, qAuto = true;
 try { const q = localStorage.getItem('lmg3d_quality'); if (q !== null) { qLevel = +q; qAuto = false; } } catch (e) {}
@@ -3856,7 +3887,7 @@ function checkSpeed(dt) {
   if (fps < 40) {
     qLevel++;
     applyQuality();
-    pop(G.mower.x, G.mower.y, `Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
+    pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
   }
 }
 window.addEventListener('keydown', (e) => {
@@ -3865,7 +3896,7 @@ window.addEventListener('keydown', (e) => {
   qAuto = false;
   try { localStorage.setItem('lmg3d_quality', qLevel); } catch (err) {}
   applyQuality();
-  pop(G.mower.x, G.mower.y, `Graphics: ${QUALITY[qLevel].name}`, '#e8f5e0');
+  pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name}`, '#e8f5e0');
 });
 
 // =====================================================================
@@ -3917,17 +3948,17 @@ function pauseGame() {
   document.body.classList.add('paused');
   const locked = RUN.paid && !RUN.watch;   // paid jobs: no do-overs, no leaving halfway
   const card = $('pauseCard');
-  card.innerHTML = `<h1>Paused</h1>
+  card.innerHTML = txt`<h1>Paused</h1>
     <p>The clock is stopped at <b>${G.elapsed.toFixed(1)}s</b>.</p>
     <div class="btns">
       <button id="resumeBtn" class="big">▶ Keep mowing</button>
-      <button id="pSoundBtn" class="quiet">${SFX.on ? ic('sound') + ' Sound on' : ic('mute') + ' Sound off'}</button>
-      ${locked ? '' : '<button id="pRestartBtn" class="quiet">⟲ Start yard over</button><button id="pHubBtn" class="quiet">' + ic('board') + ' Clipboard</button>'}
+      <button id="pSoundBtn" class="quiet">${SFX.on ? ic('sound') + txt` Sound on` : ic('mute') + txt` Sound off`}</button>
+      ${locked ? '' : txt`<button id="pRestartBtn" class="quiet">⟲ Start yard over</button><button id="pHubBtn" class="quiet">` + ic('board') + txt` Clipboard</button>`}
     </div>
-    ${locked ? '<div class="small">Paid job — finish it to get paid.</div>' : ''}`;
+    ${locked ? txt`<div class="small">Paid job — finish it to get paid.</div>` : ''}`;
   card.classList.remove('hidden');
   clickBtn('resumeBtn', resumeGame);
-  clickBtn('pSoundBtn', () => { SFX.toggle(); if (SFX.ctx) SFX.ctx.suspend(); $('pSoundBtn').innerHTML = SFX.on ? ic('sound') + ' Sound on' : ic('mute') + ' Sound off'; });
+  clickBtn('pSoundBtn', () => { SFX.toggle(); if (SFX.ctx) SFX.ctx.suspend(); $('pSoundBtn').innerHTML = SFX.on ? ic('sound') + txt` Sound on` : ic('mute') + txt` Sound off`; });
   if (!locked) {
     clickBtn('pRestartBtn', () => { resumeGame(); newRun(); });
     clickBtn('pHubBtn', () => { resumeGame(); showHub(); });
@@ -3986,7 +4017,7 @@ function update(dt) {
     if (!G.stalled && !G.trimming) G.fuel -= dt * (IDLE_BURN + (1 - IDLE_BURN) * Math.min(1, Math.abs(G.throttle))) * (activeMower().burn / currentMower().burn);
     if (G.fuel <= 0) {
       G.fuel = 0;
-      pop(m.x, m.y, 'Out of gas!', '#ff8a6b', 24);
+      pop(m.x, m.y, txt`Out of gas!`, '#ff8a6b', 24);
       SFX.sputterOut();
       finish('gas');
       return;
@@ -4106,7 +4137,7 @@ function update(dt) {
     G.mowDoneAt = G.elapsed;
     if (edgesLeft > 0) {
       SFX.chime(3); flash('gold');
-      pop(m.x, m.y, 'Lawn mowed! Trim the edges for a big tip — or tap Finish', '#fff3a0', 20);
+      pop(m.x, m.y, txt`Lawn mowed! Trim the edges for a big tip — or tap Finish`, '#fff3a0', 20);
     }
   }
   if (G.cutCount >= grassTotal && edgesLeft <= 0) finish();
@@ -4124,16 +4155,16 @@ function updateSwap() {
   if (z) { swapRing.position.set(z.x, 2.5, z.y); swapRing.material.opacity = nearSwap() ? 0.6 + 0.25 * Math.sin(performance.now() / 150) : 0.25; }
   const b = $('toolBtn');
   b.classList.toggle('hidden', !(show && nearSwap()));
-  b.innerHTML = G.trimming ? ic('mower') + ' Mower' : ic('trim') + ' Trimmer';
+  b.innerHTML = G.trimming ? ic('mower') + txt` Mower` : ic('trim') + txt` Trimmer`;
   const a = $('altBtn');
   a.classList.toggle('hidden', !(show && G.alt && !G.trimming && nearSwap()));
-  if (G.alt) a.textContent = '⇄ ' + (G.tool === 'walk' ? shortName(currentMower()) : 'Push mower');
+  if (G.alt) a.textContent = '⇄ ' + (G.tool === 'walk' ? shortName(currentMower()) : txt`Push mower`);
 }
 function toggleTool() {
   if (G.finished || G.stalled || G.inHub) return;
   const m = G.mower;
   if (!nearSwap()) {
-    pop(m.x, m.y, G.trimming ? 'Walk back to your mower to swap' : 'Swap to the trimmer at the end of the driveway', '#ffab7a');
+    pop(m.x, m.y, G.trimming ? txt`Walk back to your mower to swap` : txt`Swap to the trimmer at the end of the driveway`, '#ffab7a');
     return;
   }
   if (!G.trimming) {
@@ -4148,7 +4179,7 @@ function toggleTool() {
     driveMesh().userData.worker.visible = false;   // he got off the mower
     SFX.setProfile('trimmer');
     G.hunting = true;   // the arrow now points at the edges
-    pop(m.x, m.y, `Trimmer! ${G.trimTotal - G.trimCount} edge spots to trim`, '#c6f0a8', 20);
+    pop(m.x, m.y, txt`Trimmer! ${G.trimTotal - G.trimCount} edge spots to trim`, '#c6f0a8', 20);
   } else {
     Object.assign(MOWER, G.savedSpec);
     Object.assign(m, G.parked);
@@ -4157,7 +4188,7 @@ function toggleTool() {
     driveMesh().userData.worker.visible = true;
     SFX.setProfile(activeMower().id);
     G.hunting = G.cutCount / grassTotal >= 0.95;
-    pop(m.x, m.y, 'Back on the mower', '#c6f0a8', 18);
+    pop(m.x, m.y, txt`Back on the mower`, '#c6f0a8', 18);
   }
   G.throttle = 0;
   SFX.pull(); buzz(30);
@@ -4178,7 +4209,7 @@ function bump(m, th) {
   const bx = m.x - Math.cos(m.rot) * 4 * Math.sign(th), by = m.y - Math.sin(m.rot) * 4 * Math.sign(th);
   if (!collides(bx, by)) { m.x = bx; m.y = by; }
   G.throttle = -0.15 * Math.sign(th);
-  if (Math.random() < 0.5) pop(m.x, m.y, Math.random() < 0.5 ? 'Bonk!' : 'Oof!', '#ffffff', 16);
+  if (Math.random() < 0.5) pop(m.x, m.y, Math.random() < 0.5 ? txt`Bonk!` : txt`Oof!`, '#ffffff', 16);
 }
 
 // A worn-out mower can die in the middle of a job. Pull the cord to restart it!
@@ -4187,7 +4218,7 @@ function stall() {
   G.stalled = { need: 3 + Math.floor(Math.random() * 3), done: 0 };
   SFX.sputterOut();
   buzz([80, 60, 160]);
-  pop(G.mower.x, G.mower.y, 'The engine died!', '#ff8a6b', 24);
+  pop(G.mower.x, G.mower.y, txt`The engine died!`, '#ff8a6b', 24);
   setTimeout(() => { if (G.stalled) $('pullBtn').classList.remove('hidden'); }, 500);
 }
 function pullCord() {
@@ -4203,8 +4234,8 @@ function pullCord() {
     G.stalled = null;
     b.classList.add('hidden');
     SFX.startUp();
-    pop(G.mower.x, G.mower.y, 'Vroom! Back to work', '#9be37a', 20);
-  } else pop(G.mower.x, G.mower.y, ['Pull!', 'Again!', 'Come on…', 'Almost!'][Math.min(3, s.done - 1)], '#ffffff', 16);
+    pop(G.mower.x, G.mower.y, txt`Vroom! Back to work`, '#9be37a', 20);
+  } else pop(G.mower.x, G.mower.y, [txt`Pull!`, txt`Again!`, txt`Come on…`, txt`Almost!`][Math.min(3, s.done - 1)], '#ffffff', 16);
 }
 
 // The medal clock: ticks in the last 5 seconds before a medal time, and a sad sound when it's gone
@@ -4217,7 +4248,7 @@ function checkMedalClock() {
   if (left <= 0) {
     G.medalStage++;
     SFX.medalGone();
-    pop(G.mower.x, G.mower.y, `${MEDAL_NAME[next]} time is gone`, '#ffab7a', 17);
+    pop(G.mower.x, G.mower.y, txt`${MEDAL_NAME[next]} time is gone`, '#ffab7a', 17);
     const icon = $('medalNext');
     icon.classList.remove('shake'); void icon.offsetWidth; icon.classList.add('shake');
   }
@@ -4230,8 +4261,8 @@ function checkMilestones() {
   const marks = [0.5, 0.75, 0.9, 0.95];
   while (G.milestone < marks.length && f >= marks[G.milestone]) {
     const k = G.milestone++;
-    if (k < 3) { SFX.chime(k); pop(G.mower.x, G.mower.y, `${Math.round(marks[k] * 100)}% done!`, '#c6f0a8', 18); }
-    else { G.hunting = true; SFX.chime(3); pop(G.mower.x, G.mower.y, 'Almost! Find the last bits →', '#fff3a0', 18); }
+    if (k < 3) { SFX.chime(k); pop(G.mower.x, G.mower.y, txt`${Math.round(marks[k] * 100)}% done!`, '#c6f0a8', 18); }
+    else { G.hunting = true; SFX.chime(3); pop(G.mower.x, G.mower.y, txt`Almost! Find the last bits →`, '#fff3a0', 18); }
   }
 }
 
@@ -4385,7 +4416,7 @@ function trackStyle(drive, moved, fresh) {
       G.wasted += moved; G.overlapRun += moved;
       if (G.overlapRun >= OVERLAP_LIMIT && !G.overlapWarned) {
         G.overlapWarned = true;
-        pop(m.x, m.y, G.combo > 1 ? 'Combo lost!' : 'Overlap!', '#ffab7a');
+        pop(m.x, m.y, G.combo > 1 ? txt`Combo lost!` : txt`Overlap!`, '#ffab7a');
         SFX.thud();
         if (G.combo > 1) { flash('red'); buzz(60); }
         G.combo = 1;
@@ -4411,7 +4442,7 @@ function endStripe() {
   const pts = Math.round(r.len / 10) * G.combo;
   G.style += pts;
   G.cleanStripes++;
-  pop(G.mower.x, G.mower.y, `Clean stripe! +${pts}` + (G.combo > 1 ? `  ×${G.combo}` : ''), '#fff3a0', 19 + G.combo * 2);
+  pop(G.mower.x, G.mower.y, txt`Clean stripe! +${pts}` + (G.combo > 1 ? `  ×${G.combo}` : ''), '#fff3a0', 19 + G.combo * 2);
   SFX.ding(G.combo);
   ringBurst(G.mower.x, G.mower.y, G.combo >= 3 ? 0xffb43a : 0xffd84a);
   buzz(20);
@@ -4491,7 +4522,7 @@ const $ = (id) => document.getElementById(id);
 function updateHud() {
   const f = G.cutCount / grassTotal, pct = Math.floor(f * 100);
   $('cutFill').style.width = (f * 100) + '%';
-  $('cutTxt').textContent = `${pct}% cut`;
+  $('cutTxt').textContent = txt`${pct}% cut`;
   const ff = clamp(G.fuel / fuelMax, 0, 1);
   const fuel = $('fuelFill');
   fuel.style.width = (ff * 100) + '%';
@@ -4516,7 +4547,7 @@ function updateHud() {
   const gd = $('ghostDelta');
   if (G.ghostCut !== null && G.started && !G.finished) {
     const d = (f - G.ghostCut) * 100;
-    gd.textContent = Math.abs(d) < 0.5 ? 'even with lesson 1' : d > 0 ? `▲${d.toFixed(0)}% vs lesson 1` : `▼${(-d).toFixed(0)}% vs lesson 1`;
+    gd.textContent = Math.abs(d) < 0.5 ? txt`even with lesson 1` : d > 0 ? txt`▲${d.toFixed(0)}% vs lesson 1` : txt`▼${(-d).toFixed(0)}% vs lesson 1`;
     gd.className = Math.abs(d) < 0.5 ? '' : d > 0 ? 'ahead' : 'behind';
   } else gd.textContent = '';
 }
@@ -4537,22 +4568,22 @@ function pop(x, y, text, color = '#ffffff', size = 19) {
 
 function showIntro() {
   const el = $('intro');
-  el.innerHTML = `
+  el.innerHTML = txt`
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
-      ? `Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? ' · <span style="color:#ffab7a">long grass — slower going!</span>' : ''}`
-      : 'Practice run · no pay · free gas'} · ${currentMower().name}</p>
+      ? txt`Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
+      : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
     <p class="small sub" style="color:#c9dcbf;margin:6px 0 0">Finish the lawn fast for a medal:</p>
     <div class="medals">
       ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${medalT[k]}s</span>`).join('')}
     </div>
-    ${RUN.lesson && G.ghostData ? `<p style="color:#2f6fae">The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
+    ${RUN.lesson && G.ghostData ? txt`<p style="color:#2f6fae">The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
     ${isPhone
-      ? `<p>Straight stripes earn tips · chain them for a combo · don't overlap · watch your gas </p>`
-      : `<p>Long, straight stripes on uncut grass earn tips.<br>Do them in a row for a combo!<br>
+      ? txt`<p>Straight stripes earn tips · chain them for a combo · don't overlap · watch your gas </p>`
+      : txt`<p>Long, straight stripes on uncut grass earn tips.<br>Do them in a row for a combo!<br>
          Don't drive over cut grass too long, and watch your gas </p>`}
-    ${isPhone ? `<p class="small">${{ auto: 'Nudge forward to go', tilt: 'Tilt away from you to go', touch: 'Hold GO to start' }[ctrl.mode]} · tap here to close</p>`
-    : `<p class="small">Drive to start · C switches the camera · M = sound on/off</p>`}`;
+    ${isPhone ? txt`<p class="small">${{ auto: txt`Nudge forward to go`, tilt: txt`Tilt away from you to go`, touch: txt`Hold GO to start` }[ctrl.mode]} · tap here to close</p>`
+    : txt`<p class="small">Drive to start · C switches the camera · M = sound on/off</p>`}`;
   el.classList.remove('hidden');
   if (isPhone) el.onclick = (e) => { if (e.target.tagName !== 'BUTTON') hideIntro(); };
   el.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); setMode(b.dataset.mode); }));
@@ -4579,12 +4610,12 @@ function finish(reason) {
   let medal = 'none';
   if (done) medal = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : t <= medalT.bronze ? 'bronze' : 'none';
   const comment =
-    reason === 'gas' && !done ? '"Out of gas? Oh dear… you missed a bit."' :
-    !done              ? '"You missed some spots."' :
-    medal === 'gold'   ? '"Perfect lines! Like a golf course."' :
-    medal === 'silver' ? '"Looks lovely, thank you!"' :
-    medal === 'bronze' ? '"Took you a while, but it looks fine."' :
-                         '"Finally! I nearly called someone else."';
+    reason === 'gas' && !done ? txt`"Out of gas? Oh dear… you missed a bit."` :
+    !done              ? txt`"You missed some spots."` :
+    medal === 'gold'   ? txt`"Perfect lines! Like a golf course."` :
+    medal === 'silver' ? txt`"Looks lovely, thank you!"` :
+    medal === 'bronze' ? txt`"Took you a while, but it looks fine."` :
+                         txt`"Finally! I nearly called someone else."`;
   // the money: the customer's price × how long the grass was, half price if you left a mess, + medal bonus + tips
   let pay = YARD.pay * RUN.payFactor * cut;
   const payRate = cut >= BIZ.fullPayCut ? 1 : cut >= BIZ.okPayCut ? 0.85 : 0.5;
@@ -4603,7 +4634,7 @@ function finish(reason) {
 
   const prev = G.best;
   const ghostLine = prev && prev.time && done && (prev.cut || 0) >= 0.95
-    ? `Your best before: ${prev.time.toFixed(1)}s (you were ${Math.abs(t - prev.time).toFixed(1)}s ${t <= prev.time ? 'faster' : 'slower'})` : '';
+    ? txt`Your best before: ${prev.time.toFixed(1)}s (you were ${Math.abs(t - prev.time).toFixed(1)}s ${t <= prev.time ? txt`faster` : txt`slower`})` : '';
   let best = prev;
   const bestDone = best && (best.cut || 0) >= 0.95;
   const isBest = !best || !best.ghost || (done !== bestDone ? done : done ? t < best.time : cut > best.cut);
@@ -4628,42 +4659,42 @@ function finish(reason) {
     const stars = (cut >= BIZ.starCut ? 1 : 0) + (medal !== 'none' ? 1 : 0);
     career.rep += stars;
     (career.firstDone = career.firstDone || {})[YARD.id] = true;
-    if (stars) bizLines.push(`<span style="color:#ffe9a3">+${stars} ★ reputation</span> (you have ${career.rep} ★)`);
-    else bizLines.push(`<span style="color:#ffab7a">No ★ — cut at least ${Math.round(BIZ.starCut * 100)}% to earn reputation</span>`);
+    if (stars) bizLines.push(txt`<span style="color:#ffe9a3">+${stars} ★ reputation</span> (you have ${career.rep} ★)`);
+    else bizLines.push(txt`<span style="color:#ffab7a">No ★ — cut at least ${Math.round(BIZ.starCut * 100)}% to earn reputation</span>`);
     if (RUN.lesson) bizLines.push(recordLesson(RUN.lesson, cut, t));
-    news = checkUnlocks().map(y => `<div class="note" style="text-align:left"><b>New customer: ${y.name}!</b> ${y.story}</div>`).join('');
+    news = checkUnlocks().map(y => txt`<div class="note" style="text-align:left"><b>New customer: ${y.name}!</b> ${y.story}</div>`).join('');
     saveCareer();
   }
 
   const pct = (v) => (v * 100).toFixed(1) + '%';
   const money = (v) => '$' + v.toFixed(2);
   const lines = [
-    `Time: ${t.toFixed(1)}s &nbsp;·&nbsp; Cut: ${pct(cut)} &nbsp;·&nbsp; Skipped: ${pct(1 - cut)}`,
-    `Clean stripes: ${G.cleanStripes} &nbsp;·&nbsp; Best combo: ×${G.bestCombo}`,
-    G.trimTotal ? `Edges trimmed: ${Math.round(trimFrac * 100)}%${trimFrac < 1 ? ` (all of them earns a ${money(YARD.pay * BIZ.trimTip)} tip)` : ' — perfect edges!'}` : '',
-    `Overlap: ${Math.round(G.wasted / Math.max(1, G.distance) * 100)}% of your driving was over cut grass`,
+    txt`Time: ${t.toFixed(1)}s &nbsp;·&nbsp; Cut: ${pct(cut)} &nbsp;·&nbsp; Skipped: ${pct(1 - cut)}`,
+    txt`Clean stripes: ${G.cleanStripes} &nbsp;·&nbsp; Best combo: ×${G.bestCombo}`,
+    G.trimTotal ? txt`Edges trimmed: ${Math.round(trimFrac * 100)}%${trimFrac < 1 ? txt` (all of them earns a ${money(YARD.pay * BIZ.trimTip)} tip)` : txt` — perfect edges!`}` : '',
+    txt`Overlap: ${Math.round(G.wasted / Math.max(1, G.distance) * 100)}% of your driving was over cut grass`,
     RUN.paid
-      ? `Paid ${money(pay)}${RUN.payFactor < 1 ? ` (grass was overgrown: ${Math.round(RUN.payFactor * 100)}%)` : ''}`
-        + (payRate < 1 ? ` (${Math.round(payRate * 100)}% — you missed spots)` : '')
-        + (bonus - firstTip - trimTip ? ` + medal bonus ${money(bonus - firstTip - trimTip)}` : '')
-        + (firstTip ? ` + first-job tip ${money(firstTip)}` : '')
-        + (trimTip ? ` + trim tip ${money(trimTip)}` : '')
-        + ` + tips ${money(tips)} = <b id="payTotal" style="color:#9be37a">$0.00</b>`
-      : `Practice — a paid job would have earned ${money(total)}`,
+      ? txt`Paid ${money(pay)}${RUN.payFactor < 1 ? txt` (grass was overgrown: ${Math.round(RUN.payFactor * 100)}%)` : ''}`
+        + (payRate < 1 ? txt` (${Math.round(payRate * 100)}% — you missed spots)` : '')
+        + (bonus - firstTip - trimTip ? txt` + medal bonus ${money(bonus - firstTip - trimTip)}` : '')
+        + (firstTip ? txt` + first-job tip ${money(firstTip)}` : '')
+        + (trimTip ? txt` + trim tip ${money(trimTip)}` : '')
+        + txt` + tips ${money(tips)} = <b id="payTotal" style="color:#9be37a">$0.00</b>`
+      : txt`Practice — a paid job would have earned ${money(total)}`,
     ...bizLines,
     ghostLine, comment,
-    isBest ? '★ New personal best!' : (bestDone ? `Your best: ${best.time.toFixed(1)}s` : '')
+    isBest ? txt`★ New personal best!` : (bestDone ? txt`Your best: ${best.time.toFixed(1)}s` : '')
   ].filter(Boolean);
-  const title = reason === 'gas' && medal === 'none' ? 'Out of gas!' :
-                medal === 'none' ? (done ? 'Too slow for a medal' : 'Not finished') : `${MEDAL_NAME[medal]} medal!`;
+  const title = reason === 'gas' && medal === 'none' ? txt`Out of gas!` :
+                medal === 'none' ? (done ? txt`Too slow for a medal` : txt`Not finished`) : txt`${MEDAL_NAME[medal]} medal!`;
   const el = $('results');
-  el.innerHTML = `
+  el.innerHTML = txt`
     <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
     <p>${lines.join('<br>')}</p>${news}
     <div class="btns">${RUN.paid
-      ? `<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`
-      : YARD.custom ? `<button id="againBtn">Mow again</button><button id="editBtn2">${ic('pencil')} Edit this yard</button><button id="shareBtn2">${ic('link')} Share</button>`
-      : `<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}
+      ? txt`<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`
+      : YARD.custom ? txt`<button id="againBtn">Mow again</button><button id="editBtn2">${ic('pencil')} Edit this yard</button><button id="shareBtn2">${ic('link')} Share</button>`
+      : txt`<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}
       <button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">${ic('chat')} Feedback</button></div>`;
   el.classList.remove('hidden');
   if (!RUN.paid) clickBtn('againBtn', newRun);
@@ -4672,8 +4703,8 @@ function finish(reason) {
     clickBtn('shareBtn2', () => { $('results').classList.add('hidden'); TITLE.shareId = YARD.slotId; showTitle('share'); });
   } else clickBtn('hubBtn2', showHub);
   clickBtn('routeBtn', () => el.classList.add('hidden'));
-  clickBtn('fbBtn', () => openFeedback(`after ${YARD.custom ? 'a designed yard' : YARD.name} · ${Math.round(cut * 100)}% cut · ${t.toFixed(0)}s`));
-  $('finishBtn').textContent = 'Results';
+  clickBtn('fbBtn', () => openFeedback(`after ${YARD.custom ? txt`a designed yard` : YARD.name} · ${Math.round(cut * 100)}% cut · ${t.toFixed(0)}s`));
+  $('finishBtn').textContent = txt`Results`;
   updateHud();
   // count the money up, with a "ka-ching"
   if (RUN.paid) {
@@ -4722,7 +4753,7 @@ function loadCareer() {
       c.wearOf = { walk30: Math.min(40, (c.wearOf || {})[c.mower] || 15) };
       c.tank = Math.min(c.tank || 0, MOWERS[0].tank);
       c.v = 2;
-      (c.notes = c.notes || []).push('<b>New mowers in the shop!</b> Dad found his old 30" mower for you, and the mowers you had bought were sold back for what you paid.');
+      (c.notes = c.notes || []).push(txt`<b>New mowers in the shop!</b> Dad found his old 30" mower for you, and the mowers you had bought were sold back for what you paid.`);
     }
     if (c && c.v === 2) return c;
   } catch (e) {}
@@ -4735,7 +4766,7 @@ for (const [hid, h] of Object.entries(career.helpers)) {
   for (const [yid, L] of Object.entries(h.lessons || {})) {
     if (mowerById(L.mower || 'walk30').deck > max) {
       delete h.lessons[yid];
-      (career.notes = career.notes || []).push(`New rule: helpers start on Dad's 30" mower and move up with experience. ${HELPERS.find(v => v.id === hid).name}'s lessons on ${YARDS.find(y => y.id === yid).name}'s yard were on a bigger mower, so you'll need to teach that yard again.`);
+      (career.notes = career.notes || []).push(txt`New rule: helpers start on Dad's 30" mower and move up with experience. ${HELPERS.find(v => v.id === hid).name}'s lessons on ${YARDS.find(y => y.id === yid).name}'s yard were on a bigger mower, so you'll need to teach that yard again.`);
     }
   }
 }
@@ -4814,7 +4845,7 @@ function openFeedback(where) {
 const lessonGhostKey = (hid, yid) => `lmg3d_lessonghost_${hid}_${yid}`;
 function recordLesson(hid, cut, t) {
   const h = career.helpers[hid], name = HELPERS.find(v => v.id === hid).name, need = HELP.lessonsNeeded;
-  if (cut < HELP.lessonCut) return `${name} got confused by all the missed spots — a lesson only counts if you cut at least ${Math.round(HELP.lessonCut * 100)}%.`;
+  if (cut < HELP.lessonCut) return txt`${name} got confused by all the missed spots — a lesson only counts if you cut at least ${Math.round(HELP.lessonCut * 100)}%.`;
   const L = h.lessons[YARD.id] || { n: 0, cut: 0, time: 1e9 };
   L.n++;
   const route = [];
@@ -4825,8 +4856,8 @@ function recordLesson(hid, cut, t) {
     try { localStorage.setItem(lessonGhostKey(hid, YARD.id), JSON.stringify(G.rec)); } catch (e) {}
   }
   h.lessons[YARD.id] = L;
-  return L.n >= need ? `${name} watched closely. <b>${name} can mow ${YARD.name}'s yard alone now!</b> Send them from the clipboard.`
-                     : `Lesson ${L.n} of ${need}: ${name} is learning ${YARD.name}'s yard.`;
+  return L.n >= need ? txt`${name} watched closely. <b>${name} can mow ${YARD.name}'s yard alone now!</b> Send them from the clipboard.`
+                     : txt`Lesson ${L.n} of ${need}: ${name} is learning ${YARD.name}'s yard.`;
 }
 
 // =====================================================================
@@ -4911,13 +4942,13 @@ function runHelperJob(hid, yid) {
   saveCareer();
   // 5. the report
   const notes = [];
-  if (err > 0.12) notes.push(`a few wobbly lines (still learning this yard)`);
-  if (skips) notes.push(`${skips} strip${skips > 1 ? 's' : ''} a bit off, leaving gaps`);
-  if (bumps) notes.push(`bumped into things ${bumps} time${bumps > 1 ? 's' : ''}`);
-  if (stalled) notes.push(`the mower stalled — it took a while to restart it (tune-up?)`);
-  if (ranOut) notes.push(`<span class="warn">ran out of gas before finishing — fill up your gas can!</span>`);
-  if (lessonM.deck > mw.deck + 1) notes.push(`you taught with a wider mower than ${hd.name} has, so the stripes didn't quite meet`);
-  if (promoted) notes.push(`<span class="good">${hd.name} has enough experience to use mowers up to ${promoted}" now!</span>`);
+  if (err > 0.12) notes.push(txt`a few wobbly lines (still learning this yard)`);
+  if (skips) notes.push(txt`${skips} strip${skips > 1 ? 's' : ''} a bit off, leaving gaps`);
+  if (bumps) notes.push(txt`bumped into things ${bumps} time${bumps > 1 ? 's' : ''}`);
+  if (stalled) notes.push(txt`the mower stalled — it took a while to restart it (tune-up?)`);
+  if (ranOut) notes.push(txt`<span class="warn">ran out of gas before finishing — fill up your gas can!</span>`);
+  if (lessonM.deck > mw.deck + 1) notes.push(txt`you taught with a wider mower than ${hd.name} has, so the stripes didn't quite meet`);
+  if (promoted) notes.push(txt`<span class="good">${hd.name} has enough experience to use mowers up to ${promoted}" now!</span>`);
   lastHelperRun = { hid, yid, path: path.map(([x, y]) => [Math.round(x), Math.round(y)]), mower: mw.id,
     report: { hd, y, cut, pay, tip, share, plan: h.plan, notes, repChange, err, jobs: h.jobs[yid], mower: mw } };
   showHelperReport(lastHelperRun.report);
@@ -4927,16 +4958,16 @@ function showHelperReport(r) {
   document.body.classList.add('inhub');
   $('hub').classList.add('hidden');
   const money = (v) => '$' + v.toFixed(2), pct = (r.cut * 100).toFixed(1);
-  const grade = r.cut >= BIZ.fullPayCut ? 'Great job!' : r.cut >= BIZ.okPayCut ? 'Not bad (85% pay)' : 'Needs more practice (half pay)';
+  const grade = r.cut >= BIZ.fullPayCut ? txt`Great job!` : r.cut >= BIZ.okPayCut ? txt`Not bad (85% pay)` : txt`Needs more practice (half pay)`;
   const el = $('results');
-  el.innerHTML = `
+  el.innerHTML = txt`
     <div class="head"><h1>${r.hd.name} mowed ${r.y.name}'s yard</h1></div>
     <p>${grade} — cut <b>${pct}%</b> with ${r.mower.name}<br>
-      ${r.notes.length ? 'Mistakes: ' + r.notes.join('; ') : 'No mistakes at all!'}<br>
-      Customer paid ${money(r.pay + r.tip)}${r.tip ? ' (with a tip)' : ''}<br>
-      ${r.plan === 'share' ? `${r.hd.name}'s share (40%): −${money(r.share)} → <b style="color:#9be37a">you keep ${money(r.pay + r.tip - r.share)}</b>`
-                           : `${r.hd.name} is on a daily wage ($${HELP.wage}/day), so <b style="color:#9be37a">you keep all ${money(r.pay + r.tip)}</b>`}<br>
-      ${r.repChange > 0 ? '<span style="color:#ffe9a3">+1 ★ — the customer was impressed</span>' : r.repChange < 0 ? '<span class="warn">−1 ★ — the customer complained</span>' : ''}<br>
+      ${r.notes.length ? txt`Mistakes: ` + r.notes.join('; ') : txt`No mistakes at all!`}<br>
+      Customer paid ${money(r.pay + r.tip)}${r.tip ? txt` (with a tip)` : ''}<br>
+      ${r.plan === 'share' ? txt`${r.hd.name}'s share (40%): −${money(r.share)} → <b style="color:#9be37a">you keep ${money(r.pay + r.tip - r.share)}</b>`
+                           : txt`${r.hd.name} is on a daily wage ($${HELP.wage}/day), so <b style="color:#9be37a">you keep all ${money(r.pay + r.tip)}</b>`}<br>
+      ${r.repChange > 0 ? txt`<span style="color:#ffe9a3">+1 ★ — the customer was impressed</span>` : r.repChange < 0 ? txt`<span class="warn">−1 ★ — the customer complained</span>` : ''}<br>
       <span style="color:#c9dcbf">Jobs on this yard: ${r.jobs} · fewer mistakes each time</span></p>
     <div class="btns"><button id="watchBtn">▶ Watch ${r.hd.name}'s run</button><button id="hubBtn2" class="quiet">${ic('board')} Back to the clipboard</button></div>`;
   el.classList.remove('hidden');
@@ -4953,7 +4984,7 @@ function startWatch() {
   const m = G.mower; [m.x, m.y] = w.path[0] || [m.x, m.y];
   G.started = true; G.watchI = 0;
   hideIntro();
-  pop(m.x, m.y, `Watching ${w.report.hd.name} (×${HELP.watchSpeed} speed) — tap Finish to skip`, '#ffe9a3', 18);
+  pop(m.x, m.y, txt`Watching ${w.report.hd.name} (×${HELP.watchSpeed} speed) — tap Finish to skip`, '#ffe9a3', 18);
 }
 function watchUpdate(dt) {
   const w = RUN.watch, m = G.mower;
@@ -5070,7 +5101,7 @@ function showHub() {
   const notes = [];
   if (!c.seen.welcome) {
     c.seen.welcome = true;
-    notes.push(`<b>Welcome to your summer job!</b> ${YARDS[0].story}<br>
+    notes.push(txt`<b>Welcome to your summer job!</b> ${YARDS[0].story}<br>
       Lawns need ${BIZ.readyDays} days to grow back. You can do ${BIZ.jobsPerDay} jobs a day. Good jobs earn ★ reputation,
       and word gets around — new neighbors will call. Keep gas in your can and your mower tuned up!`);
   }
@@ -5078,12 +5109,12 @@ function showHub() {
   // nearly broke and out of gas? Mom helps out
   if (c.money < BIZ.gasPrice && c.gasCan + c.tank < 0.3) {
     c.gasCan += 1;
-    notes.push('Mom put a liter of gas in your can. "Pay me back when you\'re rich!"');
+    notes.push(txt`Mom put a liter of gas in your can. "Pay me back when you're rich!"`);
   }
-  for (const y of checkUnlocks()) notes.push(`<b>New customer: ${y.name}!</b> ${y.story}`);
-  if (wet) notes.push('<b>It\'s raining.</b> Nobody wants their lawn mowed in the rain. The grass keeps growing, though! Go shopping, practice, or skip to tomorrow.');
-  else if (left <= 0) notes.push('That\'s enough work for today. Tap <b>Next day</b> to rest — the grass will keep growing overnight.');
-  if (c.gasCan + c.tank < mw.tank * 0.6) notes.push('You\'re low on gas — fill up your gas can before your next job.');
+  for (const y of checkUnlocks()) notes.push(txt`<b>New customer: ${y.name}!</b> ${y.story}`);
+  if (wet) notes.push(txt`<b>It's raining.</b> Nobody wants their lawn mowed in the rain. The grass keeps growing, though! Go shopping, practice, or skip to tomorrow.`);
+  else if (left <= 0) notes.push(txt`That's enough work for today. Tap <b>Next day</b> to rest — the grass will keep growing overnight.`);
+  if (c.gasCan + c.tank < mw.tank * 0.6) notes.push(txt`You're low on gas — fill up your gas can before your next job.`);
 
   // jobs
   const jobRows = [];
@@ -5091,16 +5122,16 @@ function showHub() {
     let best = null;
     try { best = JSON.parse(localStorage.getItem(y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id)); } catch (e) {}
     const bestTxt = best && best.time && (best.cut || 0) >= 0.95
-      ? ` · best ${best.time.toFixed(1)}s <span class="medal ${best.medal || 'none'}" style="width:11px;height:11px"></span>` : '';
+      ? txt` · best ${best.time.toFixed(1)}s <span class="medal ${best.medal || 'none'}" style="width:11px;height:11px"></span>` : '';
     if (!c.unlocked.includes(y.id)) {
-      jobRows.push(`<div class="row locked"><div class="info"><div class="name">${ic('lock')} ${y.name}</div>
+      jobRows.push(txt`<div class="row locked"><div class="info"><div class="name">${ic('lock')} ${y.name}</div>
         <div class="sub2">Will call when you have ${y.stars} ★ (you have ${c.rep})</div></div></div>`);
       break;   // only show the next one coming up
     }
     const d = grassDays(y), ready = d >= BIZ.readyDays, over = d > BIZ.overdueDays;
-    const status = !ready ? `Mowed ${d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'} — ready in ${BIZ.readyDays - d} day${BIZ.readyDays - d > 1 ? 's' : ''}`
-      : over ? `<span class="warn">Overgrown! (${d} days) — pay down to ${Math.round(payFactor(d) * 100)}%, long grass is slower</span>`
-      : `<span class="good">Grass is ready</span> (${d} days)`;
+    const status = !ready ? txt`Mowed ${d === 0 ? txt`today` : d === 1 ? txt`yesterday` : txt`${d} days ago`} — ready in ${BIZ.readyDays - d} day${BIZ.readyDays - d > 1 ? 's' : ''}`
+      : over ? txt`<span class="warn">Overgrown! (${d} days) — pay down to ${Math.round(payFactor(d) * 100)}%, long grass is slower</span>`
+      : txt`<span class="good">Grass is ready</span> (${d} days)`;
     const can = ready && !wet && left > 0;
     // helpers: teach them this yard (it uses one of your jobs), or send them once they've learned it
     let helperBtns = '', helperInfo = '';
@@ -5109,13 +5140,13 @@ function showHub() {
       if (!helperMower(hd.id)) continue;
       if (trained(hd.id, y.id)) {
         const free = ready && !wet && (h.today || 0) < HELP.jobsPerDay;
-        helperBtns += `<button data-send="${hd.id}|${y.id}" ${free ? '' : 'disabled'}>Send ${hd.name}</button>`;
-        helperInfo += ` · ${hd.name} knows this yard (${h.jobs[y.id] || 0} jobs)`;
+        helperBtns += txt`<button data-send="${hd.id}|${y.id}" ${free ? '' : 'disabled'}>Send ${hd.name}</button>`;
+        helperInfo += txt` · ${hd.name} knows this yard (${h.jobs[y.id] || 0} jobs)`;
       } else {
-        helperBtns += `<button class="quiet" data-teach="${hd.id}|${y.id}" ${can ? '' : 'disabled'} title="Mow it with ${hd.name}'s mower while they watch">Teach ${hd.name} ${n}/${HELP.lessonsNeeded}</button>`;
+        helperBtns += txt`<button class="quiet" data-teach="${hd.id}|${y.id}" ${can ? '' : 'disabled'} title="Mow it with ${hd.name}'s mower while they watch">Teach ${hd.name} ${n}/${HELP.lessonsNeeded}</button>`;
       }
     }
-    jobRows.push(`<div class="row"><div class="info"><div class="name">${y.name}</div>
+    jobRows.push(txt`<div class="row"><div class="info"><div class="name">${y.name}</div>
       <div class="sub2">${status}${bestTxt}${helperInfo}</div></div>
       <button data-job="${y.id}" ${can ? '' : 'disabled'}>Mow · ${money(jobPay(y))}</button>${helperBtns}
       <button class="quiet" data-practice="${y.id}">Practice</button></div>`);
@@ -5123,15 +5154,15 @@ function showHub() {
 
   // gear and shop
   const wear = getWear();
-  const cond = wear < 25 ? '<span class="good">Runs well</span>' : wear < 50 ? 'A bit worn' : '<span class="warn">Needs a tune-up — it may stall!</span>';
+  const cond = wear < 25 ? txt`<span class="good">Runs well</span>` : wear < 50 ? txt`A bit worn` : txt`<span class="warn">Needs a tune-up — it may stall!</span>`;
   const meter = (f) => `<span class="meter"><i style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></i></span>`;
   const can = canSize(), fillL = can - c.gasCan, fillCost = Math.min(fillL * BIZ.gasPrice, c.money);
   const shopRows = MOWERS.filter(m => m.id !== mw.id && !m.hidden).map(m => {
     const own = c.owned.includes(m.id);
-    return `<div class="row">${mowerPic(m.id)}<div class="info"><div class="name">${m.name}</div>
+    return txt`<div class="row">${mowerPic(m.id)}<div class="info"><div class="name">${m.name}</div>
       <div class="sub2"><i>${BRANDS[m.brand] ? '“' + BRANDS[m.brand].tagline + '” — ' : ''}</i>${m.like} · ${m.deck}" cut · tank ${m.tank} L</div></div>
-      ${own ? `<button data-use="${m.id}">Use it</button>`
-            : `<button data-buy="${m.id}" ${c.money >= m.price ? '' : 'disabled'}>Buy · $${m.price}</button>`}</div>`;
+      ${own ? txt`<button data-use="${m.id}">Use it</button>`
+            : txt`<button data-buy="${m.id}" ${c.money >= m.price ? '' : 'disabled'}>Buy · $${m.price}</button>`}</div>`;
   }).join('');
 
   // helpers: offers to hire, and the ones you've hired
@@ -5142,32 +5173,32 @@ function showHub() {
     if (h) {
       const mid = helperMower(hd.id), known = YARDS.filter(y => trained(hd.id, y.id)).map(y => y.name);
       const net = h.earned - h.cost;
-      helperRows.push(`<div class="row"><div class="info"><div class="name">${ic('person')} ${hd.name}</div>
-        <div class="sub2">${h.plan === 'share' ? `Paid per job: ${Math.round(HELP.share * 100)}% of each job` : `Daily wage: $${HELP.wage} every day (even rainy days)`}
+      helperRows.push(txt`<div class="row"><div class="info"><div class="name">${ic('person')} ${hd.name}</div>
+        <div class="sub2">${h.plan === 'share' ? txt`Paid per job: ${Math.round(HELP.share * 100)}% of each job` : txt`Daily wage: $${HELP.wage} every day (even rainy days)`}
         · jobs today ${h.today || 0}/${HELP.jobsPerDay}<br>
-        Mower: ${mid ? mowerById(mid).name : `<span class="warn">none they can use yet — they need a spare mower up to ${helperLicence(hd.id).deck}" (like Dad's 30")</span>`}
-        · ${helperJobs(hd.id)} jobs done, allowed up to ${helperLicence(hd.id).deck}"${helperLicence(hd.id).next ? ` (${helperLicence(hd.id).next.deck}" after ${helperLicence(hd.id).next.jobs} more jobs)` : ''}
-        · knows: ${known.length ? known.join(', ') : 'no yards yet — teach them one!'}<br>
+        Mower: ${mid ? mowerById(mid).name : txt`<span class="warn">none they can use yet — they need a spare mower up to ${helperLicence(hd.id).deck}" (like Dad's 30")</span>`}
+        · ${helperJobs(hd.id)} jobs done, allowed up to ${helperLicence(hd.id).deck}"${helperLicence(hd.id).next ? txt` (${helperLicence(hd.id).next.deck}" after ${helperLicence(hd.id).next.jobs} more jobs)` : ''}
+        · knows: ${known.length ? known.join(', ') : txt`no yards yet — teach them one!`}<br>
         So far they brought in ${money(h.earned)} and cost you ${money(h.cost)} → <b class="${net >= 0 ? 'good' : 'warn'}">${net >= 0 ? '+' : '−'}${money(Math.abs(net))}</b></div></div>
-        <button class="quiet" data-plan="${hd.id}">Switch to ${h.plan === 'share' ? 'daily wage' : 'pay per job'}</button></div>`);
+        <button class="quiet" data-plan="${hd.id}">Switch to ${h.plan === 'share' ? txt`daily wage` : txt`pay per job`}</button></div>`);
     } else if (c.rep >= hd.stars) {
-      helperRows.push(`<div class="row"><div class="info"><div class="name">${ic('person')} ${hd.name} wants a job!</div>
+      helperRows.push(txt`<div class="row"><div class="info"><div class="name">${ic('person')} ${hd.name} wants a job!</div>
         <div class="sub2">${hd.story}</div></div>
         <button data-hire="${hd.id}|share">Hire · ${Math.round(HELP.share * 100)}% per job</button>
         <button data-hire="${hd.id}|wage">Hire · $${HELP.wage}/day</button></div>`);
     } else if (!teased) {
       teased = true;
-      helperRows.push(`<div class="row locked"><div class="info"><div class="name">${ic('lock')} A helper</div>
+      helperRows.push(txt`<div class="row locked"><div class="info"><div class="name">${ic('lock')} A helper</div>
         <div class="sub2">Someone will ask for a summer job when you have ${hd.stars} ★ (you have ${c.rep})</div></div></div>`);
     }
   }
 
   const el = $('hub');
-  el.innerHTML = `
+  el.innerHTML = txt`
     <button class="quiet menuBtn" data-menu>☰ Menu</button>
     <h1 id="hubTitle" style="user-select:none">My Mowing Business</h1>
-    <div class="top"><span>Day <b>${c.day}</b></span><span>${wet ? ic('rain') + ' Rain' : ic('sun') + ' Sunny'}</span>
-      <span>${left > 0 ? (c.slot === 0 ? 'Morning' : 'Afternoon') + ` · ${left} job${left > 1 ? 's' : ''} left` : 'Evening'}</span>
+    <div class="top"><span>Day <b>${c.day}</b></span><span>${wet ? ic('rain') + txt` Rain` : ic('sun') + txt` Sunny`}</span>
+      <span>${left > 0 ? (c.slot === 0 ? txt`Morning` : txt`Afternoon`) + txt` · ${left} job${left > 1 ? 's' : ''} left` : txt`Evening`}</span>
       <span><b>${money(c.money)}</b></span><span>★ <b>${c.rep}</b></span></div>
     ${notes.map(n => `<div class="note">${n}</div>`).join('')}
     <h2>Customers</h2>${jobRows.join('')}
@@ -5192,7 +5223,7 @@ function showHub() {
     </div>` : ''}
     <div class="foot"><button class="quiet" data-reset>Start over</button>
       <span class="sub2" style="font-size:12px;color:#c9dcbf">Earned so far: ${money(c.earned)} · ${c.jobsDone} jobs</span>
-      <button data-next>${left > 0 && !wet ? 'Skip to tomorrow ➜' : 'Next day ➜'}</button></div>`;
+      <button data-next>${left > 0 && !wet ? txt`Skip to tomorrow ➜` : txt`Next day ➜`}</button></div>`;
   el.classList.remove('hidden');
   el.scrollTop = 0;
   saveCareer();
@@ -5245,7 +5276,7 @@ function showHub() {
     showHub();
   });
   on('[data-reset]', b => {
-    if (!resetArmed) { resetArmed = true; b.textContent = 'Tap again to erase everything'; return; }
+    if (!resetArmed) { resetArmed = true; b.textContent = txt`Tap again to erase everything`; return; }
     career = newCareer(); saveCareer(); showHub();
   });
 }
@@ -5315,7 +5346,7 @@ function resumeRun(sv) {
 //  THE TITLE SCREEN: the game's name, Play, How to play, Settings, Credits.
 //  Behind it, the camera slowly circles the yard.
 // =====================================================================
-const GAME_TITLE = 'Grass Routes', GAME_TAG = 'a summer of stripes';
+const GAME_TITLE = 'Grass Routes', GAME_TAG = txt`a summer of stripes`;
 const TITLE = { on: false, t: 0 };
 function showTitle(page = 'main') {
   $('editor').classList.add('hidden');
@@ -5324,18 +5355,18 @@ function showTitle(page = 'main') {
   document.body.classList.add('inhub', 'intitle');
   ['results', 'intro', 'hub'].forEach(id => $(id).classList.add('hidden'));
   const el = $('title');
-  const back = '<div class="back"><button class="quiet" data-tpage="main">← Back</button></div>';
+  const back = txt`<div class="back"><button class="quiet" data-tpage="main">← Back</button></div>`;
   if (page === 'main') {
-    el.innerHTML = `<h1 class="gameTitle">${GAME_TITLE}</h1>
+    el.innerHTML = txt`<h1 class="gameTitle">${GAME_TITLE}</h1>
       <svg class="route" viewBox="0 0 300 26" aria-hidden="true"><path d="M4 6H290Q296 6 296 12Q296 18 290 18H16"/><circle cx="16" cy="18" r="3.2"/></svg>
       <div class="tag">${GAME_TAG}</div>
       <div class="menu">
         ${(() => { const sv = savedRun(); if (!sv) return '';
           const y = YARDS.find(v => v.id === sv.yard);
-          return `<button class="big" data-continue>▶ Continue ${y.name}'s yard<br><small>${Math.round(sv.cut * 100)}% cut · ${sv.g.elapsed.toFixed(0)}s${sv.run.paid ? ' · paid job' : ''}</small></button>`; })()}
-        <button class="${savedRun() ? '' : 'big'}" data-play>▶ ${savedRun() ? 'Play (start fresh)' : 'Play'}</button>
+          return txt`<button class="big" data-continue>▶ Continue ${y.name}'s yard<br><small>${Math.round(sv.cut * 100)}% cut · ${sv.g.elapsed.toFixed(0)}s${sv.run.paid ? txt` · paid job` : ''}</small></button>`; })()}
+        <button class="${savedRun() ? '' : 'big'}" data-play>▶ ${savedRun() ? txt`Play (start fresh)` : txt`Play`}</button>
         ${ED.incoming && ED.slots.concat().length >= 0 ? (() => { edLoad(); const s = ED.slots.find(v => v.id === ED.incoming);
-          return s ? `<button class="big" data-edplay="${s.id}">${ic('home')} Mow the yard you were sent:<br><small>${s.design.name.replace(/</g, '')}${s.design.best ? ` · time to beat ${s.design.best}s` : ''}</small></button>` : ''; })() : ''}
+          return s ? txt`<button class="big" data-edplay="${s.id}">${ic('home')} Mow the yard you were sent:<br><small>${s.design.name.replace(/</g, '')}${s.design.best ? txt` · time to beat ${s.design.best}s` : ''}</small></button>` : ''; })() : ''}
         <button data-tpage="myyards">${ic('home')} My yards <small>(design your own)</small></button>
         <button data-tpage="howto">How to play</button>
         <button data-tpage="settings">Settings</button>
@@ -5343,7 +5374,7 @@ function showTitle(page = 'main') {
         <button class="quiet" data-feedback>${ic('chat')} Send feedback</button>
       </div>`;
   } else if (page === 'howto') {
-    el.innerHTML = `<h2>How to play</h2>
+    el.innerHTML = txt`<h2>How to play</h2>
       <ol>
         <li><b>Mow every patch of grass</b> in the yard. The faster you finish, the better your medal.</li>
         <li><b>Long straight stripes</b> on uncut grass earn tips. Do them one after another for a combo.</li>
@@ -5352,15 +5383,16 @@ function showTitle(page = 'main') {
         <li>Got a <b>riding mower</b>? Your push mower rides on Dad's trailer by the gate. Swap to it for the tight spots.</li>
         <li>Back at <b>your clipboard</b>: take jobs, earn money, buy bigger mowers and hire helpers.</li>
       </ol>
-      <div class="keys">${isPhone ? 'Phone: hold <b>GO</b> to drive (REV to back up) and drag the pad on the left to steer.'
-        : 'Computer: <b>arrow keys</b> or <b>WASD</b> to drive · <b>T</b> trimmer · <b>P</b> pause · <b>C</b> camera · <b>Y</b> swap mowers at the trailer · <b>Esc</b> clipboard'}</div>
-      ${TITLE.firstPlay ? '<div class="back"><button class="big" data-play>Got it — let\'s mow!</button></div>' : back}`;
+      <div class="keys">${isPhone ? txt`Phone: hold <b>GO</b> to drive (REV to back up) and drag the pad on the left to steer.`
+        : txt`Computer: <b>arrow keys</b> or <b>WASD</b> to drive · <b>T</b> trimmer · <b>P</b> pause · <b>C</b> camera · <b>Y</b> swap mowers at the trailer · <b>Esc</b> clipboard`}</div>
+      ${TITLE.firstPlay ? txt`<div class="back"><button class="big" data-play>Got it — let's mow!</button></div>` : back}`;
   } else if (page === 'settings') {
     const opt = (key, val, label, on) => `<button data-set="${key}|${val}" class="${on ? 'on' : ''}">${label}</button>`;
-    el.innerHTML = `<h2>Settings</h2>
-      <div class="set"><span>Sound</span><span class="opts">${opt('sound', 'on', 'On', SFX.on)}${opt('sound', 'off', 'Off', !SFX.on)}</span></div>
-      <div class="set"><span>Graphics</span><span class="opts">${opt('gfx', 'auto', 'Auto', qAuto)}${QUALITY.map((q, i) => opt('gfx', i, q.name, !qAuto && qLevel === i)).join('')}</span></div>
-      <div class="set"><span>Camera</span><span class="opts">${opt('cam', 'turning', 'Turns with mower', camMode === 'turning')}${opt('cam', 'fixed', 'Fixed', camMode !== 'turning')}</span></div>
+    el.innerHTML = txt`<h2>Settings</h2>
+      <div class="set"><span>Sound</span><span class="opts">${opt('sound', 'on', txt`On`, SFX.on)}${opt('sound', 'off', txt`Off`, !SFX.on)}</span></div>
+      <div class="set"><span>Graphics</span><span class="opts">${opt('gfx', 'auto', txt`Auto`, qAuto)}${QUALITY.map((q, i) => opt('gfx', i, q.name, !qAuto && qLevel === i)).join('')}</span></div>
+      <div class="set"><span>Camera</span><span class="opts">${opt('cam', 'turning', txt`Turns with mower`, camMode === 'turning')}${opt('cam', 'fixed', txt`Fixed`, camMode !== 'turning')}</span></div>
+      <div class="set"><span>Language</span><span class="opts">${LANGS.map(([c, n]) => opt('lang', c, n, LANG === c)).join('')}</span></div>
       <div class="keys">"Auto" graphics start sharp and step down by themselves if the game runs slowly.</div>
       ${back}`;
   } else if (page === 'myyards') {
@@ -5368,7 +5400,7 @@ function showTitle(page = 'main') {
   } else if (page === 'share') {
     el.innerHTML = edSharePage(TITLE.shareId);
   } else if (page === 'credits') {
-    el.innerHTML = `<h2>Credits</h2>
+    el.innerHTML = txt`<h2>Credits</h2>
       <div class="credits">
         Made by <b>John Schafer</b>, with help from Claude.<br>
         3D engine: <b>three.js</b> <small>(MIT licence)</small><br>
@@ -5380,7 +5412,7 @@ function showTitle(page = 'main') {
   el.classList.remove('hidden');
   el.scrollTop = 0;
   el.querySelectorAll('[data-tpage]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); showTitle(b.dataset.tpage); }));
-  el.querySelectorAll('[data-feedback]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); openFeedback('title screen'); }));
+  el.querySelectorAll('[data-feedback]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); openFeedback(txt`title screen`); }));
   el.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playFromTitle(); }));
   edWireTitle(el);
   el.querySelectorAll('[data-continue]').forEach(b => b.addEventListener('click', (e) => {
@@ -5401,6 +5433,10 @@ function showTitle(page = 'main') {
       applyQuality();
     }
     if (k === 'cam' && camMode !== v) toggleCamera();
+    if (k === 'lang' && v !== LANG) {            // a new language: start the game again in it
+      try { localStorage.setItem('lmg3d_lang', v); } catch (err) {}
+      location.reload(); return;
+    }
     showTitle('settings');
   }));
 }
@@ -5433,22 +5469,22 @@ function titleCamera(dt) {
 // =====================================================================
 const ED = {
   SNAP: 16,
-  LOTS: { small: { w: 640, h: 448, ref: 'walk30', label: 'Small' }, big: { w: 960, h: 640, ref: 'tractor42', label: 'Big' } },
+  LOTS: { small: { w: 640, h: 448, ref: 'walk30', label: txt`Small` }, big: { w: 960, h: 640, ref: 'tractor42', label: txt`Big` } },
   HOUSES: { S: { w: 200, h: 130 }, M: { w: 260, h: 150 }, L: { w: 330, h: 170 } },
   ITEMS: {
-    tree:     { label: 'Tree', r: 24 },
-    bed:      { label: 'Flower bed', w: 112, h: 40 },
-    shed:     { label: 'Shed', w: 96, h: 72 },
-    pool:     { label: 'Pool', w: 224, h: 144 },
-    hedge:    { label: 'Hedge', w: 160, h: 26 },
-    fountain: { label: 'Fountain', w: 112, h: 112 },
-    court:    { label: 'Hoop court', w: 160, h: 128 },
-    garden:   { label: 'Veggies', w: 128, h: 80 },
-    swing:    { label: 'Swing set', w: 128, h: 56 },
-    slide:    { label: 'Slide', w: 48, h: 112 },
-    treehouse:{ label: 'Treehouse', w: 112, h: 112 },
-    dogrun:   { label: 'Dog run', w: 128, h: 96 },
-    bbq:      { label: 'Barbecue', w: 128, h: 96 }
+    tree:     { label: txt`Tree`, r: 24 },
+    bed:      { label: txt`Flower bed`, w: 112, h: 40 },
+    shed:     { label: txt`Shed`, w: 96, h: 72 },
+    pool:     { label: txt`Pool`, w: 224, h: 144 },
+    hedge:    { label: txt`Hedge`, w: 160, h: 26 },
+    fountain: { label: txt`Fountain`, w: 112, h: 112 },
+    court:    { label: txt`Hoop court`, w: 160, h: 128 },
+    garden:   { label: txt`Veggies`, w: 128, h: 80 },
+    swing:    { label: txt`Swing set`, w: 128, h: 56 },
+    slide:    { label: txt`Slide`, w: 48, h: 112 },
+    treehouse:{ label: txt`Treehouse`, w: 112, h: 112 },
+    dogrun:   { label: txt`Dog run`, w: 128, h: 96 },
+    bbq:      { label: txt`Barbecue`, w: 128, h: 96 }
   },
   WALLS: [0xf3e6c9, 0xcfe0ee, 0xf1e7d0, 0xdfe8d4, 0xf4f4f1, 0xe8cfc4, 0xd9d2e6, 0xc9b79a],
   ROOFS: ['#c4603a', '#8a3b32', '#3f5a3c', '#3b3f45', '#2f3440', '#5a4636'],
@@ -5457,7 +5493,7 @@ const ED = {
 };
 const edHex = (n) => '#' + new THREE.Color(n).getHexString();
 function edDefault() {
-  return { v: 1, name: 'My house', lot: 'small', fence: 'wood', car: 'none', roses: false,
+  return { v: 1, name: txt`My house`, lot: 'small', fence: 'wood', car: 'none', roses: false,
     house: { x: 208, y: 24, size: 'M', storeys: 1, wall: 0xf3e6c9, roof: '#8a3b32', garages: 1, side: 'L', porch: false, columns: false, chimney: true },
     items: [{ k: 'tree', x: 112, y: 288, r: 24 }, { k: 'tree', x: 544, y: 128, r: 28 }, { k: 'bed', x: 32, y: 32, w: 112, h: 40 }] };
 }
@@ -5530,13 +5566,13 @@ function edToYard(d, id) {
     props.push({ kind: d.car, x: g.drive.x + (g.drive.w - cw) / 2, y: g.drive.y + 10, w: cw, h: ch, color: d.car === 'pickup' ? 0x7a1f1f : 0x1c2f45 });
   }
   return { id: 'my_' + id, custom: true, slotId: id, name: d.name, pay: 0, stars: 0, w: L.w, h: L.h, ref: L.ref, medalEase: 1.15,
-    story: `${d.name} — a yard you designed. Mow it as fast as you can, then share it and see if your friends can beat your time.`,
+    story: txt`${d.name} — a yard you designed. Mow it as fast as you can, then share it and see if your friends can beat your time.`,
     house: g.house, look, driveway: g.drive, beds, trees, props, roses: d.roses,
     fence: d.fence === 'wood' ? undefined : d.fence, start: { x: g.drive.x + g.drive.w / 2, y: L.h - 33, angle: -Math.PI / 2 } };
 }
 function edPlay(slotId) {
   const s = ED.slots.find(v => v.id === slotId); if (!s) return;
-  if (!edCheck(s.design)) { ED.slot = s; edOpen(s.id); edMsg('Some things overlap or stick out (shown in red). Move them first.'); return; }
+  if (!edCheck(s.design)) { ED.slot = s; edOpen(s.id); edMsg(txt`Some things overlap or stick out (shown in red). Move them first.`); return; }
   $('editor').classList.add('hidden');
   TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle');
   const y = edToYard(s.design, s.id);
@@ -5588,23 +5624,23 @@ window.addEventListener('hashchange', () => { if (edFromLink() && (TITLE.on || G
 function edListPage() {
   edLoad();
   const rows = ED.slots.map(s => {
-    const b = edBest(s.id), t = b && b.time ? `your best ${b.time.toFixed(1)}s` : 'not mowed yet';
-    const beat = s.design.best ? ` · time to beat ${s.design.best}s` : '';
-    return `<div class="myrow"><div><b>${s.design.name.replace(/</g, '')}</b><br><small>${s.from ? 'sent to you · ' : ''}${t}${beat}</small></div>
+    const b = edBest(s.id), t = b && b.time ? txt`your best ${b.time.toFixed(1)}s` : txt`not mowed yet`;
+    const beat = s.design.best ? txt` · time to beat ${s.design.best}s` : '';
+    return txt`<div class="myrow"><div><b>${s.design.name.replace(/</g, '')}</b><br><small>${s.from ? txt`sent to you · ` : ''}${t}${beat}</small></div>
       <div class="opts"><button data-edplay="${s.id}" class="big">▶ Mow</button><button data-edit="${s.id}">${ic('pencil')} Edit</button>
       <button data-edshare="${s.id}">${ic('link')} Share</button><button data-eddel="${s.id}" class="quiet">${ic('trash')}</button></div></div>`;
-  }).join('') || '<p>No yards yet. Make one — your own house, maybe?</p>';
-  return `<h2>My yards</h2>${rows}
+  }).join('') || txt`<p>No yards yet. Make one — your own house, maybe?</p>`;
+  return txt`<h2>My yards</h2>${rows}
     <div class="menu" style="margin-top:12px"><button class="big" data-ednew>+ Design a new yard</button></div>
     <div class="set"><span>Got a code?</span><span class="opts"><input id="edCode" placeholder="paste a yard code or link"><button data-edpaste>Open</button></span></div>
     <div class="back"><button class="quiet" data-tpage="main">← Back</button></div>`;
 }
 function edSharePage(id) {
   const s = ED.slots.find(v => v.id === id), link = edLink(s);
-  return `<h2>Share "${s.design.name.replace(/</g, '')}"</h2>
+  return txt`<h2>Share "${s.design.name.replace(/</g, '')}"</h2>
     <p>Send this link to a friend. When they open it, they can mow your yard and try to beat your time.</p>
     <textarea id="edLinkBox" readonly rows="3">${link}</textarea>
-    <div class="menu">${navigator.share ? '<button class="big" data-ednshare>' + ic('share') + ' Share…</button>' : ''}<button data-edcopy>${ic('link')} Copy link</button></div>
+    <div class="menu">${navigator.share ? '<button class="big" data-ednshare>' + ic('share') + txt` Share…</button>` : ''}<button data-edcopy>${ic('link')} Copy link</button></div>
     <div class="keys" id="edCopied"></div>
     <div class="back"><button class="quiet" data-tpage="myyards">← Back</button></div>`;
 }
@@ -5617,25 +5653,25 @@ function edWireTitle(el) {
   go('[data-eddel]', (b) => { const s = ED.slots.find(v => v.id === b.dataset.eddel); if (s && confirmDelete(s)) { ED.slots = ED.slots.filter(v => v !== s); edSave(); showTitle('myyards'); } });
   go('[data-edpaste]', () => {
     const d = edDecode($('edCode').value || '');
-    if (!d) { $('edCode').value = ''; $('edCode').placeholder = "That code didn't work — check it's complete"; return; }
+    if (!d) { $('edCode').value = ''; $('edCode').placeholder = txt`That code didn't work — check it's complete`; return; }
     edAddShared(d, 'code'); showTitle('myyards');
   });
   go('[data-edcopy]', () => {
     const box = $('edLinkBox'); box.select();
-    const done = () => { $('edCopied').textContent = 'Copied! Paste it into a message.'; };
+    const done = () => { $('edCopied').textContent = txt`Copied! Paste it into a message.`; };
     if (navigator.clipboard) navigator.clipboard.writeText(box.value).then(done, () => { document.execCommand('copy'); done(); });
     else { document.execCommand('copy'); done(); }
   });
   go('[data-ednshare]', () => {
     const s = ED.slots.find(v => v.id === TITLE.shareId);
-    navigator.share({ title: GAME_TITLE, text: `Can you mow "${s.design.name}" faster than me?`, url: $('edLinkBox').value }).catch(() => {});
+    navigator.share({ title: GAME_TITLE, text: txt`Can you mow "${s.design.name}" faster than me?`, url: $('edLinkBox').value }).catch(() => {});
   });
 }
 // (deleting asks twice, by tapping the bin again within 3 seconds — no pop-up boxes in this game)
 function confirmDelete(s) {
   if (ED.armed === s.id && Date.now() - ED.armedAt < 3000) { ED.armed = null; return true; }
   ED.armed = s.id; ED.armedAt = Date.now();
-  const b = document.querySelector(`[data-eddel="${s.id}"]`); if (b) b.textContent = 'Sure?';
+  const b = document.querySelector(`[data-eddel="${s.id}"]`); if (b) b.textContent = txt`Sure?`;
   return false;
 }
 
@@ -5720,10 +5756,10 @@ function edDraw() {
   if (ED.sel === 'drive') { x.save(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.setLineDash([8, 5]); x.strokeRect(g.drive.x - 3, g.drive.y, g.drive.w + 6, g.drive.h + 14); x.restore(); }
   if (ED.sel === 'house') { x.save(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.setLineDash([8, 5]); x.strokeRect(H.x - 4, H.y - 4, H.w + 8, H.h + 8); x.restore(); }
   x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = `${Math.max(11, 12 / ED.scale * 0.9)}px 'Gochi Hand', cursive`;
-  x.fillText('street', L.w / 2, L.h + 38);
+  x.fillText(txt`street`, L.w / 2, L.h + 38);
   const ok = ED.bad.size === 0;
   $('edPlayBtn').disabled = !ok;
-  edMsg(ok ? (ED.tool ? `Tap the plan to put the ${ED.ITEMS[ED.tool].label.toLowerCase()} there.` : '') : 'Red = overlapping or outside the fence. Drag it somewhere else.');
+  edMsg(ok ? (ED.tool ? txt`Tap the plan to put the ${ED.ITEMS[ED.tool].label.toLowerCase()} there.` : '') : txt`Red = overlapping or outside the fence. Drag it somewhere else.`);
 }
 const edSnap = (v) => Math.round(v / ED.SNAP) * ED.SNAP;
 function edPoint(e) { const r = ED.canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / ED.scale, y: (e.clientY - r.top) / ED.scale }; }
@@ -5790,34 +5826,34 @@ function edPanel() {
   const opt = (k, v, label, on) => `<button data-ed="${k}|${v}" class="${on ? 'on' : ''}">${label}</button>`;
   const sw = (k, v, col, on) => `<button data-ed="${k}|${v}" class="sw ${on ? 'on' : ''}" style="background:${col}"></button>`;
   let selHtml = '';
-  if (sel === 'house') selHtml = `<div class="selbox">House selected — drag it on the plan, or change it in the <b>House</b> tab.</div>`;
-  else if (sel === 'drive') selHtml = `<div class="selbox">Driveway — drag it left or right. The garage moves with it.</div>`;
+  if (sel === 'house') selHtml = txt`<div class="selbox">House selected — drag it on the plan, or change it in the <b>House</b> tab.</div>`;
+  else if (sel === 'drive') selHtml = txt`<div class="selbox">Driveway — drag it left or right. The garage moves with it.</div>`;
   else if (sel !== null && d.items[sel]) {
     const it = d.items[sel], name = ED.ITEMS[it.k].label;
-    const turn = it.k !== 'tree' && it.k !== 'fountain' ? `<button data-edsel="turn">↻ Turn</button>` : '';
+    const turn = it.k !== 'tree' && it.k !== 'fountain' ? txt`<button data-edsel="turn">↻ Turn</button>` : '';
     selHtml = `<div class="selbox">${name} <span class="opts"><button data-edsel="smaller">−</button><button data-edsel="bigger">+</button>${turn}<button data-edsel="delete" class="quiet"></button></span></div>`;
   }
   let body = '';
   if (ED.tab === 'place') {
-    body = `<p class="hint">Pick something, then tap the plan to place it. Drag things to move them — the driveway too.</p><div class="tools">` +
+    body = txt`<p class="hint">Pick something, then tap the plan to place it. Drag things to move them — the driveway too.</p><div class="tools">` +
       Object.entries(ED.ITEMS).map(([k, v]) => `<button data-edtool="${k}" class="${ED.tool === k ? 'on' : ''}">${v.label}</button>`).join('') + '</div>';
   } else if (ED.tab === 'house') {
-    body = `<div class="set"><span>Size</span><span class="opts">${['S', 'M', 'L'].map(v => opt('size', v, { S: 'Small', M: 'Medium', L: 'Large' }[v], h.size === v)).join('')}</span></div>
+    body = txt`<div class="set"><span>Size</span><span class="opts">${['S', 'M', 'L'].map(v => opt('size', v, { S: txt`Small`, M: txt`Medium`, L: txt`Large` }[v], h.size === v)).join('')}</span></div>
       <div class="set"><span>Floors</span><span class="opts">${opt('storeys', 1, '1', h.storeys === 1)}${opt('storeys', 2, '2', h.storeys === 2)}</span></div>
       <div class="set"><span>Walls</span><span class="opts">${ED.WALLS.map((c, i) => sw('wall', i, edHex(c), h.wall === c)).join('')}</span></div>
       <div class="set"><span>Roof</span><span class="opts">${ED.ROOFS.map((c, i) => sw('roof', i, c, h.roof === c)).join('')}</span></div>
       <div class="set"><span>Garage doors</span><span class="opts">${[1, 2, 3].map(v => opt('garages', v, v, h.garages === v)).join('')}</span></div>
-      <div class="set"><span>Garage side</span><span class="opts">${opt('side', 'L', 'Left', h.side === 'L')}${opt('side', 'R', 'Right', h.side === 'R')}</span></div>
-      <div class="set"><span>Porch</span><span class="opts">${opt('porch', 0, 'No', !h.porch)}${opt('porch', 1, 'Posts', h.porch && !h.columns)}${opt('porch', 2, 'Columns', h.porch && h.columns)}</span></div>
-      <div class="set"><span>Chimney</span><span class="opts">${opt('chimney', 1, 'Yes', h.chimney)}${opt('chimney', 0, 'No', !h.chimney)}</span></div>`;
+      <div class="set"><span>Garage side</span><span class="opts">${opt('side', 'L', txt`Left`, h.side === 'L')}${opt('side', 'R', txt`Right`, h.side === 'R')}</span></div>
+      <div class="set"><span>Porch</span><span class="opts">${opt('porch', 0, txt`No`, !h.porch)}${opt('porch', 1, txt`Posts`, h.porch && !h.columns)}${opt('porch', 2, txt`Columns`, h.porch && h.columns)}</span></div>
+      <div class="set"><span>Chimney</span><span class="opts">${opt('chimney', 1, txt`Yes`, h.chimney)}${opt('chimney', 0, txt`No`, !h.chimney)}</span></div>`;
   } else {
-    body = `<div class="set"><span>Name</span><span class="opts"><input id="edName" maxlength="28" value="${d.name.replace(/"/g, '')}"></span></div>
-      <div class="set"><span>Lot</span><span class="opts">${opt('lot', 'small', 'Small', d.lot === 'small')}${opt('lot', 'big', 'Big', d.lot === 'big')}</span></div>
-      <div class="set"><span>Fence</span><span class="opts">${['wood', 'picket', 'chain', 'iron'].map(v => opt('fence', v, { wood: 'Wood', picket: 'Picket', chain: 'Chain-link', iron: 'Iron' }[v], d.fence === v)).join('')}</span></div>
-      <div class="set"><span>Car</span><span class="opts">${['none', 'pickup', 'sedan'].map(v => opt('car', v, { none: 'None', pickup: 'Pickup', sedan: 'Sedan' }[v], d.car === v)).join('')}</span></div>
-      <div class="set"><span>Flowers</span><span class="opts">${opt('roses', 0, 'Mixed', !d.roses)}${opt('roses', 1, 'Roses', d.roses)}</span></div>`;
+    body = txt`<div class="set"><span>Name</span><span class="opts"><input id="edName" maxlength="28" value="${d.name.replace(/"/g, '')}"></span></div>
+      <div class="set"><span>Lot</span><span class="opts">${opt('lot', 'small', txt`Small`, d.lot === 'small')}${opt('lot', 'big', txt`Big`, d.lot === 'big')}</span></div>
+      <div class="set"><span>Fence</span><span class="opts">${['wood', 'picket', 'chain', 'iron'].map(v => opt('fence', v, { wood: txt`Wood`, picket: txt`Picket`, chain: txt`Chain-link`, iron: txt`Iron` }[v], d.fence === v)).join('')}</span></div>
+      <div class="set"><span>Car</span><span class="opts">${['none', 'pickup', 'sedan'].map(v => opt('car', v, { none: txt`None`, pickup: txt`Pickup`, sedan: txt`Sedan` }[v], d.car === v)).join('')}</span></div>
+      <div class="set"><span>Flowers</span><span class="opts">${opt('roses', 0, txt`Mixed`, !d.roses)}${opt('roses', 1, txt`Roses`, d.roses)}</span></div>`;
   }
-  $('edPanel').innerHTML = `<div class="tabs">${['place', 'house', 'yard'].map(t => `<button data-edtab="${t}" class="${ED.tab === t ? 'on' : ''}">${{ place: 'Place', house: 'House', yard: 'Yard' }[t]}</button>`).join('')}</div>
+  $('edPanel').innerHTML = `<div class="tabs">${['place', 'house', 'yard'].map(t => `<button data-edtab="${t}" class="${ED.tab === t ? 'on' : ''}">${{ place: txt`Place`, house: txt`House`, yard: txt`Yard` }[t]}</button>`).join('')}</div>
     ${selHtml}${body}`;
   const P = $('edPanel'), go = (q, fn) => P.querySelectorAll(q).forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }));
   go('[data-edtab]', (b) => { ED.tab = b.dataset.edtab; edPanel(); });
@@ -5845,7 +5881,7 @@ function edPanel() {
     if (k === 'fence') d.fence = v; if (k === 'car') d.car = v; if (k === 'roses') d.roses = v === '1';
     edKeepHouse(); edPanel(); edDraw(); edSave();
   });
-  const nm = $('edName'); if (nm) nm.addEventListener('input', () => { d.name = nm.value.trim() || 'My yard'; edDraw(); edSave(); });
+  const nm = $('edName'); if (nm) nm.addEventListener('input', () => { d.name = nm.value.trim() || txt`My yard`; edDraw(); edSave(); });
 }
 // buttons along the bottom, and wiring the plan once
 edWirePlan();
