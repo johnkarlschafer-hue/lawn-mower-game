@@ -417,7 +417,7 @@
   <div id="revBtn" class="pedal">REV</div>
   <div id="gasBtn" class="pedal">GO</div>
 </div>
-<div id="help">Arrows / WASD drive · P pause · C camera · G ghost · M sound · Q graphics · R restart · Esc clipboard</div>
+<div id="help">Arrows / WASD drive · P pause · C camera · M sound · Q graphics · R restart · Esc clipboard</div>
 <div id="intro" class="card"></div>
 <div id="results" class="card hidden"></div>
 <div id="pauseCard" class="card hidden"></div>
@@ -3469,7 +3469,11 @@ function newRun() {
   career.nextPet = null;
   G.best = null;
   try { G.best = JSON.parse(localStorage.getItem(bestKey())); } catch (e) {}
-  G.ghostData = G.best && G.best.ghost && G.best.ghost.length > 1 ? G.best.ghost : null;
+  // The ghost only shows in a helper's second lesson: it's your first lesson's route, so you can teach them the same way again.
+  G.ghostData = null;
+  if (RUN.lesson && lessonsFor(RUN.lesson, YARD.id) >= 1) {
+    try { const gh = JSON.parse(localStorage.getItem(lessonGhostKey(RUN.lesson, YARD.id))); if (gh && gh.length > 1) G.ghostData = gh; } catch (e) {}
+  }
   G.ghostIndex = 0;
   ghostMesh.visible = !!G.ghostData && G.ghostShown;
   placeModel(ghostMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
@@ -4494,6 +4498,7 @@ function showIntro() {
     <div class="medals">
       ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${medalT[k]}s</span>`).join('')}
     </div>
+    ${RUN.lesson && G.ghostData ? `<p style="color:#2f6fae">👻 The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
     ${isPhone
       ? `<p>Straight stripes earn tips · chain them for a combo · don't overlap · watch your gas ⛽</p>`
       : `<p>Long, straight stripes on uncut grass earn tips.<br>Do them in a row for a combo!<br>
@@ -4550,7 +4555,7 @@ function finish(reason) {
 
   const prev = G.best;
   const ghostLine = prev && prev.time && done && (prev.cut || 0) >= 0.95
-    ? `Ghost time: ${prev.time.toFixed(1)}s (you were ${Math.abs(t - prev.time).toFixed(1)}s ${t <= prev.time ? 'faster' : 'slower'})` : '';
+    ? `Your best before: ${prev.time.toFixed(1)}s (you were ${Math.abs(t - prev.time).toFixed(1)}s ${t <= prev.time ? 'faster' : 'slower'})` : '';
   let best = prev;
   const bestDone = best && (best.cut || 0) >= 0.95;
   const isBest = !best || !best.ghost || (done !== bestDone ? done : done ? t < best.time : cut > best.cut);
@@ -4611,7 +4616,7 @@ function finish(reason) {
       ? `<button id="hubBtn2">📋 Back to the clipboard</button>`
       : YARD.custom ? `<button id="againBtn">Mow again</button><button id="editBtn2">✏️ Edit this yard</button><button id="shareBtn2">🔗 Share</button>`
       : `<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">📋 Clipboard</button>`}
-      <button id="routeBtn" class="quiet">See route</button></div>`;
+      <button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">💬 Feedback</button></div>`;
   el.classList.remove('hidden');
   if (!RUN.paid) clickBtn('againBtn', newRun);
   if (YARD.custom) {
@@ -4619,6 +4624,7 @@ function finish(reason) {
     clickBtn('shareBtn2', () => { $('results').classList.add('hidden'); TITLE.shareId = YARD.slotId; showTitle('share'); });
   } else clickBtn('hubBtn2', showHub);
   clickBtn('routeBtn', () => el.classList.add('hidden'));
+  clickBtn('fbBtn', () => openFeedback(`after ${YARD.custom ? 'a designed yard' : YARD.name} · ${Math.round(cut * 100)}% cut · ${t.toFixed(0)}s`));
   $('finishBtn').textContent = 'Results';
   updateHud();
   // count the money up, with a "ka-ching"
@@ -4746,6 +4752,18 @@ function startJob(id, paid, lesson = null) {
 }
 
 // a lesson: the helper remembers your route for this yard (only the mowing parts, not the trimming)
+// ---- feedback: a short Google Form. The game fills in where you were and what device you're on. ----
+const FEEDBACK = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSfeEc5BrNvS9j3MbIM88R2cvqQOoM163rK8ggISUFYFVKIuSw/viewform',
+                   where: 'entry.2139265917', device: 'entry.1663798182' };
+function openFeedback(where) {
+  if (!FEEDBACK.url) return;
+  const dev = `${isPhone ? 'phone' : 'computer'} · ${innerWidth}×${innerHeight} · ${navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)?.[1] || 'other'}`;
+  const q = new URLSearchParams({ usp: 'pp_url' });
+  if (FEEDBACK.where) q.set(FEEDBACK.where, where);
+  if (FEEDBACK.device) q.set(FEEDBACK.device, dev);
+  window.open(FEEDBACK.url + '?' + q, '_blank', 'noopener');
+}
+const lessonGhostKey = (hid, yid) => `lmg3d_lessonghost_${hid}_${yid}`;
 function recordLesson(hid, cut, t) {
   const h = career.helpers[hid], name = HELPERS.find(v => v.id === hid).name, need = HELP.lessonsNeeded;
   if (cut < HELP.lessonCut) return `🧑‍🏫 ${name} got confused by all the missed spots — a lesson only counts if you cut at least ${Math.round(HELP.lessonCut * 100)}%.`;
@@ -4754,7 +4772,10 @@ function recordLesson(hid, cut, t) {
   const route = [];
   for (let i = 0; i < G.rec.length; i += 3) if (!G.rec[i][5]) route.push([G.rec[i][1], G.rec[i][2]]);
   // keep the best lesson: the one that cut the most (or was quickest)
-  if (cut > L.cut + 0.005 || (cut >= L.cut - 0.005 && t < L.time)) Object.assign(L, { route, cut, time: t, mower: currentMower().id });
+  if (cut > L.cut + 0.005 || (cut >= L.cut - 0.005 && t < L.time)) {
+    Object.assign(L, { route, cut, time: t, mower: currentMower().id });
+    try { localStorage.setItem(lessonGhostKey(hid, YARD.id), JSON.stringify(G.rec)); } catch (e) {}
+  }
   h.lessons[YARD.id] = L;
   return L.n >= need ? `🧑‍🏫 ${name} watched closely. <b>${name} can mow ${YARD.name}'s yard alone now!</b> Send them from the clipboard.`
                      : `🧑‍🏫 Lesson ${L.n} of ${need}: ${name} is learning ${YARD.name}'s yard.`;
@@ -5270,6 +5291,7 @@ function showTitle(page = 'main') {
         <button data-tpage="howto">How to play</button>
         <button data-tpage="settings">Settings</button>
         <button data-tpage="credits">Credits</button>
+        <button class="quiet" data-feedback>💬 Send feedback</button>
       </div>`;
   } else if (page === 'howto') {
     el.innerHTML = `<h2>How to play</h2>
@@ -5278,6 +5300,7 @@ function showTitle(page = 'main') {
         <li>➖ <b>Long straight stripes</b> on uncut grass earn tips. Do them one after another for a combo.</li>
         <li>⛽ <b>Watch your gas</b>, and don't drive over grass you've already cut for too long.</li>
         <li>🌿 <b>Swap to the trimmer</b> at the end of the driveway to tidy up around trees and fences.</li>
+        <li>🚚 Got a <b>riding mower</b>? Your push mower rides on Dad's trailer by the gate. Swap to it for the tight spots.</li>
         <li>📋 Back at <b>your clipboard</b>: take jobs, earn money, buy bigger mowers and hire helpers.</li>
       </ol>
       <div class="keys">${isPhone ? 'Phone: hold <b>GO</b> to drive (REV to back up) and drag the pad on the left to steer.'
@@ -5308,6 +5331,7 @@ function showTitle(page = 'main') {
   el.classList.remove('hidden');
   el.scrollTop = 0;
   el.querySelectorAll('[data-tpage]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); showTitle(b.dataset.tpage); }));
+  el.querySelectorAll('[data-feedback]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); openFeedback('title screen'); }));
   el.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playFromTitle(); }));
   edWireTitle(el);
   el.querySelectorAll('[data-continue]').forEach(b => b.addEventListener('click', (e) => {
