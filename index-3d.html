@@ -5109,6 +5109,14 @@ function showHub() {
   const c = career, mw = currentMower(), wet = c.weather === 'rain';
   const left = BIZ.jobsPerDay - c.slot;
   const money = (v) => '$' + v.toFixed(2);
+  // helpers work on top of your own jobs: each can do HELP.jobsPerDay yards a day that they've learned and that are ready
+  const helperLeft = (hd) => Math.max(0, HELP.jobsPerDay - (c.helpers[hd.id].today || 0));
+  let helperCan = 0;
+  if (!wet) for (const hd of hired()) {
+    if (!helperMower(hd.id)) continue;
+    const yards = YARDS.filter(y => c.rep >= y.stars && trained(hd.id, y.id) && grassDays(y) >= BIZ.readyDays).length;
+    helperCan += Math.min(helperLeft(hd), yards);
+  }
   const notes = [];
   if (!c.seen.welcome) {
     c.seen.welcome = true;
@@ -5124,6 +5132,7 @@ function showHub() {
   }
   for (const y of checkUnlocks()) notes.push(txt`<b>New customer: ${y.name}!</b> ${y.story}`);
   if (wet) notes.push(txt`<b>It's raining.</b> Nobody wants their lawn mowed in the rain. The grass keeps growing, though! Go shopping, practice, or skip to tomorrow.`);
+  else if (left <= 0 && helperCan > 0) notes.push(txt`You've done your ${BIZ.jobsPerDay} jobs for today, but your helpers can still mow ${helperCan} more yard${helperCan > 1 ? 's' : ''}. Tap <b>Send</b> next to a yard they know.`);
   else if (left <= 0) notes.push(txt`That's enough work for today. Tap <b>Next day</b> to rest — the grass will keep growing overnight.`);
   if (c.gasCan + c.tank < mw.tank * 0.6) notes.push(txt`You're low on gas — fill up your gas can before your next job.`);
 
@@ -5209,7 +5218,7 @@ function showHub() {
     <button class="quiet menuBtn" data-menu>☰ Menu</button>
     <h1 id="hubTitle" style="user-select:none">My Mowing Business</h1>
     <div class="top"><span>Day <b>${c.day}</b></span><span>${wet ? ic('rain') + txt` Rain` : ic('sun') + txt` Sunny`}</span>
-      <span>${left > 0 ? (c.slot === 0 ? txt`Morning` : txt`Afternoon`) + txt` · ${left} job${left > 1 ? 's' : ''} left` : txt`Evening`}</span>
+      <span>${left > 0 ? (c.slot === 0 ? txt`Morning` : txt`Afternoon`) + txt` · ${left} job${left > 1 ? 's' : ''} left` : txt`Evening`}${hired().map(hd => txt` · ${hd.name}: ${helperLeft(hd)}/${HELP.jobsPerDay}`).join('')}</span>
       <span><b>${money(c.money)}</b></span><span>★ <b>${c.rep}</b></span></div>
     ${notes.map(n => `<div class="note">${n}</div>`).join('')}
     <h2>Customers</h2>${jobRows.join('')}
