@@ -2070,6 +2070,141 @@ function buildChainFence() {
   }
 }
 
+// ---- backyard fun: a basketball court, a vegetable garden, a swing set, a slide, a treehouse,
+//      a dog run, a barbecue area. Each is built in its own little space ("local" coordinates), then
+//      turned and stretched to fit the spot you gave it in the editor. ----
+function funGroup(p, P, cx, cz, DW, DH) {
+  const g = new THREE.Group(), turned = (p.w >= p.h) !== (DW >= DH);
+  const aw = turned ? p.h : p.w, ah = turned ? p.w : p.h;
+  g.position.set(cx, 0, cz);
+  if (turned) g.rotation.y = Math.PI / 2;
+  g.scale.set(aw / DW, 1, ah / DH);
+  P.add(g);
+  return g;
+}
+const woodM = () => mat(0x9a7046, { roughness: 0.85 });
+function chainMat(len, H) {
+  const c = canvas2d(64, 64), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+  for (const [a, b] of [[[0, 0], [64, 64]], [[64, 0], [0, 64]], [[-32, 32], [32, 96]], [[32, -32], [96, 32]], [[32, -32], [-32, 32]], [[96, 32], [32, 96]]]) {
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+  }
+  return new THREE.MeshStandardMaterial({ map: texFrom(c, [len / 9, H / 9]), color: 0xb9bdc0, alphaTest: 0.5, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.45 });
+}
+const FUN_COL = { court: '#b9b6ae', garden: '#6b4a2b', swing: '#2f6f9f', slide: '#e8b421', treehouse: '#8a5a3a', dogrun: '#9aa0a6', bbq: '#c4b8a4' };
+const FUN_BUILD = {
+  // a half basketball court: a concrete pad with painted lines, and a hoop on a pole
+  court(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 160, 128), white = mat(0xf4f4ee, { roughness: 0.6 }), paint = mat(0xc0563a, { roughness: 0.8 });
+    addMesh(new RoundedBoxGeometry(160, 2, 128, 2, 0.8), mat(0xb9b6ae, { roughness: 0.9 }), 0, 1, 0, g).receiveShadow = true;
+    addMesh(new THREE.BoxGeometry(44, 0.3, 40), paint, -58, 2.1, 0, g, false);                         // the painted "key"
+    for (const [w, d, x, z] of [[156, 1.4, 0, -62], [156, 1.4, 0, 62], [1.4, 126, -78, 0], [1.4, 126, 78, 0], [1.4, 40, -36, 0]])
+      addMesh(new THREE.BoxGeometry(w, 0.4, d), white, x, 2.2, z, g, false);
+    addMesh(new THREE.TorusGeometry(14, 0.7, 4, 32), white, -36, 2.2, 0, g, false).rotation.x = Math.PI / 2;        // free-throw circle
+    const arc = addMesh(new THREE.TorusGeometry(56, 0.7, 4, 40, Math.PI), white, -74, 2.2, 0, g, false);           // 3-point line
+    arc.rotation.x = Math.PI / 2; arc.rotation.z = -Math.PI / 2;
+    const pole = mat(0x2a2c30, { roughness: 0.5, metalness: 0.6 }), orange = mat(0xe8641c, { roughness: 0.5 });
+    barC([-84, 0, 0], [-84, 66, 0], 2.2, pole, g, true);
+    barC([-84, 62, 0], [-78, 62, 0], 1.5, pole, g, true);
+    addMesh(new RoundedBoxGeometry(1.6, 21, 32, 1, 0.6), white, -77, 66, 0, g);                            // backboard
+    addMesh(new THREE.TorusGeometry(5.5, 0.6, 8, 24), orange, -70, 60, 0, g).rotation.x = Math.PI / 2;     // rim
+    addMesh(new THREE.CylinderGeometry(5.3, 3.6, 8, 12, 2, true), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.8 }), -70, 55.5, 0, g, false);
+    addMesh(new THREE.SphereGeometry(4.2, 16, 12), orange, 30, 6.2, 20, g);                                // a ball lying on the court
+  },
+  // a vegetable garden: three raised wooden beds with lettuce, tomatoes on stakes, and carrots
+  garden(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 128, 80), wood = woodM(), soil = mat(0x4a3322, { roughness: 1 });
+    const leaf = mat(0x5f9e3a, { roughness: 0.8 }), dark = mat(0x3f7a28, { roughness: 0.8 }), red = mat(0xd8321e, { roughness: 0.5 });
+    const orange = mat(0xe8862a, { roughness: 0.7 }), stake = mat(0xc8a878);
+    for (const [k, x] of [[0, -44], [1, 0], [2, 44]]) {
+      addMesh(new RoundedBoxGeometry(36, 9, 74, 1, 1), wood, x, 4.5, 0, g);
+      addMesh(new THREE.BoxGeometry(32, 0.5, 70), soil, x, 9.1, 0, g, false);
+      for (let z = -28; z <= 28; z += 14) for (const dx of [-8, 8]) {
+        if (k === 0) addMesh(new THREE.SphereGeometry(4.2, 10, 8), leaf, x + dx, 11, z, g).scale.set(1, 0.6, 1);   // lettuce
+        if (k === 1 && dx < 0) {                                                                                  // tomatoes
+          barC([x, 9, z], [x, 34, z], 0.6, stake, g, true);
+          addMesh(new THREE.SphereGeometry(5, 10, 8), dark, x, 24, z, g).scale.set(1, 1.3, 1);
+          for (const [tx, ty] of [[-3, 21], [3, 26], [1, 18]]) addMesh(new THREE.SphereGeometry(1.7, 8, 6), red, x + tx, ty, z + 3, g);
+        }
+        if (k === 2) {                                                                                            // carrots
+          addMesh(new THREE.ConeGeometry(2.2, 9, 6), leaf, x + dx, 14, z, g);
+          addMesh(new THREE.ConeGeometry(1.2, 2, 6), orange, x + dx, 9.6, z, g).rotation.x = Math.PI;
+        }
+      }
+    }
+  },
+  // a swing set: an A-frame at each end, a beam on top, two swings on chains
+  swing(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 128, 56), frame = mat(0x2f6f9f, { roughness: 0.45, metalness: 0.4 });
+    const chain = mat(0x707478, { roughness: 0.4, metalness: 0.8 }), seat = mat(0xd84a2a, { roughness: 0.6 });
+    for (const x of [-58, 58]) for (const z of [-24, 24]) barC([x, 0, z], [x, 60, 0], 1.9, frame, g, true);
+    barC([-62, 60, 0], [62, 60, 0], 2.3, frame, g, true);
+    for (const x of [-24, 24]) {
+      for (const dx of [-7, 7]) barC([x + dx, 60, 0], [x + dx, 19, 0], 0.4, chain, g, true);
+      addMesh(new RoundedBoxGeometry(18, 1.8, 8, 1, 0.8), seat, x, 18, 0, g);
+    }
+  },
+  // a slide: a ladder up to a little platform, and a shiny yellow slide down
+  slide(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 48, 112), metal = mat(0xbfc4c9, { roughness: 0.3, metalness: 0.8 }), yellow = mat(0xf0b82a, { roughness: 0.25, metalness: 0.1 });
+    for (const x of [-11, 11]) barC([x, 0, -54], [x, 52, -44], 1.3, metal, g, true);                          // ladder rails
+    for (let k = 1; k <= 5; k++) { const t = k / 6; barC([-11, 52 * t, -54 + 10 * t], [11, 52 * t, -54 + 10 * t], 0.8, metal, g, true); }
+    addMesh(new RoundedBoxGeometry(26, 2.5, 16, 1, 1), metal, 0, 50, -38, g);                                // platform
+    for (const x of [-11, 11]) barC([x, 0, -31], [x, 50, -31], 1.3, metal, g, true);                          // back legs
+    const L = Math.hypot(44, 74), ch = addMesh(new RoundedBoxGeometry(22, 2, L, 1, 0.8), yellow, 0, 28, 3, g);
+    ch.rotation.x = Math.atan2(44, 74);
+    for (const x of [-11, 11]) { const r2 = addMesh(new RoundedBoxGeometry(2, 5, L, 1, 0.8), yellow, x, 30, 3, g); r2.rotation.x = Math.atan2(44, 74); }
+    addMesh(new RoundedBoxGeometry(22, 2, 12, 1, 0.8), yellow, 0, 6, 44, g);                                  // the flat bit at the bottom
+  },
+  // a treehouse: a big tree, a platform on stilts, a little hut with a red roof, a rope ladder
+  treehouse(p, P, cx, cz) {
+    buildTree(cx + 18, cz - 22, 30, seeded(p.x * 7 + p.y), false, true, P);
+    const g = funGroup(p, P, cx, cz, 112, 112), wood = woodM(), plank = mat(0xb68a5a, { roughness: 0.85 }), roofM = mat(0x9a3b2c, { roughness: 0.8 });
+    for (const x of [-34, 34]) for (const z of [-34, 34]) barC([x, 0, z], [x, 46, z], 2.2, wood, g, true);   // stilts
+    addMesh(new RoundedBoxGeometry(84, 4, 84, 1, 1), plank, 0, 46, 0, g);                                    // platform
+    addMesh(new RoundedBoxGeometry(48, 32, 42, 2, 1.5), plank, -6, 64, -4, g);                               // the hut
+    addMesh(new THREE.ConeGeometry(38, 22, 4), roofM, -6, 91, -4, g).rotation.y = Math.PI / 4;
+    addMesh(new THREE.BoxGeometry(12, 20, 1), mat(0x3a2a1e), -6, 58, 17.6, g, false);                       // doorway
+    addMesh(new THREE.BoxGeometry(10, 8, 1), mat(0x2c3f52, { roughness: 0.1 }), 12, 68, 17.6, g, false);   // window
+    for (const [a, b] of [[[-40, 56, 40], [40, 56, 40]], [[40, 56, -40], [40, 56, 40]], [[-40, 56, -40], [-40, 56, 40]]]) barC(a, b, 1, wood, g, true);   // railing
+    const rope = mat(0xc9b07a, { roughness: 1 });
+    for (const x of [-6, 6]) barC([16 + x, 0, 44], [16 + x, 46, 40], 0.5, rope, g, true);                   // rope ladder
+    for (let k = 1; k < 6; k++) barC([10, 46 * k / 6, 44 - 4 * k / 6], [22, 46 * k / 6, 44 - 4 * k / 6], 0.9, wood, g, true);
+  },
+  // a dog run: a chain-link pen with a doghouse, a water bowl and the family dog having a nap
+  dogrun(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 128, 96), steel = mat(0xa9adb0, { roughness: 0.4, metalness: 0.7 });
+    addMesh(new THREE.BoxGeometry(124, 0.4, 92), mat(0x7f8a4a, { roughness: 1 }), 0, 0.3, 0, g, false).receiveShadow = true;   // worn grass
+    for (const [x0, z0, x1, z1] of [[-62, -46, 62, -46], [-62, 46, 62, 46], [-62, -46, -62, 46], [62, -46, 62, 46]]) {
+      const len = Math.hypot(x1 - x0, z1 - z0), m = addMesh(new THREE.PlaneGeometry(len, 34), chainMat(len, 34), (x0 + x1) / 2, 18, (z0 + z1) / 2, g, false);
+      if (x0 === x1) m.rotation.y = Math.PI / 2;
+      barC([x0, 35, z0], [x1, 35, z1], 1.1, steel, g, true);
+    }
+    for (const x of [-62, 0, 62]) for (const z of [-46, 46]) addMesh(new THREE.CylinderGeometry(1.6, 1.6, 36, 10), steel, x, 18, z, g);
+    const red = mat(0xa8442e, { roughness: 0.8 }), roofM = mat(0x3c3f44, { roughness: 0.8 });
+    addMesh(new RoundedBoxGeometry(30, 22, 26, 1, 1), red, -38, 11, -24, g);                                 // doghouse
+    for (const sd of [-1, 1]) { const r2 = addMesh(new THREE.BoxGeometry(34, 1.6, 17), roofM, -38, 27, -24 + sd * 7, g); r2.rotation.x = sd * 0.6; }
+    addMesh(new THREE.CircleGeometry(6, 16), mat(0x1a1a1a), -38, 9, -10.8, g, false);                        // the door hole
+    addMesh(new THREE.CylinderGeometry(4, 3.2, 2.5, 16), mat(0x2f6f9f, { roughness: 0.4 }), 30, 1.3, 30, g); // water bowl
+    const dog = buildPet('dog'); dog.g.position.set(-10, 0, 8); dog.g.rotation.y = 0.6; dog.g.scale.set(1 / g.scale.x, 1, 1 / g.scale.z); g.add(dog.g);      // the family dog, lying in the sun
+  },
+  // a barbecue area: a stone patio, a picnic table with benches, a kettle grill and a big umbrella
+  bbq(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 128, 96), wood = woodM(), black = mat(0x1d1f22, { roughness: 0.4, metalness: 0.5 });
+    addMesh(new RoundedBoxGeometry(128, 2.5, 96, 2, 1), mat(0xc4b8a4, { roughness: 0.9 }), 0, 1.25, 0, g).receiveShadow = true;
+    addMesh(new RoundedBoxGeometry(64, 3, 28, 1, 1), wood, 12, 27, 0, g);                                    // table top
+    for (const z of [-21, 21]) addMesh(new RoundedBoxGeometry(64, 2.5, 10, 1, 1), wood, 12, 16, z, g);       // benches
+    for (const x of [-12, 36]) for (const sd of [-1, 1]) barC([x, 2, sd * 24], [x, 26, sd * 4], 1.4, wood, g, true);   // A-legs
+    barC([12, 2, 0], [12, 62, 0], 0.9, mat(0xe8e8e8, { metalness: 0.6, roughness: 0.3 }), g, true);          // umbrella pole
+    const canopy = new THREE.MeshStandardMaterial({ color: 0xd94a3a, roughness: 0.8, side: THREE.DoubleSide, envMapIntensity: ENV });
+    addMesh(new THREE.ConeGeometry(40, 13, 10, 1, true), canopy, 12, 58, 0, g);
+    addMesh(new THREE.SphereGeometry(10, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), black, -44, 30, -28, g);   // kettle grill
+    addMesh(new THREE.SphereGeometry(10.2, 16, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), black, -44, 30.5, -28, g);
+    for (let k = 0; k < 3; k++) { const a = k * 2.1; barC([-44 + Math.cos(a) * 4, 24, -28 + Math.sin(a) * 4], [-44 + Math.cos(a) * 10, 2, -28 + Math.sin(a) * 10], 0.9, black, g, true); }
+    addMesh(new THREE.TorusGeometry(10, 0.6, 6, 24), mat(0x8a8e92, { metalness: 0.8, roughness: 0.3 }), -44, 30, -28, g).rotation.x = Math.PI / 2;
+  }
+};
+
 // Extra things in some yards: a garden shed, a church steeple, park benches, soccer goals
 function buildProps() {
   const P = yardGroup, white = mat(0xf4f4f0, { roughness: 0.5 }), wood = mat(0x9a6b3f), iron = mat(0x2d3033, { roughness: 0.5, metalness: 0.4 });
@@ -2088,6 +2223,8 @@ function buildProps() {
       fadeables.push({ group: g, mats: [stone, slate], box: new THREE.Box3().setFromObject(g) });
     } else if (p.kind === 'pickup' || p.kind === 'sedan') {
       buildCar(p, P);
+    } else if (FUN_BUILD[p.kind]) {
+      FUN_BUILD[p.kind](p, P, cx, cz);
     } else if (p.kind === 'pool') {
       // a swimming pool on a stone patio: coping round the edge, blue water, a chrome ladder, two lounge chairs
       const patio = mat(0xd9d2c3, { roughness: 0.85 }), coping = mat(0xeeeae0, { roughness: 0.6 });
@@ -3038,6 +3175,7 @@ function drawMiniStatic() {
     else if (p.color != null) { c.fillStyle = '#' + new THREE.Color(p.color).getHexString(); c.fillRect(p.x + 3, p.y, p.w - 6, p.h); }
     else if (p.kind === 'pool') { c.fillStyle = '#d9d2c3'; c.fillRect(p.x, p.y, p.w, p.h); c.fillStyle = '#4fb0de'; c.fillRect(p.x + 16, p.y + 16, p.w * 0.62, p.h - 32); }
     else if (p.kind === 'hedge') { c.fillStyle = '#2f6b2a'; c.fillRect(p.x, p.y, p.w, p.h); }
+    else if (FUN_COL[p.kind]) { c.fillStyle = FUN_COL[p.kind]; c.fillRect(p.x, p.y, p.w, p.h); }
     else if (p.kind === 'fountain') { c.fillStyle = '#5fb3d9'; c.beginPath(); c.arc(p.x + p.w / 2, p.y + p.h / 2, p.w / 2, 0, Math.PI * 2); c.fill(); }
     else { c.fillStyle = p.kind === 'goal' ? '#f4f4f0' : '#9a6b3f'; c.fillRect(p.x, p.y, p.w, p.h); }
   }
@@ -5139,7 +5277,14 @@ const ED = {
     shed:     { label: '🛖 Shed', w: 96, h: 72 },
     pool:     { label: '🏊 Pool', w: 224, h: 144 },
     hedge:    { label: '🟩 Hedge', w: 160, h: 26 },
-    fountain: { label: '⛲ Fountain', w: 112, h: 112 }
+    fountain: { label: '⛲ Fountain', w: 112, h: 112 },
+    court:    { label: '🏀 Hoop court', w: 160, h: 128 },
+    garden:   { label: '🥕 Veggies', w: 128, h: 80 },
+    swing:    { label: '🪁 Swing set', w: 128, h: 56 },
+    slide:    { label: '🎢 Slide', w: 48, h: 112 },
+    treehouse:{ label: '🌲 Treehouse', w: 112, h: 112 },
+    dogrun:   { label: '🐕 Dog run', w: 128, h: 96 },
+    bbq:      { label: '🍔 Barbecue', w: 128, h: 96 }
   },
   WALLS: [0xf3e6c9, 0xcfe0ee, 0xf1e7d0, 0xdfe8d4, 0xf4f4f1, 0xe8cfc4, 0xd9d2e6, 0xc9b79a],
   ROOFS: ['#c4603a', '#8a3b32', '#3f5a3c', '#3b3f45', '#2f3440', '#5a4636'],
@@ -5160,13 +5305,14 @@ const edBest = (id) => { try { return JSON.parse(localStorage.getItem('lmg3d_bes
 function edGeom(d) {
   const L = ED.LOTS[d.lot], S = ED.HOUSES[d.house.size], h = d.house, n = h.garages;
   const gw = n === 1 ? 64 : 58, gap = 8, total = n * gw + (n - 1) * gap;
-  const gStart = h.side === 'L' ? 22 : S.w - 22 - total;
+  // where the garage is along the front: you can drag the driveway (and the garage with it) left or right
+  const gStart = clamp(h.gx != null ? h.gx : (h.side === 'L' ? 22 : S.w - 22 - total), 8, S.w - 8 - total);
   const garages = []; for (let k = 0; k < n; k++) garages.push([gStart + gw / 2 + k * (gw + gap), gw]);
   const gMid = gStart + total / 2, dw = n === 1 ? 70 : 80;
   const drive = { x: h.x + gMid - dw / 2, y: h.y + S.h, w: dw, h: L.h - (h.y + S.h) };
-  // the front door goes on the other side from the garage
-  const door = h.side === 'L' ? Math.round(Math.min(S.w - 30, Math.max(gStart + total + 40, S.w * 0.72)))
-                              : Math.round(Math.max(30, Math.min(gStart - 40, S.w * 0.28)));
+  // the front door goes in the biggest free space beside the garage
+  const leftFree = gStart, rightFree = S.w - (gStart + total);
+  const door = Math.round(rightFree >= leftFree ? gStart + total + Math.max(30, rightFree / 2) : Math.max(30, leftFree / 2));
   return { L, S, garages, gStart, total, drive, door, house: { x: h.x, y: h.y, w: S.w, h: S.h } };
 }
 function edShapes(d, g = edGeom(d)) {
@@ -5210,7 +5356,7 @@ function edToYard(d, id) {
   if (two) look.windows2 = [...g.garages.map(([x]) => [Math.round(x), 's']), [g.door, 's']];
   const trees = d.items.filter(it => it.k === 'tree').map(it => ({ x: it.x, y: it.y, r: it.r }));
   const beds = d.items.filter(it => it.k === 'bed').map(it => ({ x: it.x, y: it.y, w: it.w, h: it.h }));
-  const props = d.items.filter(it => ['shed', 'pool', 'hedge', 'fountain'].includes(it.k)).map(it => {
+  const props = d.items.filter(it => it.k !== 'tree' && it.k !== 'bed').map(it => {
     const p = { kind: it.k, x: it.x, y: it.y, w: it.w, h: it.h };
     if (it.k === 'shed') Object.assign(p, { wall: 0xb9603f, roof: '#5a4636' });
     return p;
@@ -5388,8 +5534,12 @@ function edDraw() {
       x.fillStyle = '#3d7a2c'; x.beginPath(); x.arc(it.x, it.y, it.r, 0, 7); x.fill();
       x.fillStyle = '#5a9a40'; x.beginPath(); x.arc(it.x - it.r * 0.25, it.y - it.r * 0.25, it.r * 0.55, 0, 7); x.fill();
     } else {
-      const col = { bed: '#6b4a2b', shed: '#8a5a3a', pool: '#d9d2c3', hedge: '#2f6b2a', fountain: '#d4cec0' }[it.k];
+      const col = { bed: '#6b4a2b', shed: '#8a5a3a', pool: '#d9d2c3', hedge: '#2f6b2a', fountain: '#d4cec0', ...FUN_COL }[it.k];
       x.fillStyle = col; x.fillRect(it.x, it.y, it.w, it.h);
+      if (FUN_COL[it.k]) {                                    // backyard fun: show its picture in the middle
+        x.font = `${Math.min(it.w, it.h) * 0.55}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(ED.ITEMS[it.k].label.split(' ')[0], it.x + it.w / 2, it.y + it.h / 2 + 2); x.textBaseline = 'alphabetic';
+      }
       if (it.k === 'pool') { x.fillStyle = '#4fb0de'; x.fillRect(it.x + 14, it.y + 14, it.w - 28, it.h - 28); }
       if (it.k === 'fountain') { x.fillStyle = '#5fb3d9'; x.beginPath(); x.arc(it.x + it.w / 2, it.y + it.h / 2, it.w / 2 - 6, 0, 7); x.fill(); }
       if (it.k === 'bed') { for (let k = 0; k < it.w * it.h / 180; k++) { x.fillStyle = d.roses ? ['#c8102e', '#ff7a9c'][k % 2] : ['#ff6b9a', '#ffd23f', '#ffffff', '#b57cff'][k % 4];
@@ -5402,6 +5552,7 @@ function edDraw() {
       x.restore();
     }
   });
+  if (ED.sel === 'drive') { x.save(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.setLineDash([8, 5]); x.strokeRect(g.drive.x - 3, g.drive.y, g.drive.w + 6, g.drive.h + 14); x.restore(); }
   if (ED.sel === 'house') { x.save(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.setLineDash([8, 5]); x.strokeRect(H.x - 4, H.y - 4, H.w + 8, H.h + 8); x.restore(); }
   x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = `${Math.max(11, 12 / ED.scale * 0.9)}px 'Patrick Hand', cursive`;
   x.fillText('street', L.w / 2, L.h + 38);
@@ -5417,7 +5568,8 @@ function edHitItem(p) {
     const it = d.items[i];
     if (it.k === 'tree' ? (p.x - it.x) ** 2 + (p.y - it.y) ** 2 < (it.r + 6) ** 2 : p.x > it.x - 4 && p.x < it.x + it.w + 4 && p.y > it.y - 4 && p.y < it.y + it.h + 4) return i;
   }
-  const H = edGeom(d).house;
+  const g = edGeom(d), H = g.house, Dr = g.drive;
+  if (p.x > Dr.x - 4 && p.x < Dr.x + Dr.w + 4 && p.y > Dr.y && p.y < Dr.y + Dr.h + 14) return 'drive';
   if (p.x > H.x && p.x < H.x + H.w && p.y > H.y && p.y < H.y + H.h) return 'house';
   return null;
 }
@@ -5443,7 +5595,11 @@ function edWirePlan() {
     }
     const hit = edHitItem(p);
     ED.sel = hit;
-    if (hit !== null) {
+    if (hit === 'drive') {
+      const g = edGeom(d);
+      ED.drag = { dx: p.x - (g.drive.x + g.drive.w / 2), dy: 0 };
+      c.setPointerCapture(e.pointerId);
+    } else if (hit !== null) {
       const o = hit === 'house' ? d.house : d.items[hit];
       ED.drag = { dx: p.x - o.x, dy: p.y - o.y };
       c.setPointerCapture(e.pointerId);
@@ -5453,7 +5609,10 @@ function edWirePlan() {
   c.addEventListener('pointermove', (e) => {
     if (!ED.drag || ED.sel === null) return;
     const p = edPoint(e), d = ED.d;
-    if (ED.sel === 'house') { d.house.x = p.x - ED.drag.dx; d.house.y = p.y - ED.drag.dy; edKeepHouse(); }
+    if (ED.sel === 'drive') {
+      const g = edGeom(d), mid = p.x - ED.drag.dx;
+      d.house.gx = clamp(Math.round((mid - d.house.x - g.total / 2) / 8) * 8, 8, g.S.w - 8 - g.total);
+    } else if (ED.sel === 'house') { d.house.x = p.x - ED.drag.dx; d.house.y = p.y - ED.drag.dy; edKeepHouse(); }
     else { const it = d.items[ED.sel]; it.x = edSnap(p.x - ED.drag.dx); it.y = edSnap(p.y - ED.drag.dy); edKeepInLot(it); }
     edDraw();
   });
@@ -5467,6 +5626,7 @@ function edPanel() {
   const sw = (k, v, col, on) => `<button data-ed="${k}|${v}" class="sw ${on ? 'on' : ''}" style="background:${col}"></button>`;
   let selHtml = '';
   if (sel === 'house') selHtml = `<div class="selbox">🏠 House selected — drag it on the plan, or change it in the <b>House</b> tab.</div>`;
+  else if (sel === 'drive') selHtml = `<div class="selbox">🚗 Driveway — drag it left or right. The garage moves with it.</div>`;
   else if (sel !== null && d.items[sel]) {
     const it = d.items[sel], name = ED.ITEMS[it.k].label;
     const turn = it.k !== 'tree' && it.k !== 'fountain' ? `<button data-edsel="turn">↻ Turn</button>` : '';
@@ -5474,7 +5634,7 @@ function edPanel() {
   }
   let body = '';
   if (ED.tab === 'place') {
-    body = `<p class="hint">Pick something, then tap the plan to place it. Drag things to move them.</p><div class="tools">` +
+    body = `<p class="hint">Pick something, then tap the plan to place it. Drag things to move them — the driveway too.</p><div class="tools">` +
       Object.entries(ED.ITEMS).map(([k, v]) => `<button data-edtool="${k}" class="${ED.tool === k ? 'on' : ''}">${v.label}</button>`).join('') + '</div>';
   } else if (ED.tab === 'house') {
     body = `<div class="set"><span>Size</span><span class="opts">${['S', 'M', 'L'].map(v => opt('size', v, { S: 'Small', M: 'Medium', L: 'Large' }[v], h.size === v)).join('')}</span></div>
@@ -5512,7 +5672,8 @@ function edPanel() {
   });
   go('[data-ed]', (b) => {
     const [k, v] = b.dataset.ed.split('|');
-    if (k === 'size') h.size = v; if (k === 'storeys') h.storeys = +v; if (k === 'garages') h.garages = +v; if (k === 'side') h.side = v;
+    if (k === 'size') h.size = v; if (k === 'storeys') h.storeys = +v; if (k === 'garages') h.garages = +v;
+    if (k === 'side') { h.side = v; delete h.gx; }
     if (k === 'wall') h.wall = ED.WALLS[+v]; if (k === 'roof') h.roof = ED.ROOFS[+v]; if (k === 'chimney') h.chimney = v === '1';
     if (k === 'porch') { h.porch = v !== '0'; h.columns = v === '2'; }
     if (k === 'lot') { d.lot = v; edFit(); d.items.forEach(edKeepInLot); }
