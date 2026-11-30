@@ -316,6 +316,8 @@
     margin: 4px 0 0; text-transform: uppercase; color: #3f7d2c;
     background: repeating-linear-gradient(100deg, #3c7a2a 0 9px, #5f9c42 9px 18px); -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px #234d18; }
+  #title .whoPick { display: flex; gap: 12px; justify-content: center; margin: 14px 0 6px; }
+  #title .whoPick button { min-width: 150px; }
   #title .route { display: block; width: 78%; height: 26px; margin: 2px auto 0; }
   #title .route path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 5.5; }
   #title .route circle { fill: var(--red); }
@@ -481,9 +483,12 @@ const LANG = (() => {
 })();
 document.documentElement.lang = LANG;
 const DICT = (window.GR_LANG && window.GR_LANG[LANG]) || {};
+// who's mowing this summer: a boy or a girl (some languages, like Spanish, change a few words for a girl:
+// those lines have a second version in the language file, with "@f" after the English)
+const PLAYER = (() => { let g = null; try { g = localStorage.getItem('lmg3d_player'); } catch (e) {} return { girl: g === 'girl', chosen: !!g }; })();
 function txt(strs, ...vals) {
   const key = typeof strs === 'string' ? strs : strs.join('{}');
-  const tr = DICT[key];
+  const tr = PLAYER.girl && DICT[key + '@f'] !== undefined ? DICT[key + '@f'] : DICT[key];
   if (tr === undefined) { let i = 0; return key.replace(/\{\}/g, () => vals[i++] ?? ''); }
   let i = 0;
   return tr.replace(/\{(\d*)\}/g, (_, n) => n === '' ? (vals[i++] ?? '') : (vals[+n] ?? ''));
@@ -784,7 +789,7 @@ const mowerById = (id) => MOWERS.find(m => m.id === id) || MOWERS[0];
 const HELPERS = [
   { id: 'tommy', name: txt`Tommy`, stars: 3, shirt: 0x5f7fa6, cap: 0x9a3b33,
     story: txt`Tommy (14) from down the street has been watching you work. "Can I help? I've got my family's old push mower, and I learn fast!"` },
-  { id: 'maya', name: txt`Maya`, stars: 12, shirt: 0x7d6290, cap: 0x2c3e50,
+  { id: 'maya', name: txt`Maya`, girl: true, stars: 12, shirt: 0x7d6290, cap: 0x2c3e50,
     story: txt`Maya (15) mows her grandpa's lawn every week. "Teach me your routes and I'll take care of the smaller yards."` }
 ];
 const HELP = {
@@ -2730,7 +2735,8 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     add(new THREE.SphereGeometry(1.3, 16, 12), eyeW, hc.x + 5.3, hc.y + 0.7, z).scale.set(0.7, 1.1, 1);
     add(new THREE.SphereGeometry(0.75, 14, 10), iris, hc.x + 6.05, hc.y + 0.6, z * 1.02);
     add(new THREE.SphereGeometry(0.23, 8, 6), eyeW, hc.x + 6.62, hc.y + 0.95, z * 1.02 - 0.2);
-    barC([hc.x + 5.75, hc.y + 2.35, z * 0.55], [hc.x + 5.35, hc.y + 2.6, z * 1.45], 0.36, hair, wg, sh);
+    if (look ? look.girl : PLAYER.girl) barC([hc.x + 5.8, hc.y + 2.5, z * 0.6], [hc.x + 5.4, hc.y + 2.55, z * 1.4], 0.26, hair, wg, sh);   // softer brows
+    else barC([hc.x + 5.75, hc.y + 2.35, z * 0.55], [hc.x + 5.35, hc.y + 2.6, z * 1.45], 0.36, hair, wg, sh);
   }
   add(new THREE.SphereGeometry(0.75, 14, 10), M(0xf0b98c, { roughness: 0.6 }), hc.x + 6.75, hc.y - 0.9, 0).scale.set(1, 1.05, 0.85);   // nose
   // freckles from working in the sun, and a little sunburn on the cheeks
@@ -2742,6 +2748,16 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   }
   const smile = new THREE.CatmullRomCurve3([V(hc.x + 5.75, hc.y - 2.5, -1.5), V(hc.x + 6.2, hc.y - 2.95, 0), V(hc.x + 5.75, hc.y - 2.5, 1.5)]);
   const mouth = new THREE.Mesh(new THREE.TubeGeometry(smile, 12, 0.24, 6), lips); wg.add(mouth);
+  // a girl: a ponytail out under the cap, a little fringe, and eyelashes
+  const girl = look ? !!look.girl : PLAYER.girl;
+  if (girl) {
+    limb([hc.x - 5.6, hc.y + 1.4, 0], [hc.x - 9.2, hc.y - 4.0, 0], 2.8, 2.2, hair);                          // ponytail…
+    limb([hc.x - 9.2, hc.y - 4.0, 0], [hc.x - 8.6, hc.y - 13.5, 0], 2.2, 0.8, hair);                        // …hanging down the back
+    add(new THREE.TorusGeometry(2.0, 0.6, 8, 16), M(0xc94f6d, { roughness: 0.6 }), hc.x - 6.5, hc.y + 0.6, 0).rotation.z = 1.0;   // hair tie
+    for (const z of [-1, 1]) limb([hc.x - 1.2, hc.y + 1.5, z * 5.7], [hc.x - 2.2, hc.y - 6.5, z * 5.5], 1.5, 1.1, hair);         // longer hair at the sides
+    for (const z of [-1, 1]) barC([hc.x + 3.6, hc.y + 4.6, z * 0.4], [hc.x + 5.4, hc.y + 3.4, z * 3.8], 0.8, hair, wg, sh);      // a light fringe, swept to the sides
+    for (const z of [-2.3, 2.3]) barC([hc.x + 6.2, hc.y + 1.75, z], [hc.x + 6.35, hc.y + 2.05, z * 1.35], 0.22, iris, wg, sh);   // eyelashes
+  }
   // hair under the cap (back and sides), then the cap - on backwards
   add(new THREE.SphereGeometry(6.75, 32, 16, -Math.PI * 0.63, Math.PI * 1.26, Math.PI * 0.28, Math.PI * 0.32), hair, hc.x - 0.3, hc.y, 0);
   add(new THREE.SphereGeometry(6.9, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), capM, hc.x - 0.5, hc.y + 3.1, 0).scale.set(1, 0.78, 1);
@@ -5412,6 +5428,7 @@ function showTitle(page = 'main') {
       <div class="set"><span>Sound</span><span class="opts">${opt('sound', 'on', txt`On`, SFX.on)}${opt('sound', 'off', txt`Off`, !SFX.on)}</span></div>
       <div class="set"><span>Graphics</span><span class="opts">${opt('gfx', 'auto', txt`Auto`, qAuto)}${QUALITY.map((q, i) => opt('gfx', i, q.name, !qAuto && qLevel === i)).join('')}</span></div>
       <div class="set"><span>Camera</span><span class="opts">${opt('cam', 'turning', txt`Turns with mower`, camMode === 'turning')}${opt('cam', 'fixed', txt`Fixed`, camMode !== 'turning')}</span></div>
+      <div class="set"><span>Who's mowing</span><span class="opts">${opt('player', 'boy', txt`Boy`, !PLAYER.girl)}${opt('player', 'girl', txt`Girl`, PLAYER.girl)}</span></div>
       <div class="set"><span>Language</span><span class="opts">${LANGS.map(([c, n]) => opt('lang', c, n, LANG === c)).join('')}</span></div>
       <div class="keys">"Auto" graphics start sharp and step down by themselves if the game runs slowly.</div>
       ${back}`;
@@ -5419,6 +5436,10 @@ function showTitle(page = 'main') {
     el.innerHTML = edListPage();
   } else if (page === 'share') {
     el.innerHTML = edSharePage(TITLE.shareId);
+  } else if (page === 'who') {
+    el.innerHTML = txt`<h2>Who's mowing this summer?</h2>
+      <div class="whoPick"><button class="big" data-who="boy">${ic('person')} A boy</button><button class="big" data-who="girl">${ic('person')} A girl</button></div>
+      <p class="small">You can change this later in Settings.</p>`;
   } else if (page === 'credits') {
     el.innerHTML = txt`<h2>Credits</h2>
       <div class="credits">
@@ -5432,6 +5453,13 @@ function showTitle(page = 'main') {
   el.classList.remove('hidden');
   el.scrollTop = 0;
   el.querySelectorAll('[data-tpage]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); showTitle(b.dataset.tpage); }));
+  el.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const girl = b.dataset.who === 'girl';
+    try { localStorage.setItem('lmg3d_player', b.dataset.who); } catch (err) {}
+    if (girl !== PLAYER.girl) { try { sessionStorage.setItem('lmg3d_autoplay', '1'); } catch (err) {} location.reload(); return; }
+    PLAYER.chosen = true; playFromTitle();
+  }));
   el.querySelectorAll('[data-feedback]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); openFeedback(txt`title screen`); }));
   el.querySelectorAll('[data-play]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playFromTitle(); }));
   edWireTitle(el);
@@ -5453,6 +5481,10 @@ function showTitle(page = 'main') {
       applyQuality();
     }
     if (k === 'cam' && camMode !== v) toggleCamera();
+    if (k === 'player' && (v === 'girl') !== PLAYER.girl) {      // the character changes: start again with the new one
+      try { localStorage.setItem('lmg3d_player', v); } catch (err) {}
+      location.reload(); return;
+    }
     if (k === 'lang' && v !== LANG) {            // a new language: start the game again in it
       try { localStorage.setItem('lmg3d_lang', v); } catch (err) {}
       location.reload(); return;
@@ -5461,6 +5493,7 @@ function showTitle(page = 'main') {
   }));
 }
 function playFromTitle() {
+  if (!PLAYER.chosen) return showTitle('who');          // a fresh start: boy or girl?
   // the very first time, show how to play before starting
   let seen = false;
   try { seen = localStorage.getItem('lmg_seenHowTo') === '1'; } catch (e) {}
@@ -5917,6 +5950,7 @@ placeModel(mowerMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
 G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
 showTitle();
+try { if (sessionStorage.getItem('lmg3d_autoplay')) { sessionStorage.removeItem('lmg3d_autoplay'); playFromTitle(); } } catch (e) {}
 updateCamera(0, true);
 requestAnimationFrame(frame);
 window.__game = { G, keys, CAMERA, tilt, readTilt, ctrl, touch, setMode, finish, newRun, mowAt, update, updateCamera,
