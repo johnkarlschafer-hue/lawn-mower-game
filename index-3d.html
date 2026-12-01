@@ -15,6 +15,14 @@
 <meta property="og:url" content="https://johnkarlschafer-hue.github.io/lawn-mower-game/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#3c7a2a">
+<!-- "Add to Home screen" turns it into an app that always opens full screen -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grass Routes">
 <style>
   /* the fonts live next to the game (no calls to Google's servers): Barlow Semi Condensed for printed text, Gochi Hand for handwriting */
   @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; font-display: swap; src: url('fonts/BarlowSemiCondensed-Medium.woff2') format('woff2'); }
@@ -441,6 +449,7 @@
   <button id="pauseBtn" class="quiet" title="Pause (P)"><i data-ic="pause"></i></button>
   <button id="hubBtn" class="quiet" title="Clipboard (Esc)"><i data-ic="board"></i></button>
   <button id="camBtn" class="quiet"><i data-ic="cam"></i></button>
+  <button id="fsBtn" class="quiet hidden" title="Full screen (F)"><i data-ic="full"></i></button>
   <button id="finishBtn">Finish ✓</button>
 </div>
 
@@ -526,6 +535,7 @@ const ICONS = {
   chat: 'M4 5h16v11.2H9.2L4 20.1z',
   pad: 'M6.4 8.6h11.2a4.3 4.3 0 0 1 .3 8.6c-2.1 0-3-2-5.9-2s-3.8 2-5.9 2a4.3 4.3 0 0 1 .3-8.6zM8.3 11.2v3.6M6.5 13h3.6M15.6 12.2h.1M17.4 13.8h.1',
   share: 'M12 3.2v11.6M7.2 7.9 12 3.1l4.8 4.8M5 13.8V20h14v-6.2',
+  full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   person: 'M12 10.2a3.2 3.2 0 1 0-.1 0zM5.6 21c.2-4.2 3-7 6.4-7s6.2 2.8 6.4 7'
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -3604,6 +3614,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (G.inHub) return;
   if (e.code === 'KeyP') { if (PAUSE.on) resumeGame(); else pauseGame(); return; }
+  if (e.code === 'KeyF') { toggleFullscreen(); return; }
   if (PAUSE.on) { if (['Escape', 'Space', 'Enter'].includes(e.code)) resumeGame(); return; }
   const midJob = RUN.paid && G.started && !G.finished;
   if (RUN.watch && (e.code === 'KeyR' || e.code === 'Enter')) { if (e.code === 'Enter') endWatch(); return; }
@@ -3653,6 +3664,7 @@ const clickBtn = (id, fn) => document.getElementById(id).addEventListener('click
 clickBtn('camBtn', toggleCamera);
 clickBtn('toolBtn', toggleTool);
 clickBtn('altBtn', swapMowers);
+clickBtn('fsBtn', toggleFullscreen);
 clickBtn('hubBtn', () => {
   if (RUN.paid && G.started && !G.finished) pop(G.mower.x, G.mower.y, txt`Finish the job first (Finish ✓)`, '#ffab7a');
   else showHub();
@@ -3797,6 +3809,26 @@ function tiltProblem(msg) {
 }
 clickBtn('levelBtn', () => { lockSideways(); levelSoon(txt`Level set`); });
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
+// ---- full screen: no browser bars around the game ----
+// Phones: it switches on by itself when you tap Play, and the button in the top bar turns it back on.
+// (iPhones don't allow this for web pages; there, "Add to Home screen" opens the game full screen.)
+const FS = {
+  can: !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen),
+  app: window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true,
+  on: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
+};
+function goFullscreen() {
+  if (!FS.can || FS.app || FS.on()) return;
+  const el = document.documentElement, req = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen();
+  Promise.resolve(req).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {});
+}
+function toggleFullscreen() {
+  if (FS.on()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  goFullscreen();
+}
+function updateFsBtn() { const b = $('fsBtn'); if (b) b.classList.toggle('hidden', !FS.can || FS.app || FS.on()); }
+document.addEventListener('fullscreenchange', updateFsBtn);
+document.addEventListener('webkitfullscreenchange', updateFsBtn);
 
 // =====================================================================
 //  PHONE CONTROL STYLES
@@ -5493,6 +5525,7 @@ function showTitle(page = 'main') {
   }));
 }
 function playFromTitle() {
+  if (isPhone) goFullscreen();                          // tapping Play on a phone: go full screen
   if (!PLAYER.chosen) return showTitle('who');          // a fresh start: boy or girl?
   // the very first time, show how to play before starting
   let seen = false;
@@ -5950,6 +5983,7 @@ placeModel(mowerMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
 G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
 showTitle();
+updateFsBtn();
 try { if (sessionStorage.getItem('lmg3d_autoplay')) { sessionStorage.removeItem('lmg3d_autoplay'); playFromTitle(); } } catch (e) {}
 updateCamera(0, true);
 requestAnimationFrame(frame);
