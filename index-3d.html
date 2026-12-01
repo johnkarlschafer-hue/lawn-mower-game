@@ -338,6 +338,11 @@
   .lawnScore .perfect { font-family: var(--print); font-weight: 800; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--red);
     border: 2px solid currentColor; border-radius: 4px; padding: 1px 6px; margin-left: 10px; display: inline-block; transform: rotate(-4deg); vertical-align: 3px; }
   #title .daily small { display: block; }
+  #editor .edNameRow { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+  #editor .edNameRow span { font-family: var(--print); font-weight: 800; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pencil); white-space: nowrap; }
+  #editor .edNameRow input { flex: 1; min-width: 0; font-family: var(--hand); font-size: 22px; color: var(--ink); background: transparent;
+    border: none; border-bottom: 2px solid var(--pencil); padding: 2px 4px; outline: none; }
+  #editor .edNameRow input:focus { border-bottom-color: var(--green); }
   #title .whoPick { display: flex; gap: 12px; justify-content: center; margin: 14px 0 6px; }
   #title .whoPick button { min-width: 150px; }
   #title .route { display: block; width: 78%; height: 26px; margin: 2px auto 0; }
@@ -6093,13 +6098,14 @@ function edPanel() {
       <div class="set"><span>Porch</span><span class="opts">${opt('porch', 0, txt`No`, !h.porch)}${opt('porch', 1, txt`Posts`, h.porch && !h.columns)}${opt('porch', 2, txt`Columns`, h.porch && h.columns)}</span></div>
       <div class="set"><span>Chimney</span><span class="opts">${opt('chimney', 1, txt`Yes`, h.chimney)}${opt('chimney', 0, txt`No`, !h.chimney)}</span></div>`;
   } else {
-    body = txt`<div class="set"><span>Name</span><span class="opts"><input id="edName" maxlength="28" value="${d.name.replace(/"/g, '')}"></span></div>
-      <div class="set"><span>Lot</span><span class="opts">${opt('lot', 'small', txt`Small`, d.lot === 'small')}${opt('lot', 'big', txt`Big`, d.lot === 'big')}</span></div>
+    body = txt`<div class="set"><span>Lot</span><span class="opts">${opt('lot', 'small', txt`Small`, d.lot === 'small')}${opt('lot', 'big', txt`Big`, d.lot === 'big')}</span></div>
       <div class="set"><span>Fence</span><span class="opts">${['wood', 'picket', 'chain', 'iron'].map(v => opt('fence', v, { wood: txt`Wood`, picket: txt`Picket`, chain: txt`Chain-link`, iron: txt`Iron` }[v], d.fence === v)).join('')}</span></div>
       <div class="set"><span>Car</span><span class="opts">${['none', 'pickup', 'sedan'].map(v => opt('car', v, { none: txt`None`, pickup: txt`Pickup`, sedan: txt`Sedan` }[v], d.car === v)).join('')}</span></div>
       <div class="set"><span>Flowers</span><span class="opts">${opt('roses', 0, txt`Mixed`, !d.roses)}${opt('roses', 1, txt`Roses`, d.roses)}</span></div>`;
   }
-  $('edPanel').innerHTML = `<div class="tabs">${['place', 'house', 'yard'].map(t => `<button data-edtab="${t}" class="${ED.tab === t ? 'on' : ''}">${{ place: txt`Place`, house: txt`House`, yard: txt`Yard` }[t]}</button>`).join('')}</div>
+  // the yard's name, always at the top: "The García house", "Grandma's garden"…
+  $('edPanel').innerHTML = `<label class="edNameRow"><span>${txt`Yard name`}</span><input id="edName" maxlength="28" placeholder="${txt`e.g. The García house`}" value="${d.name.replace(/"/g, '&quot;')}"></label>
+    <div class="tabs">${['place', 'house', 'yard'].map(t => `<button data-edtab="${t}" class="${ED.tab === t ? 'on' : ''}">${{ place: txt`Place`, house: txt`House`, yard: txt`Yard` }[t]}</button>`).join('')}</div>
     ${selHtml}${body}`;
   const P = $('edPanel'), go = (q, fn) => P.querySelectorAll(q).forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }));
   go('[data-edtab]', (b) => { ED.tab = b.dataset.edtab; edPanel(); });
@@ -6127,7 +6133,12 @@ function edPanel() {
     if (k === 'fence') d.fence = v; if (k === 'car') d.car = v; if (k === 'roses') d.roses = v === '1';
     edKeepHouse(); edPanel(); edDraw(); edSave();
   });
-  const nm = $('edName'); if (nm) nm.addEventListener('input', () => { d.name = nm.value.trim() || txt`My yard`; edDraw(); edSave(); });
+  const nm = $('edName');
+  if (nm) {
+    nm.addEventListener('focus', () => nm.select());                      // tap it and just type: the old name goes
+    nm.addEventListener('input', () => { d.name = nm.value.trim() || txt`My yard`; edDraw(); edSave(); });
+    nm.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') nm.blur(); });   // (typing doesn't drive the mower)
+  }
 }
 // buttons along the bottom, and wiring the plan once
 edWirePlan();
