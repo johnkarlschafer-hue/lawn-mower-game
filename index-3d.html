@@ -9,10 +9,10 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Grass Routes">
 <meta property="og:description" content="Mow lawns, plan the fastest route and grow a summer business. Free in your browser. · Corta césped y monta tu negocio de verano. Gratis.">
-<meta property="og:image" content="https://johnkarlschafer-hue.github.io/lawn-mower-game/preview.jpg">
+<meta property="og:image" content="https://grass-routes.pages.dev/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url" content="https://johnkarlschafer-hue.github.io/lawn-mower-game/">
+<meta property="og:url" content="https://grass-routes.pages.dev/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#3c7a2a">
 <!-- "Add to Home screen" turns it into an app that always opens full screen -->
@@ -5739,6 +5739,9 @@ function edPlay(slotId) {
 //  so friends can compare scores. Daily Yard #1 was 1 December 2026.
 // =====================================================================
 const DAILY_START = Date.UTC(2026, 11, 1);
+// the address in links people share (so it's the same whichever address you played on)
+const SITE = 'https://grass-routes.pages.dev/';
+const shareBase = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.href.split('#')[0].replace(/index(-3d)?\.html$/, '') : SITE;
 function dailyNumber(date = new Date()) {
   return Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - DAILY_START) / 864e5) + 1;
 }
@@ -5807,7 +5810,7 @@ function playDaily(n) {
 // the result card for WhatsApp & co: a tiny map of the lawn, the score and a link to the same yard
 function dailyShare(n) {
   const b = dailyBest(n); if (!b) return;
-  const link = location.href.split('#')[0].replace(/index(-3d)?\.html$/, '') + '#daily=' + n;
+  const link = shareBase() + '#daily=' + n;
   const text = txt`Grass Routes · Daily Yard #${n}` + '\n' + b.grid + '\n' +
     txt`Lawn score ${b.score}/100 (${b.grade})${b.perfect ? ' · ' + txt`Perfect lawn` : ''} · ${(b.cut * 100).toFixed(1)}% · ${b.time.toFixed(1)}s` + '\n' + link;
   if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
@@ -5840,7 +5843,7 @@ function edDecode(code) {
 }
 function edLink(s) {
   const best = edBest(s.id);
-  return location.href.split('#')[0] + '#yard=' + edEncode(s.design, best && best.time ? +best.time.toFixed(1) : s.design.best);
+  return shareBase() + '#yard=' + edEncode(s.design, best && best.time ? +best.time.toFixed(1) : s.design.best);
 }
 function edAddShared(d, from) {
   edLoad();
