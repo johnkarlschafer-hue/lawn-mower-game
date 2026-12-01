@@ -115,8 +115,12 @@
     .card p { margin: 4px 0; font-size: 12px; line-height: 1.35; }
     .card .medals { margin: 2px 0; font-size: 14px; gap: 16px; }
     .card .medal.big { width: 24px; height: 24px; }
-    .card .btns { margin-top: 6px; }
+    .card .btns { margin-top: 6px; flex-wrap: wrap; gap: 8px; }
+    .card .btns button { white-space: nowrap; font-size: 14px; padding: 6px 12px; }
     .card button.big { font-size: 16px; padding: 8px 20px; }
+    .lawnScore { gap: 10px; margin: 2px 0 4px; }
+    .lawnScore .grade { width: 42px; height: 42px; font-size: 30px; border-width: 3px; }
+    .lawnScore .big { font-size: 16px; } .lawnScore .small { font-size: 11px; }
     .card .tiltnote { font-size: 11px; margin-bottom: 0; }
     .card .sub { display: none; }
     .card .modes { gap: 5px; margin-top: 4px; }
@@ -324,6 +328,16 @@
     margin: 4px 0 0; text-transform: uppercase; color: #3f7d2c;
     background: repeating-linear-gradient(100deg, #3c7a2a 0 9px, #5f9c42 9px 18px); -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px #234d18; }
+  /* the lawn score on the results card */
+  .lawnScore { display: flex; gap: 14px; align-items: center; margin: 6px 0 8px; text-align: left; }
+  .lawnScore .grade { font-family: var(--print); font-weight: 800; font-size: 46px; line-height: 1; width: 62px; height: 62px; flex: none;
+    display: flex; align-items: center; justify-content: center; border: 4px solid currentColor; border-radius: 10px; transform: rotate(-7deg); }
+  .lawnScore .gS { color: #b8860b; } .lawnScore .gA { color: #2f7d2a; } .lawnScore .gB { color: #4f7f3a; }
+  .lawnScore .gC { color: #b9682a; } .lawnScore .gD { color: #b23a2e; }
+  .lawnScore .big { font-size: 22px; } .lawnScore .small { font-family: var(--print); font-size: 13px; opacity: 0.85; }
+  .lawnScore .perfect { font-family: var(--print); font-weight: 800; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--red);
+    border: 2px solid currentColor; border-radius: 4px; padding: 1px 6px; margin-left: 10px; display: inline-block; transform: rotate(-4deg); vertical-align: 3px; }
+  #title .daily small { display: block; }
   #title .whoPick { display: flex; gap: 12px; justify-content: center; margin: 14px 0 6px; }
   #title .whoPick button { min-width: 150px; }
   #title .route { display: block; width: 78%; height: 26px; margin: 2px auto 0; }
@@ -2833,6 +2847,7 @@ function activeMower() { return G.tool === 'walk' && G.alt ? G.alt : currentMowe
 function driveMesh() { return G.tool === 'walk' && altMesh ? altMesh : mowerMesh; }
 function trailerMower() {
   if (RUN.watch || RUN.lesson || currentMower().type === 'walk') return null;
+  if (RUN.daily) return mowerById(RUN.dailyAlt || 'walk30');
   const walks = career.owned.map(mowerById).filter(m => m.type === 'walk' && !m.hidden).sort((a, b) => b.deck - a.deck);
   return walks[0] || mowerById('walk30');
 }
@@ -3565,7 +3580,7 @@ function newRun() {
   Object.assign(G, {
     started: false, finished: false, elapsed: 0, distance: 0, walk: 0,
     trail: [{ x: st.x, y: st.y }], rec: [], recTimer: 0,
-    fuel, style: 0, combo: 1, bestCombo: 1, cleanStripes: 0,
+    fuel, style: 0, combo: 1, bestCombo: 1, cleanStripes: 0, stripeLen: 0,
     run: null, overlapRun: 0, overlapWarned: false, wasted: 0, sinceFresh: 0,
     throttle: 0, bumpCD: 0, shake: 0, milestone: 0, medalStage: 0, lastTick: -1,
     hunting: false, finderT: 0, target: null, stalled: null, ghostCut: null,
@@ -4501,6 +4516,7 @@ function endStripe() {
   const pts = Math.round(r.len / 10) * G.combo;
   G.style += pts;
   G.cleanStripes++;
+  G.stripeLen += r.len;              // for the lawn score: how much of your driving was clean, straight stripes
   pop(G.mower.x, G.mower.y, txt`Clean stripe! +${pts}` + (G.combo > 1 ? `  ×${G.combo}` : ''), '#fff3a0', 19 + G.combo * 2);
   SFX.ding(G.combo);
   ringBurst(G.mower.x, G.mower.y, G.combo >= 3 ? 0xffb43a : 0xffd84a);
@@ -4631,7 +4647,7 @@ function showIntro() {
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
       ? txt`Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
-      : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
+      : RUN.daily ? txt`Same yard and mower for everyone today` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
     <p class="small sub" style="color:#c9dcbf;margin:6px 0 0">Finish the lawn fast for a medal:</p>
     <div class="medals">
       ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${medalT[k]}s</span>`).join('')}
@@ -4649,6 +4665,37 @@ function showIntro() {
 }
 function hideIntro() { $('intro').classList.add('hidden'); }
 
+// ---- the lawn score: one number out of 100 for how good the lawn looks, not just how fast you were ----
+//   cut it all (60) · straight stripes (20) · little overlap (10) · speed (10)
+function lawnScore(cut, t) {
+  const dist = Math.max(1, G.distance), over = G.wasted / dist;
+  const parts = {
+    cut: Math.round(60 * clamp((cut - 0.8) / 0.2, 0, 1)),
+    lines: Math.round(20 * clamp(G.stripeLen / dist / 0.6, 0, 1)),
+    overlap: Math.round(10 * (1 - clamp(over / 0.35, 0, 1))),
+    speed: Math.round(10 * clamp(medalT.gold / Math.max(1, t), 0, 1)),
+  };
+  const score = parts.cut + parts.lines + parts.overlap + parts.speed;
+  const perfect = G.cutCount >= grassTotal;                         // every last blade
+  const grade = score >= 95 && perfect ? 'S' : score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 50 ? 'C' : 'D';
+  return { score, grade, parts, perfect };
+}
+// a tiny map of the lawn, for sharing: green = all cut, yellow = a few spots missed, orange = more missed
+function lawnGrid() {
+  const GC = 8, GR = Math.max(4, Math.round(8 * ROWS / COLS));
+  const rows = [];
+  for (let gr = 0; gr < GR; gr++) {
+    let line = '';
+    for (let gc = 0; gc < GC; gc++) {
+      let n = 0, c = 0;
+      const c0 = Math.floor(gc * COLS / GC), c1 = Math.floor((gc + 1) * COLS / GC), r0 = Math.floor(gr * ROWS / GR), r1 = Math.floor((gr + 1) * ROWS / GR);
+      for (let r = r0; r < r1; r++) for (let k = c0; k < c1; k++) { const v = G.cells[r * COLS + k]; if (v === 1 || v === 2) { n++; if (v === 2) c++; } }
+      line += n < 6 ? '⬜' : c >= n ? '🟩' : c / n >= 0.9 ? '🟨' : '🟧';
+    }
+    rows.push(line);
+  }
+  return rows.join('\n');
+}
 function finish(reason) {
   if (G.finished || G.inHub) return;
   clearRun();                                   // the yard is done: nothing to continue
@@ -4691,6 +4738,12 @@ function finish(reason) {
   routeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff }));
   scene.add(routeLine);
 
+  const LS = lawnScore(cut, t);
+  const scoreKey = 'lmg3d_score_' + YARD.id;
+  let bestScore = 0; try { bestScore = +localStorage.getItem(scoreKey) || 0; } catch (e) {}
+  const newBestScore = LS.score > bestScore;
+  if (newBestScore) try { localStorage.setItem(scoreKey, LS.score); } catch (e) {}
+  if (RUN.daily) dailySave(RUN.daily, { score: LS.score, grade: LS.grade, cut, time: t, grid: lawnGrid(), perfect: LS.perfect });
   const prev = G.best;
   const ghostLine = prev && prev.time && done && (prev.cut || 0) >= 0.95
     ? txt`Your best before: ${prev.time.toFixed(1)}s (you were ${Math.abs(t - prev.time).toFixed(1)}s ${t <= prev.time ? txt`faster` : txt`slower`})` : '';
@@ -4730,7 +4783,7 @@ function finish(reason) {
   const lines = [
     txt`Time: ${t.toFixed(1)}s &nbsp;·&nbsp; Cut: ${pct(cut)} &nbsp;·&nbsp; Skipped: ${pct(1 - cut)}`,
     txt`Clean stripes: ${G.cleanStripes} &nbsp;·&nbsp; Best combo: ×${G.bestCombo}`,
-    G.trimTotal ? txt`Edges trimmed: ${Math.round(trimFrac * 100)}%${trimFrac < 1 ? txt` (all of them earns a ${money(YARD.pay * BIZ.trimTip)} tip)` : txt` — perfect edges!`}` : '',
+    G.trimTotal ? txt`Edges trimmed: ${Math.round(trimFrac * 100)}%${trimFrac >= 1 ? txt` — perfect edges!` : YARD.pay ? txt` (all of them earns a ${money(YARD.pay * BIZ.trimTip)} tip)` : ''}` : '',
     txt`Overlap: ${Math.round(G.wasted / Math.max(1, G.distance) * 100)}% of your driving was over cut grass`,
     RUN.paid
       ? txt`Paid ${money(pay)}${RUN.payFactor < 1 ? txt` (grass was overgrown: ${Math.round(RUN.payFactor * 100)}%)` : ''}`
@@ -4739,7 +4792,7 @@ function finish(reason) {
         + (firstTip ? txt` + first-job tip ${money(firstTip)}` : '')
         + (trimTip ? txt` + trim tip ${money(trimTip)}` : '')
         + txt` + tips ${money(tips)} = <b id="payTotal" style="color:#9be37a">$0.00</b>`
-      : txt`Practice — a paid job would have earned ${money(total)}`,
+      : YARD.pay ? txt`Practice — a paid job would have earned ${money(total)}` : '',
     ...bizLines,
     ghostLine, comment,
     isBest ? txt`★ New personal best!` : (bestDone ? txt`Your best: ${best.time.toFixed(1)}s` : '')
@@ -4747,17 +4800,27 @@ function finish(reason) {
   const title = reason === 'gas' && medal === 'none' ? txt`Out of gas!` :
                 medal === 'none' ? (done ? txt`Too slow for a medal` : txt`Not finished`) : txt`${MEDAL_NAME[medal]} medal!`;
   const el = $('results');
+  const scoreBox = `<div class="lawnScore"><span class="grade g${LS.grade}">${LS.grade}</span>
+      <div><div class="big">${txt`Lawn score <b>${LS.score}</b>/100`}${LS.perfect ? `<span class="perfect">${txt`Perfect lawn`}</span>` : ''}</div>
+      <div class="small">${txt`Cut ${LS.parts.cut}/60 · Straight lines ${LS.parts.lines}/20 · Little overlap ${LS.parts.overlap}/10 · Speed ${LS.parts.speed}/10`}</div>
+      <div class="small">${newBestScore ? txt`★ Your best score on this yard!` : txt`Your best score here: ${bestScore}`}</div></div></div>`;
   el.innerHTML = txt`
     <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
+    ${scoreBox}
     <p>${lines.join('<br>')}</p>${news}
-    <div class="btns">${RUN.paid
+    <div class="btns">${RUN.daily
+      ? txt`<button id="shareDaily">${ic('share')} Share my result</button><button id="againBtn">Mow again</button><button id="titleBtn2" class="quiet">← Title</button>`
+      : RUN.paid
       ? txt`<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`
       : YARD.custom ? txt`<button id="againBtn">Mow again</button><button id="editBtn2">${ic('pencil')} Edit this yard</button><button id="shareBtn2">${ic('link')} Share</button>`
       : txt`<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}
       <button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">${ic('chat')} Feedback</button></div>`;
   el.classList.remove('hidden');
   if (!RUN.paid) clickBtn('againBtn', newRun);
-  if (YARD.custom) {
+  if (RUN.daily) {
+    clickBtn('shareDaily', () => dailyShare(RUN.daily));
+    clickBtn('titleBtn2', () => { $('results').classList.add('hidden'); showTitle(); });
+  } else if (YARD.custom) {
     clickBtn('editBtn2', () => { $('results').classList.add('hidden'); edOpen(YARD.slotId); });
     clickBtn('shareBtn2', () => { $('results').classList.add('hidden'); TITLE.shareId = YARD.slotId; showTitle('share'); });
   } else clickBtn('hubBtn2', showHub);
@@ -5370,10 +5433,10 @@ const unrle = (data, arr, stride = 1, off = 0) => {
   for (let k = 0; k < data.length; k += 2) for (let c = 0; c < data[k + 1] && i < arr.length; c++, i += stride) arr[i] = data[k];
 };
 function saveRun() {
-  if (!G.started || G.finished || RUN.watch || YARD.custom) return;
+  if (!G.started || G.finished || RUN.watch || YARD.custom || YARD.daily) return;
   const m = G.tool === 'walk' ? { x: G.zone.x, y: G.zone.y, rot: YARD.start.angle }    // (on the push mower: you carry on from the trailer)
           : G.trimming && G.parked ? G.parked : G.mower;       // (if you're on the trimmer, you continue on the mower)
-  const keep = ['elapsed', 'distance', 'fuel', 'style', 'combo', 'bestCombo', 'cleanStripes', 'wasted', 'trimCount', 'cutCount',
+  const keep = ['elapsed', 'distance', 'fuel', 'style', 'combo', 'bestCombo', 'cleanStripes', 'stripeLen', 'wasted', 'trimCount', 'cutCount',
                 'mowDoneAt', 'stallAt', 'milestone', 'medalStage', 'rec'];
   const g = {}; for (const k of keep) g[k] = G[k];
   g.mower = { x: m.x, y: m.y, rot: m.rot };
@@ -5433,6 +5496,8 @@ function showTitle(page = 'main') {
           const y = YARDS.find(v => v.id === sv.yard);
           return txt`<button class="big" data-continue>▶ Continue ${y.name}'s yard<br><small>${Math.round(sv.cut * 100)}% cut · ${sv.g.elapsed.toFixed(0)}s${sv.run.paid ? txt` · paid job` : ''}</small></button>`; })()}
         <button class="${savedRun() ? '' : 'big'}" data-play>▶ ${savedRun() ? txt`Play (start fresh)` : txt`Play`}</button>
+        ${[...new Set([TITLE.dailyLink, dailyNumber()].filter(Boolean))].map(n => { const b = dailyBest(n);
+          return `<button class="daily${n === TITLE.dailyLink ? ' big' : ''}" data-daily="${n}">${ic('sun')} ${n === dailyNumber() ? txt`Today's Daily Yard #${n}` : txt`Daily Yard #${n} (sent to you)`}<small>${b ? txt`your score ${b.score} (${b.grade}) · try to beat it` : txt`same yard for everyone · share your score`} · ${mowerById(dailyMowers(n).main).name.split(' · ')[0]}</small></button>`; }).join('')}
         ${ED.incoming && ED.slots.concat().length >= 0 ? (() => { edLoad(); const s = ED.slots.find(v => v.id === ED.incoming);
           return s ? txt`<button class="big" data-edplay="${s.id}">${ic('home')} Mow the yard you were sent:<br><small>${s.design.name.replace(/</g, '')}${s.design.best ? txt` · time to beat ${s.design.best}s` : ''}</small></button>` : ''; })() : ''}
         <button data-tpage="myyards">${ic('home')} My yards <small>(design your own)</small></button>
@@ -5485,6 +5550,7 @@ function showTitle(page = 'main') {
   el.classList.remove('hidden');
   el.scrollTop = 0;
   el.querySelectorAll('[data-tpage]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); showTitle(b.dataset.tpage); }));
+  el.querySelectorAll('[data-daily]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playDaily(+b.dataset.daily); }));
   el.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation();
     const girl = b.dataset.who === 'girl';
@@ -5668,6 +5734,96 @@ function edPlay(slotId) {
   newRun();
 }
 
+// =====================================================================
+//  THE DAILY YARD — one new yard every day, the same for everyone (it's made from the date),
+//  so friends can compare scores. Daily Yard #1 was 1 December 2026.
+// =====================================================================
+const DAILY_START = Date.UTC(2026, 11, 1);
+function dailyNumber(date = new Date()) {
+  return Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - DAILY_START) / 864e5) + 1;
+}
+// the same number always makes the same yard
+function dailyDesign(n) {
+  const r = seeded(n * 7919 + 101), pick = (a) => a[Math.floor(r() * a.length)], snap = (v) => Math.round(v / 16) * 16;
+  const lot = r() < 0.6 ? 'small' : 'big', L = ED.LOTS[lot];
+  const size = lot === 'small' ? pick(['S', 'M', 'M']) : pick(['M', 'L', 'L']), S = ED.HOUSES[size];
+  const house = { x: snap(24 + r() * (L.w - S.w - 48)), y: snap(24 + r() * 32), size, storeys: r() < 0.4 ? 2 : 1,
+    wall: pick(ED.WALLS), roof: pick(ED.ROOFS), garages: size === 'S' ? pick([1, 1, 2]) : pick([1, 2, 2, 3]), side: r() < 0.5 ? 'L' : 'R',
+    porch: r() < 0.5, columns: r() < 0.3, chimney: r() < 0.5 };
+  const d = { v: 1, name: `Daily ${n}`, lot, fence: pick(['wood', 'wood', 'picket', 'chain', 'iron']), car: pick(['none', 'pickup', 'sedan']),
+    roses: r() < 0.3, house, items: [] };
+  // things in the yard, with wide enough gaps between them that any mower fits through
+  const kinds = lot === 'small' ? ['tree', 'tree', 'tree', 'tree', 'bed', 'bed', 'shed', 'hedge', 'garden', 'swing', 'slide', 'bbq', 'fountain', 'dogrun']
+                                : ['tree', 'tree', 'tree', 'tree', 'tree', 'bed', 'bed', 'shed', 'hedge', 'garden', 'swing', 'slide', 'treehouse', 'dogrun', 'bbq', 'court', 'fountain', 'pool'];
+  const want = lot === 'small' ? 5 + Math.floor(r() * 4) : 8 + Math.floor(r() * 5), GAP = 44;
+  const g = edGeom(d), fixed = [{ c: false, ...g.house }, { c: false, ...g.drive }];
+  for (let tries = 0; d.items.length < want && tries < 500; tries++) {
+    const k = pick(kinds), def = ED.ITEMS[k];
+    let it;
+    if (k === 'tree') { const rr = pick([20, 24, 28, 32]); it = { k, x: snap(GAP + rr + r() * (L.w - 2 * (GAP + rr))), y: snap(GAP + rr + r() * (L.h - 2 * (GAP + rr))), r: rr }; }
+    else {
+      const turn = k !== 'fountain' && r() < 0.4, w = turn ? def.h : def.w, h = turn ? def.w : def.h;
+      if (w > L.w - 2 * GAP || h > L.h - 2 * GAP) continue;
+      it = { k, x: snap(GAP + r() * (L.w - w - 2 * GAP)), y: snap(GAP + r() * (L.h - h - 2 * GAP)), w, h };
+    }
+    const a = it.k === 'tree' ? { c: true, x: it.x, y: it.y, r: it.r } : { c: false, x: it.x, y: it.y, w: it.w, h: it.h };
+    const out = a.c ? (a.x - a.r < GAP || a.y - a.r < GAP || a.x + a.r > L.w - GAP || a.y + a.r > L.h - GAP)
+                    : (a.x < GAP || a.y < GAP || a.x + a.w > L.w - GAP || a.y + a.h > L.h - GAP);
+    if (out || fixed.some(f => shapeHit(a, f, GAP)) || edShapes(d).some(b => shapeHit(a, b, GAP))) continue;
+    d.items.push(it);
+  }
+  return d;
+}
+function dailyYard(n) {
+  const d = dailyDesign(n), y = edToYard(d, 'daily');
+  return Object.assign(y, { id: 'daily_' + n, custom: false, slotId: null, daily: n, name: txt`Daily Yard #${n}`, medalEase: 1.15,
+    story: txt`Today's yard is the same for everyone. Mow it as well as you can, then share your score.` });
+}
+const dailyKey = (n) => 'lmg3d_daily_' + n;
+function dailyBest(n) { try { return JSON.parse(localStorage.getItem(dailyKey(n))); } catch (e) { return null; } }
+function dailySave(n, r) {
+  const b = dailyBest(n);
+  if (!b || r.score > b.score || (r.score === b.score && r.time < b.time)) try { localStorage.setItem(dailyKey(n), JSON.stringify(r)); } catch (e) {}
+}
+// the day's mowers change too (the same for everyone that day): any of the walk-behinds or riders on a small yard,
+// only the big machines on a big one. Riders come on Dad's trailer with a walk-behind for the tight spots.
+function dailyMowers(n) {
+  const r = seeded(n * 104729 + 7), pick = (a) => a[Math.floor(r() * a.length)];
+  const big = ED.LOTS[dailyDesign(n).lot].w > 700;
+  return { main: pick(big ? ['tractor42', 'standon48', 'zt54'] : ['walk30', 'walk36', 'tractor42', 'standon48']), alt: pick(['walk30', 'walk36']) };
+}
+function playDaily(n) {
+  if (isPhone) goFullscreen();
+  $('editor').classList.add('hidden');
+  TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle');
+  const y = dailyYard(n), dm = dailyMowers(n);
+  y.ref = dm.main;                                   // medal times are set for the day's mower
+  loadYard(y);
+  // everyone gets the same mower that day, so scores are fair
+  RUN = { paid: false, tall: false, payFactor: 1, daily: n, mowerOverride: dm.main, dailyAlt: dm.alt };
+  setWeather('sun');
+  newRun();
+}
+// the result card for WhatsApp & co: a tiny map of the lawn, the score and a link to the same yard
+function dailyShare(n) {
+  const b = dailyBest(n); if (!b) return;
+  const link = location.href.split('#')[0].replace(/index(-3d)?\.html$/, '') + '#daily=' + n;
+  const text = txt`Grass Routes · Daily Yard #${n}` + '\n' + b.grid + '\n' +
+    txt`Lawn score ${b.score}/100 (${b.grade})${b.perfect ? ' · ' + txt`Perfect lawn` : ''} · ${(b.cut * 100).toFixed(1)}% · ${b.time.toFixed(1)}s` + '\n' + link;
+  if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
+  const done = () => pop(G.mower.x, G.mower.y, txt`Copied! Paste it into a message.`, '#c6f0a8', 20);
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt('', text)); else prompt('', text);
+}
+// a Daily Yard link someone sent you
+function dailyFromLink() {
+  const m = location.hash.match(/daily=(\d+)/);
+  if (!m) return false;
+  const n = +m[1];
+  if (n >= 1 && n <= dailyNumber()) TITLE.dailyLink = n;
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+  return true;
+}
+
 // ---- sharing: the whole design fits in a short code, so a link is all it takes (no server needed) ----
 function edEncode(d, best) {
   const j = JSON.stringify({ ...d, best: best || undefined });
@@ -5703,8 +5859,9 @@ function edFromLink() {
   return !!d;
 }
 edFromLink();
+dailyFromLink();
 // (a link pasted into a tab where the game is already open)
-window.addEventListener('hashchange', () => { if (edFromLink() && (TITLE.on || G.inHub)) showTitle(); });
+window.addEventListener('hashchange', () => { if ((edFromLink() || dailyFromLink()) && (TITLE.on || G.inHub)) showTitle(); });
 
 // ---- the "My yards" page (on the title card) ----
 function edListPage() {
