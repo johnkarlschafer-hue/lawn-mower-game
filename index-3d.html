@@ -169,8 +169,16 @@
   /* ---- floating text ---- */
   #pops { position: fixed; inset: 0; pointer-events: none; }
   .pop { position: absolute; transform: translate(-50%, -50%); font-weight: 600; font-size: 19px; white-space: nowrap;
-    text-shadow: 0 0 4px #0c140a, 0 0 4px #0c140a, 0 2px 2px #0c140a; animation: rise 1.1s ease-out forwards; }
-  @keyframes rise { to { transform: translate(-50%, -190%); opacity: 0; } }
+    text-shadow: 0 0 4px #0c140a, 0 0 4px #0c140a, 0 2px 2px #0c140a; animation: rise 1.4s ease-out forwards; }
+  @keyframes rise { 0%, 35% { opacity: 1; } to { transform: translate(-50%, -190%); opacity: 0; } }
+  /* longer messages: a paper slip at the top that stays long enough to read */
+  #notes { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
+    gap: 6px; pointer-events: none; z-index: 5; width: min(92vw, 620px); }
+  .slip { font-family: var(--hand); font-size: 23px; line-height: 1.2; color: var(--ink); background: var(--paper); text-align: center;
+    border: 2px solid var(--ink); border-left: 8px solid var(--nc, var(--green)); border-radius: 4px; padding: 5px 14px 6px;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.25); animation: noteIn 0.22s ease-out; transition: opacity 0.35s, transform 0.35s; }
+  .slip.out { opacity: 0; transform: translateY(-10px); }
+  @keyframes noteIn { from { opacity: 0; transform: translateY(-10px); } }
 
   /* ---- stripe meter, ghost race, pulses and flashes ---- */
   #stripe { position: relative; width: 70px; height: 14px; border-radius: 7px; background: #0b1308; overflow: hidden; }
@@ -416,6 +424,7 @@
     #hub h2 { font-size: 15px; }
     #hub .row button { font-size: 14px; }
     .pop { font-size: 17px !important; }
+    #notes { top: 52px; } .slip { font-size: 19px; padding: 3px 12px 4px; }
     #title { padding: 10px 20px 12px; max-height: calc(100vh - 24px); min-width: 0; max-width: 86vw; top: 50%; }
     #title .gameTitle { font-size: 36px; }
     #title .tag { font-size: 16px; }
@@ -483,6 +492,7 @@
 <div id="intro" class="card"></div>
 <div id="results" class="card hidden"></div>
 <div id="pauseCard" class="card hidden"></div>
+<div id="notes"></div>
 <div id="rotateMsg"><div class="phone"><i data-ic="phone"></i></div>Turn your phone sideways to mow<small>The game pauses until you do</small></div>
 <div id="hub" class="card hidden"></div>
 <div id="title" class="card hidden"></div>
@@ -3555,6 +3565,7 @@ function styleMower(mw, model = mowerMesh) {
 }
 
 function newRun() {
+  $('notes').innerHTML = '';
   if (TITLE.on) { TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle'); }
   G.inHub = false;
   document.body.classList.remove('inhub');
@@ -4633,7 +4644,24 @@ function updateHud() {
 }
 
 // Floating text that rises from a spot in the yard
+// Short shouts ("Bonk!", "+12") float up from the mower. Anything four words or longer goes on a
+// paper slip at the top instead, and stays up long enough to read (longer for longer messages).
+const NOTE_COL = { '#ffab7a': '#c0634a', '#ff8a6b': '#b3261e', '#fff3a0': '#d9a400', '#ffe9a3': '#d9a400', '#c6f0a8': '#4f8f3a', '#9be37a': '#4f8f3a' };
+function note(text, color) {
+  const box = $('notes');
+  for (const el of box.children) if (el.textContent === text && !el.classList.contains('out')) { clearTimeout(el.t); el.t = setTimeout(() => noteOut(el), el.ms); return; }
+  while (box.children.length >= 2) box.firstChild.remove();       // two at a time is plenty
+  const el = document.createElement('div');
+  el.className = 'slip'; el.textContent = text;
+  el.style.setProperty('--nc', NOTE_COL[color] || 'var(--pencil)');
+  const words = text.trim().split(/\s+/).length;
+  el.ms = clamp(1500 + words * 330, 2500, 6500);                 // about 3 words a second, plus a moment to notice it
+  box.appendChild(el);
+  el.t = setTimeout(() => noteOut(el), el.ms);
+}
+function noteOut(el) { el.classList.add('out'); setTimeout(() => el.remove(), 400); }
 function pop(x, y, text, color = '#ffffff', size = 19) {
+  if (String(text).trim().split(/\s+/).length >= 4) return note(text, color);
   const v = new THREE.Vector3(x, 95, y).project(camera);
   const el = document.createElement('div');
   el.className = 'pop';
@@ -4702,6 +4730,7 @@ function lawnGrid() {
   return rows.join('\n');
 }
 function finish(reason) {
+  $('notes').innerHTML = '';
   if (G.finished || G.inHub) return;
   clearRun();                                   // the yard is done: nothing to continue
   endStripe();
@@ -5203,6 +5232,7 @@ window.addEventListener('keydown', (e) => {
   if (typed === 'cheat') { typed = ''; toggleCheats(); }
 });
 function showHub() {
+  $('notes').innerHTML = '';
   if (G.started && !G.finished && !PAUSE.on) clearRun();   // left a practice lawn halfway: forget it
   if (TITLE.on) { TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle'); }
   G.inHub = true;
@@ -5485,6 +5515,7 @@ function resumeRun(sv) {
 const GAME_TITLE = 'Grass Routes', GAME_TAG = txt`a summer of stripes`;
 const TITLE = { on: false, t: 0 };
 function showTitle(page = 'main') {
+  $('notes').innerHTML = '';
   $('editor').classList.add('hidden');
   TITLE.on = true;
   G.inHub = true;
