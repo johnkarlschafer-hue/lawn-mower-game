@@ -4747,6 +4747,8 @@ function finish(reason) {
   // the medal time is how long the MOWING took — trimming the edges afterwards doesn't count against you
   const cut = G.cutCount / grassTotal, t = G.mowDoneAt ?? G.elapsed, done = cut >= 0.95;
   const trimFrac = G.trimTotal ? G.trimCount / G.trimTotal : 0;
+  if (RUN.daily) track(done ? 'daily-finished' : 'daily-gave-up');
+  else if (done) trackOnce('first-yard-finished');
   let medal = 'none';
   if (done) medal = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : t <= medalT.bronze ? 'bronze' : 'none';
   const comment =
@@ -4992,6 +4994,7 @@ const FEEDBACK = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSfeEc5BrNvS9j3
                    where: 'entry.2139265917', device: 'entry.1663798182' };
 function openFeedback(where) {
   if (!FEEDBACK.url) return;
+  track(TITLE.on ? 'feedback-title-screen' : 'feedback-after-yard');
   const dev = `${isPhone ? 'phone' : 'computer'} · ${innerWidth}×${innerHeight} · ${navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)?.[1] || 'other'}`;
   const q = new URLSearchParams({ usp: 'pp_url' });
   if (FEEDBACK.where) q.set(FEEDBACK.where, where);
@@ -5777,6 +5780,26 @@ function edPlay(slotId) {
 const DAILY_START = Date.UTC(2026, 11, 1);
 // the address in links people share (so it's the same whichever address you played on)
 const SITE = 'https://grass-routes.pages.dev/';
+// ---- visitor counter (GoatCounter: no cookies, no personal data) ----
+// Only counts on the real site, so testing on this computer doesn't add to the numbers.
+// track('name') records an "event" (e.g. someone tapped Feedback); they show on the GoatCounter page.
+const GC = { on: location.hostname === 'grass-routes.pages.dev', ready: false, queue: [] };
+function track(name) {
+  if (!GC.on) return;
+  if (!GC.ready) { GC.queue.push(name); return; }
+  try { window.goatcounter.count({ path: name, title: name, event: true }); } catch (e) {}
+}
+function trackOnce(name) {                    // once per browser, e.g. the first finished yard
+  try { if (localStorage.getItem('lmg3d_ev_' + name)) return; localStorage.setItem('lmg3d_ev_' + name, '1'); } catch (e) { return; }
+  track(name);
+}
+if (GC.on) {
+  const sc = document.createElement('script');
+  sc.async = true; sc.src = 'https://gc.zgo.at/count.js';
+  sc.dataset.goatcounter = 'https://grass-routes.goatcounter.com/count';
+  sc.onload = () => { GC.ready = !!window.goatcounter; const q = GC.queue; GC.queue = []; q.forEach(track); };
+  document.head.appendChild(sc);
+}
 const shareBase = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.href.split('#')[0].replace(/index(-3d)?\.html$/, '') : SITE;
 function dailyNumber(date = new Date()) {
   return Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - DAILY_START) / 864e5) + 1;
@@ -5840,12 +5863,14 @@ function playDaily(n) {
   loadYard(y);
   // everyone gets the same mower that day, so scores are fair
   RUN = { paid: false, tall: false, payFactor: 1, daily: n, mowerOverride: dm.main, dailyAlt: dm.alt };
+  track('daily-play');
   setWeather('sun');
   newRun();
 }
 // the result card for WhatsApp & co: a tiny map of the lawn, the score and a link to the same yard
 function dailyShare(n) {
   const b = dailyBest(n); if (!b) return;
+  track('daily-share');
   const link = shareBase() + '#daily=' + n;
   const text = txt`Grass Routes · Daily Yard #${n}` + '\n' + b.grid + '\n' +
     txt`Lawn score ${b.score}/100 (${b.grade})${b.perfect ? ' · ' + txt`Perfect lawn` : ''} · ${(b.cut * 100).toFixed(1)}% · ${b.time.toFixed(1)}s` + '\n' + link;
@@ -5858,7 +5883,7 @@ function dailyFromLink() {
   const m = location.hash.match(/daily=(\d+)/);
   if (!m) return false;
   const n = +m[1];
-  if (n >= 1 && n <= dailyNumber()) TITLE.dailyLink = n;
+  if (n >= 1 && n <= dailyNumber()) { TITLE.dailyLink = n; track('daily-link-opened'); }
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
   return true;
 }
@@ -5893,7 +5918,7 @@ function edFromLink() {
   const m = location.hash.match(/yard=([A-Za-z0-9_-]+)/);
   if (!m) return false;
   const d = edDecode(m[1]);
-  if (d) ED.incoming = edAddShared(d, 'link').id;
+  if (d) { ED.incoming = edAddShared(d, 'link').id; track('yard-link-opened'); }
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
   return !!d;
 }
@@ -6185,6 +6210,7 @@ placeModel(mowerMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
 G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
 showTitle();
+track('lang-' + LANG);
 updateFsBtn();
 try { if (sessionStorage.getItem('lmg3d_autoplay')) { sessionStorage.removeItem('lmg3d_autoplay'); playFromTitle(); } } catch (e) {}
 updateCamera(0, true);
