@@ -775,6 +775,27 @@ const YARDS = [
                 { kind: 'sedan', x: 475, y: 228, w: 62, h: 146, color: 0x111317 } ],
     start:    { x: 506, y: 767, angle: -Math.PI / 2 } }
 ];
+
+// ---- the dealer's test lawn: try a mower from the shop for 30 seconds before you buy it ----
+// Small and a bit tight on purpose: two trees close together (push mowers fit between them, the riding mowers don't),
+// a flower bed and an open stretch, so every mower shows what it's good and bad at.
+const TEST_SECS = 30;
+const TEST_LAWN = { id: 'testlot', name: txt`Dealer's test lawn`, pay: 0, testLawn: true,
+  house:    { x: 30, y: 20, w: 220, h: 140 },
+  look:     { wall: 0xe4d8bc, roof: '#4e6a45', garage: 100, door: 185,
+              windows: [[40, 's'], [50, 'n'], [120, 'n'], [180, 'n'], [45, 'e'], [100, 'e'], [45, 'w'], [100, 'w']] },
+  driveway: { x: 95, y: 160, w: 70, h: 288 },
+  beds:     [ { x: 450, y: 40, w: 150, h: 44 } ],
+  trees:    [ { x: 320, y: 230, r: 20 }, { x: 420, y: 230, r: 20 }, { x: 560, y: 360, r: 22 }, { x: 250, y: 380, r: 16 } ],
+  start:    { x: 130, y: 415, angle: -Math.PI / 2 } };
+// what each mower is good and bad at, in plain words (shown after a test drive)
+const GOOD_FOR = {
+  walk30:    txt`Easy to steer around trees and flower beds, but slow on big open lawns.`,
+  walk36:    txt`A wider push mower: it still squeezes past trees, and each stripe covers more grass.`,
+  tractor42: txt`Fast on open lawns, but it turns wide and only while rolling. Tight spots are hard.`,
+  standon48: txt`Quick, and it turns on the spot. A good all-rounder for medium and big yards.`,
+  zt54:      txt`The fastest on big open lawns, but too wide to fit between close trees.`
+};
 let YARD = YARDS[0];
 const bestKey = () => YARD.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + YARD.id;
 
@@ -2861,7 +2882,7 @@ const shortName = (mw) => ({ tractor: txt`Tractor`, standon: txt`Stand-on`, zt: 
 function activeMower() { return G.tool === 'walk' && G.alt ? G.alt : currentMower(); }
 function driveMesh() { return G.tool === 'walk' && altMesh ? altMesh : mowerMesh; }
 function trailerMower() {
-  if (RUN.watch || RUN.lesson || currentMower().type === 'walk') return null;
+  if (RUN.watch || RUN.lesson || RUN.testDrive || currentMower().type === 'walk') return null;
   if (RUN.daily) return mowerById(RUN.dailyAlt || 'walk30');
   const walks = career.owned.map(mowerById).filter(m => m.type === 'walk' && !m.hidden).sort((a, b) => b.deck - a.deck);
   return walks[0] || mowerById('walk30');
@@ -4101,6 +4122,7 @@ function update(dt) {
   if ((turn !== 0 || drive !== 0) && !G.started) { G.started = true; hideIntro(); SFX.startUp(); }
   if (G.started) {
     G.elapsed += dt;
+    if (RUN.testDrive && G.elapsed >= TEST_SECS) { G.elapsed = TEST_SECS; finish('test'); return; }
     G.saveT = (G.saveT || 0) + dt;
     if (G.saveT > 12) { G.saveT = 0; saveRun(); }   // and every 12 seconds while you mow
     if (G.stallAt && G.elapsed >= G.stallAt && !G.trimming) stall();
@@ -4112,7 +4134,7 @@ function update(dt) {
       finish('gas');
       return;
     }
-    if (!G.mowDoneAt) checkMedalClock();   // the medal clock stops once the mowing is done (trimming after that is free)
+    if (!G.mowDoneAt && !RUN.testDrive) checkMedalClock();   // the medal clock stops once the mowing is done (trimming after that is free)
   }
   if (G.stalled) { turn = 0; drive = 0; }
 
@@ -4123,7 +4145,9 @@ function update(dt) {
   const prevX = m.x, prevY = m.y;
 
   // a lawn tractor steers its front wheels, so it can only turn while it's rolling
-  if (activeMower().type === 'tractor' && !G.trimming) turn *= Math.min(1, Math.abs(G.throttle) * 3);
+  // ...and like a car, backing up with the wheel turned right swings the BACK of the tractor to the right
+  // (so the nose swings left). Steering follows your thumb in reverse too.
+  if (activeMower().type === 'tractor' && !G.trimming) turn *= Math.min(1, Math.abs(G.throttle) * 3) * (G.throttle < 0 ? -1 : 1);
   m.rot += turn * MOWER.turnSpeed * dt;
   // magnetic straight lines (phones): near straight and only steering lightly? get pulled into line.
   // The harder you steer, the weaker the pull — steer past assistHold and you're free to turn.
@@ -4619,7 +4643,8 @@ function updateHud() {
   fuel.style.width = (ff * 100) + '%';
   fuel.style.background = ff > 0.5 ? '#8fd16a' : ff > 0.2 ? '#f2c94c' : '#ff5c4a';
   fuel.classList.toggle('low', ff <= 0.2);
-  $('timerTxt').textContent = `${G.elapsed.toFixed(1)}s`;
+  $('timerTxt').textContent = RUN.testDrive ? `${Math.max(0, TEST_SECS - G.elapsed).toFixed(1)}s` : `${G.elapsed.toFixed(1)}s`;
+  $('medalNext').style.display = RUN.testDrive ? 'none' : '';   // (a test drive counts down instead)
   const t = G.elapsed;
   const next = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : t <= medalT.bronze ? 'bronze' : 'none';
   $('medalIcon').className = 'medal ' + next;
@@ -4680,11 +4705,12 @@ function showIntro() {
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
       ? txt`Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
-      : RUN.daily ? txt`Same yard and mower for everyone today` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
-    <p class="small sub" style="color:#c9dcbf;margin:6px 0 0">Finish the lawn fast for a medal:</p>
+      : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
+    ${RUN.testDrive ? `<p style="margin:8px 0 0">${txt`You have ${TEST_SECS} seconds. Cut as much grass as you can, then compare it with your own mower.`}</p>`
+    : `<p class="small sub" style="color:#c9dcbf;margin:6px 0 0">${txt`Finish the lawn fast for a medal:`}</p>
     <div class="medals">
       ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${medalT[k]}s</span>`).join('')}
-    </div>
+    </div>`}
     ${RUN.lesson && G.ghostData ? txt`<p style="color:#2f6fae">The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
     ${isPhone
       ? txt`<p>Straight stripes earn tips · chain them for a combo · don't overlap · watch your gas </p>`
@@ -4747,6 +4773,7 @@ function finish(reason) {
   // the medal time is how long the MOWING took — trimming the edges afterwards doesn't count against you
   const cut = G.cutCount / grassTotal, t = G.mowDoneAt ?? G.elapsed, done = cut >= 0.95;
   const trimFrac = G.trimTotal ? G.trimCount / G.trimTotal : 0;
+  if (RUN.testDrive) return testDriveCard(G.cutCount / grassTotal);
   if (RUN.daily) track(done ? 'daily-finished' : 'daily-gave-up');
   else if (done) trackOnce('first-yard-finished');
   let medal = 'none';
@@ -4976,6 +5003,63 @@ function topUpTank() {
 }
 
 // lesson = the helper's id when you're teaching them this yard (you mow with THEIR mower while they watch)
+// ---- test drive: any mower from the shop, 30 seconds on the dealer's test lawn ----
+function startTestDrive(id) {
+  RUN = { paid: false, tall: false, payFactor: 1, testDrive: { id }, mowerOverride: id };
+  if (YARD !== TEST_LAWN || !yardGroup.children.length) loadYard(TEST_LAWN);
+  setWeather('sun');
+  newRun();
+  track('test-drive-' + id);
+}
+function endTestDrive() {
+  RUN = { paid: false, tall: false, payFactor: 1 };
+  $('results').classList.add('hidden');
+  showHub();
+}
+function testDriveCard(cut) {
+  const mw = mowerById(RUN.testDrive.id), mine = mowerById(career.mower), isMine = mw.id === mine.id;
+  const got = (id) => { try { return +localStorage.getItem('lmg3d_test_' + id) || 0; } catch (e) { return 0; } };
+  const before = got(mw.id);
+  if (cut > before) try { localStorage.setItem('lmg3d_test_' + mw.id, cut.toFixed(3)); } catch (e) {}
+  const mineBest = got(mine.id);
+  const pct = (v) => Math.round(v * 100) + '%';
+  let cmp;
+  if (isMine) cmp = txt`That's your own mower. Now try one from the shop on the same lawn and compare.`;
+  else if (!mineBest) cmp = txt`Try your own mower on the same lawn to compare.`;
+  else {
+    const k = cut / mineBest;
+    cmp = txt`With your own mower you cut ${pct(mineBest)} here.` + ' ' +
+      (k > 1.1 ? txt`This one cut ${k.toFixed(1).replace('.', LANG === 'es' ? ',' : '.')}× as much.` : k >= 0.9 ? txt`About the same as yours.` : txt`Yours did better on this lawn!`);
+  }
+  const owned = career.owned.includes(mw.id), afford = career.money >= mw.price;
+  const el = $('results');
+  el.innerHTML = `<div class="head"><h1>${txt`Test drive result`}</h1></div>
+    <p><b>${mw.name}</b></p>
+    <p>${txt`You cut ${pct(cut)} of the test lawn in ${TEST_SECS} seconds.`}${before && cut <= before ? ' ' + txt`(Your best with it: ${pct(before)}.)` : ''}</p>
+    <p>${cmp}</p>
+    <p class="small">${GOOD_FOR[mw.id] || mw.like}</p>
+    <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${career.money.toFixed(2)}`}</p>
+    <div class="btns">
+      ${owned || !afford ? '' : `<button id="tdBuy">${txt`Buy · $${mw.price}`}</button>`}
+      <button id="tdAgain">${txt`Try again`}</button>
+      ${isMine ? '' : `<button id="tdMine" class="quiet">${txt`Try my mower`}</button>`}
+      <button id="tdBack" class="quiet">${txt`← Back to the shop`}</button>
+    </div>`;
+  el.classList.remove('hidden');
+  updateHud();
+  const on = (id, fn) => { if ($(id)) clickBtn(id, fn); };      // (some buttons aren't there, e.g. Buy for a mower you own)
+  on('tdAgain', () => { el.classList.add('hidden'); newRun(); });
+  on('tdMine', () => { el.classList.add('hidden'); startTestDrive(mine.id); });
+  on('tdBack', endTestDrive);
+  on('tdBuy', () => {
+    const c = career;
+    if (c.money < mw.price || c.owned.includes(mw.id)) return;
+    c.money -= mw.price; c.owned.push(mw.id); c.mower = mw.id; c.wearOf[mw.id] = 0;
+    c.tank = Math.min(c.tank, mw.tank);
+    saveCareer(); SFX.medal('gold'); track('bought-after-test-' + mw.id);
+    endTestDrive();
+  });
+}
 function startJob(id, paid, lesson = null) {
   const y = YARDS.find(v => v.id === id);
   if (YARD !== y || !yardGroup.children.length) loadYard(id);
@@ -5331,7 +5415,8 @@ function showHub() {
     return txt`<div class="row">${mowerPic(m.id)}<div class="info"><div class="name">${m.name}</div>
       <div class="sub2"><i>${BRANDS[m.brand] ? '“' + BRANDS[m.brand].tagline + '” — ' : ''}</i>${m.like} · ${m.deck}" cut · tank ${m.tank} L</div></div>
       ${own ? txt`<button data-use="${m.id}">Use it</button>`
-            : txt`<button data-buy="${m.id}" ${c.money >= m.price ? '' : 'disabled'}>Buy · $${m.price}</button>`}</div>`;
+            : txt`<button data-buy="${m.id}" ${c.money >= m.price ? '' : 'disabled'}>Buy · $${m.price}</button>` +
+              `<button class="quiet" data-test="${m.id}">${txt`Test drive`}</button>`}</div>`;
   }).join('');
 
   // helpers: offers to hire, and the ones you've hired
@@ -5421,6 +5506,7 @@ function showHub() {
     c.tank = Math.min(c.tank, m.tank);
     SFX.medal('gold'); showHub();
   });
+  on('[data-test]', b => startTestDrive(b.dataset.test));
   on('[data-use]', b => { c.mower = b.dataset.use; c.tank = Math.min(c.tank, currentMower().tank); showHub(); });
   // secret: tap the title 5 times to show or hide the practice tools
   $('hubTitle').addEventListener('click', () => {
@@ -5471,7 +5557,7 @@ const unrle = (data, arr, stride = 1, off = 0) => {
   for (let k = 0; k < data.length; k += 2) for (let c = 0; c < data[k + 1] && i < arr.length; c++, i += stride) arr[i] = data[k];
 };
 function saveRun() {
-  if (!G.started || G.finished || RUN.watch || YARD.custom || YARD.daily) return;
+  if (!G.started || G.finished || RUN.watch || RUN.testDrive || YARD.custom || YARD.daily) return;
   const m = G.tool === 'walk' ? { x: G.zone.x, y: G.zone.y, rot: YARD.start.angle }    // (on the push mower: you carry on from the trailer)
           : G.trimming && G.parked ? G.parked : G.mower;       // (if you're on the trimmer, you continue on the mower)
   const keep = ['elapsed', 'distance', 'fuel', 'style', 'combo', 'bestCombo', 'cleanStripes', 'stripeLen', 'wasted', 'trimCount', 'cutCount',
