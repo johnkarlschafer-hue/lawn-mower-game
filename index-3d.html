@@ -363,6 +363,11 @@
   #title .menu button { min-width: 230px; font-size: 23px; }
   #title .menu button.big { font-size: 27px; }
   #title .menu button small { font-size: 15px; color: var(--pencil); }
+  /* the secret yard's button: a rainbow edge drawn like crayon */
+  #title .menu button.rainbowBtn { border: 3px solid transparent; border-radius: 10px;
+    background: linear-gradient(var(--paper), var(--paper)) padding-box,
+                linear-gradient(90deg, #ff6b6b, #ffa94d, #ffe066, #69db7c, #4dabf7, #9775fa) border-box; }
+  #title .gameTitle { cursor: default; transition: transform 0.15s; user-select: none; -webkit-user-select: none; }
   #title h2 { font-weight: 400; font-size: 30px; margin: 0 0 8px; color: var(--green); }
   #title ol { text-align: left; margin: 6px 0 4px; padding-left: 26px; font-size: 18px; line-height: 1.4; }
   #title ol li { margin-bottom: 6px; }
@@ -796,6 +801,24 @@ const GOOD_FOR = {
   standon48: txt`Quick, and it turns on the spot. A good all-rounder for medium and big yards.`,
   zt54:      txt`The fastest on big open lawns, but too wide to fit between close trees.`
 };
+
+// ---- the secret Rainbow Meadow (made for John's daughter) ----
+// A big, simple yard with only a few trees at the edges, three cats and lots of birds. Cut grass comes out in
+// rainbow colors, you ride Sparkle the unicorn mower, and the rider is a little blonde girl with a ponytail.
+// The way in: tap the GRASS ROUTES title 5 times, or open the game with #rainbow at the end of the address.
+// After that, a Rainbow Meadow button stays on the title screen.
+const RAINBOW_YARD = { id: 'rainbow', name: txt`The Rainbow Meadow`, pay: 0, rainbow: true, secret: true,
+  w: 1280, h: 800, ref: 'zt54', medalEase: 1.3,
+  house:    { x: 40, y: 30, w: 200, h: 150 },
+  look:     { wall: 0xf8dbe8, roof: '#9a80d4', garage: 30, door: 130,
+              windows: [[40, 's'], [160, 's'], [60, 'n'], [140, 'n'], [50, 'e'], [100, 'e'], [50, 'w'], [100, 'w']] },
+  driveway: { x: 40, y: 180, w: 60, h: 620 },
+  beds:     [],
+  trees:    [ { x: 1190, y: 90, r: 26 }, { x: 1200, y: 710, r: 24 }, { x: 720, y: 70, r: 22 }, { x: 470, y: 735, r: 20 } ],
+  pets:     [['cat', 'Luna'], ['cat', 'Mochi'], ['cat', 'Pompom']],
+  birds:    { ...{ min: 9, max: 13 } },
+  start:    { x: 70, y: 770, angle: -Math.PI / 2 } };
+const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
 let YARD = YARDS[0];
 const bestKey = () => YARD.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + YARD.id;
 
@@ -838,6 +861,10 @@ const MOWERS = [
     deck: 54, speed: 200, reverse: 100, turn: 4.2, body: 40, tank: 8, burn: 0.04, wear: 5, color: 0x3d3a9e, cam: 1.26 }
 ];
 // a helper's own mower (not in the shop)
+// the secret unicorn mower (only on the rainbow yard): a zero-turn that turns on the spot, so it's easy to drive
+MOWERS.push({ id: 'unicorn', type: 'zt', hidden: true, unicorn: true, name: txt`Sparkle · unicorn mower`, price: 0,
+  like: txt`a unicorn with a rainbow mane and heart stickers`, trim: 0xff7eb6,
+  deck: 54, speed: 175, reverse: 95, turn: 3.8, body: 40, tank: 20, burn: 0.03, wear: 0, color: 0xfaf3fa, cam: 1.26 });
 MOWERS.push({ id: 'push21', type: 'walk', hidden: true, name: txt`Tommy's family Sprigg 21 · 21" push mower`, price: 0,
   brand: 'sprigg', model: '21', trim: 0xffffff, old: true,
   like: txt`an old 21-inch push mower from the neighbors' shed`, deck: 21, speed: 110, reverse: 55, turn: 3.0, body: 15,
@@ -935,7 +962,7 @@ const SFX = {
   },
   setProfile(name) {
     this.profName = name;
-    this.prof = this.PROFILES[name] || this.PROFILES.walk30;
+    this.prof = this.PROFILES[name] || (name === 'unicorn' ? this.PROFILES.zt54 : null) || this.PROFILES.walk30;
     if (!this.ctx) return;
     const p = this.prof, t = this.ctx.currentTime;
     this.eng1.type = p.wave;
@@ -1034,7 +1061,7 @@ function obstacleHit(x, y, rad) {
 function collides(x, y) {
   const R = MOWER.bodyRadius;
   if (x - R < 0 || x + R > YARD_W || y - R < 0 || y + R > YARD_H) return true;
-  if (pet && Math.hypot(x - pet.x, y - pet.y) < R + pet.R) return true;    // don't run over the dog!
+  for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < R + p.R) return true;    // don't run over the dog!
   return obstacleHit(x, y, R);
 }
 // A "seeded" random generator: the same seed gives the same flowers and trees every time
@@ -1376,17 +1403,23 @@ function makeMask() {
 }
 makeMask();
 const ghostOn = { value: 1 };
+const rainbowU = { value: 0 };     // 1 on the secret rainbow yard: cut grass comes out in rainbow colors
 
 const groundMat = new THREE.MeshStandardMaterial({ map: uncutTex, roughness: 1, metalness: 0, envMapIntensity: ENV });
 groundMat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, {
-    cutLight: { value: cutLightTex }, cutDark: { value: cutDarkTex }, mask: maskU, ghostOn,
+    cutLight: { value: cutLightTex }, cutDark: { value: cutDarkTex }, mask: maskU, ghostOn, rainbow: rainbowU,
     shadowOff: shadowOffU, yardSize: yardSizeU, tileRep: tileRepU
   });
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
       uniform sampler2D cutLight; uniform sampler2D cutDark; uniform sampler2D mask;
-      uniform float ghostOn; uniform vec2 shadowOff; uniform vec2 yardSize; uniform vec2 tileRep;`)
+      uniform float ghostOn; uniform vec2 shadowOff; uniform vec2 yardSize; uniform vec2 tileRep; uniform float rainbow;
+      // rainbow bands running diagonally across the yard (pastel, so the stripes still show)
+      vec3 rainbowAt(vec2 p) {
+        vec3 c = 0.55 + 0.45 * cos(6.2831853 * (fract(dot(p, vec2(0.0022, 0.0013))) + vec3(0.0, 0.33, 0.67)));
+        return mix(c, vec3(1.0), 0.12);
+      }`)
     .replace('#include <map_fragment>', `
       vec2 tuv = vMapUv * tileRep;                               // the lawn pictures repeat across big yards
       vec4 unc = texture2D(map, tuv);
@@ -1396,6 +1429,7 @@ groundMat.onBeforeCompile = (sh) => {
       float n = texture2D(map, tuv * 9.0).g;                     // a bit of noise for tufty edges
       float cut = smoothstep(0.42, 0.58, mk.r + (n - 0.45) * 0.3);
       vec3 cutCol = mix(cd, cl, smoothstep(0.35, 0.65, mk.g));
+      if (rainbow > 0.5) cutCol = rainbowAt(vMapUv * yardSize) * mix(0.72, 1.0, smoothstep(0.35, 0.65, mk.g)) * (0.92 + 0.16 * n);
       float upwind = texture2D(mask, vMapUv + shadowOff).r;      // long grass next to us casts a shadow
       float shade = 1.0 - smoothstep(0.42, 0.58, upwind + (n - 0.45) * 0.3);
       cutCol *= 1.0 - 0.38 * shade;
@@ -1409,6 +1443,7 @@ groundMat.onBeforeCompile = (sh) => {
       float pile = clamp(mk.a / 0.4, 0.0, 1.0);
       float bits = step(1.0 - pile * 0.8, h1);
       vec3 clipCol = mix(vec3(0.24, 0.40, 0.07), vec3(0.40, 0.44, 0.12), h2);   // fresh green to a bit straw-like
+      if (rainbow > 0.5) clipCol = rainbowAt(vMapUv * yardSize + h2 * 300.0);
       g = mix(g, g * vec3(0.8, 0.86, 0.66), pile * 0.6);                  // a soft darker band under the pile
       g = mix(g, clipCol, bits);
       diffuseColor.rgb *= g;
@@ -1488,16 +1523,17 @@ function buildGrass(cells) {
     sh.uniforms.yardSize = yardSizeU;
     sh.uniforms.time = timeU;
     sh.uniforms.grassLen = grassLen;
+    sh.uniforms.rainbow = rainbowU;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D grassMask; uniform vec2 yardSize; uniform float time; uniform float grassLen; varying float vCut; varying float vLight;`)
+        uniform sampler2D grassMask; uniform vec2 yardSize; uniform float time; uniform float grassLen; varying float vCut; varying float vLight; varying vec2 vXZ;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 tuftW = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec4 mk = texture2D(grassMask, vec2(tuftW.x / yardSize.x, 1.0 - tuftW.z / yardSize.y));
         vec2 yuv = vec2(tuftW.x / yardSize.x, tuftW.z / yardSize.y);
         float inYard = step(0.0, yuv.x) * step(yuv.x, 1.0) * step(0.0, yuv.y) * step(yuv.y, 1.0);
         vCut = smoothstep(0.35, 0.75, mk.r) * inYard;                // (the neighbors' grass is never cut)
-        vLight = mk.g;
+        vLight = mk.g; vXZ = tuftW.xz;
         float hgt = position.y / 8.0;
         transformed.y *= mix(grassLen, 0.13, vCut);                  // mowed: short stubble
         float sway = sin(time * 1.7 + tuftW.x * 0.045 + tuftW.z * 0.06) + 0.5 * sin(time * 3.1 + tuftW.z * 0.11);
@@ -1505,10 +1541,14 @@ function buildGrass(cells) {
       `);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vCut; varying float vLight;`)
+        varying float vCut; varying float vLight; varying vec2 vXZ; uniform float rainbow;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 stripe = mix(vec3(0.06, 0.2, 0.04), vec3(0.24, 0.4, 0.15), smoothstep(0.35, 0.65, vLight));
-        diffuseColor.rgb = mix(diffuseColor.rgb, stripe, vCut * 0.7);`)
+        if (rainbow > 0.5) {
+          vec3 rb = 0.55 + 0.45 * cos(6.2831853 * (fract(dot(vXZ, vec2(0.0022, 0.0013))) + vec3(0.0, 0.33, 0.67)));
+          stripe = mix(rb, vec3(1.0), 0.12) * mix(0.6, 0.85, smoothstep(0.35, 0.65, vLight));
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, stripe, vCut * (rainbow > 0.5 ? 0.95 : 0.7));`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // light blades like the ground`);
   };
@@ -2499,6 +2539,20 @@ function decalTex(brandId, text) {
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
   for (const d of Object.values(decalCache)) { d.draw(); d.tex.needsUpdate = true; }
 });
+// pink and purple hearts for the unicorn mower's stickers
+let heartTexCache = null;
+function heartTex() {
+  if (heartTexCache) return heartTexCache;
+  const W = 256, H = 104, c = canvas2d(W, H), ctx = c.getContext('2d');
+  const heart = (x, y, s, col) => {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.beginPath();
+    ctx.moveTo(0, 12); ctx.bezierCurveTo(-26, -6, -12, -26, 0, -12); ctx.bezierCurveTo(12, -26, 26, -6, 0, 12);
+    ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2.4 / s; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ctx.restore();
+  };
+  [[38, 58, 1.7, '#ff5fa2'], [100, 44, 1.1, '#b07cff'], [150, 62, 1.5, '#ff7eb6'], [208, 46, 1.25, '#ff4f8b'], [124, 80, 0.7, '#ffb3d1']].forEach(h => heart(...h));
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return (heartTexCache = tex);
+}
 const decalMat = (tex) => new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.38, metalness: 0,
   envMapIntensity: ENV, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
 
@@ -2723,6 +2777,37 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     }
     pose = { legs: 'sit', hip: [-22, 39], knee: [-4, 41], foot: [10, 23], hands: [-7, 45, 9], lean: 0 };
   }
+  if (mw && mw.unicorn && !ghost) {
+    // ---- Sparkle: a unicorn head on the front, a rainbow mane and tail, and heart stickers ----
+    const white = PAINT(0xfbf6fb), pink = PAINT(0xff9ccc), gold = M(0xf3c64a, { roughness: 0.3, metalness: 0.6 });
+    const eye = M(0x2a1f2e, { roughness: 0.25 }), shine = M(0xffffff, { roughness: 0.2 });
+    const RB = [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa].map(c => M(c, { roughness: 0.6 }));
+    barC([30, 22, 0], [50, 36, 0], 7, white, mg, sh);                                          // neck, up from the foot plate
+    add(new THREE.SphereGeometry(9, 26, 18), white, 54, 40, 0).scale.set(1.25, 0.95, 0.85);    // head
+    add(new THREE.SphereGeometry(6, 20, 14), pink, 64, 36.5, 0).scale.set(1, 0.8, 0.9);        // soft pink nose
+    for (const z of [-2.2, 2.2]) add(new THREE.SphereGeometry(0.9, 10, 8), M(0xd9659c), 69.5, 37.5, z);   // nostrils
+    for (const z of [-1, 1]) {
+      add(new THREE.SphereGeometry(1.9, 14, 10), eye, 58, 43, z * 6.4);                        // big friendly eyes
+      add(new THREE.SphereGeometry(0.6, 8, 6), shine, 58.9, 44, z * 7.3);
+      const ear = add(new THREE.ConeGeometry(2.4, 7, 12), white, 49, 50, z * 4.5); ear.rotation.x = z * 0.25;
+      add(new THREE.SphereGeometry(2.2, 12, 8), M(0xff8fb8), 57, 38.5, z * 6.7).scale.set(0.8, 0.5, 0.3);   // pink cheeks
+    }
+    const horn = add(new THREE.ConeGeometry(2.6, 14, 18), gold, 57, 54, 0); horn.rotation.z = -0.45;   // the golden horn
+    for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(2.2 - i * 0.55, 0.35, 6, 16), gold, 55.6 + i * 1.6, 50 + i * 3.2, 0).rotation.set(Math.PI / 2, 0.45, 0);
+    // rainbow mane: puffs down the back of the head and neck
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8;
+      add(new THREE.SphereGeometry(3.4 - t * 0.8, 14, 10), RB[i % 6], 49 - t * 18, 47 - t * 13, (i % 2 ? 1.6 : -1.6));
+    }
+    // rainbow tail at the back, curling down
+    for (let i = 0; i < 6; i++) barC([-62, 40, (i - 2.5) * 1.6], [-74 - i * 0.6, 26 - i * 1.2, (i - 2.5) * 3.2], 1.8, RB[i], mg, sh);
+    // heart stickers on both sides, and pink trim on the tanks
+    const hearts = heartTex();
+    for (const sd of [-1, 1]) {
+      flatDecal(hearts, 22, 9, -30, 25, sd * 22.08, 0, sd > 0 ? 0 : Math.PI, 0);
+      flatDecal(hearts, 14, 6, -30, 33.5, sd * 27.6, 0, sd > 0 ? 0 : Math.PI, 0);
+    }
+  }
   g.userData.paint = [red, darkRed];
   g.userData.type = type;
   g.userData.mowerId = mw ? mw.id : null;
@@ -2734,7 +2819,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   const skin = M(0xf2c294, { roughness: 0.62 }), shirt = M(look ? look.shirt : 0x8f9c86, { roughness: 0.95 }), jeans = M(0xb3a27a, { roughness: 0.95 });
   const capM = M(look ? look.cap : 0x3a4560, { roughness: 0.8 }), shoeM = M(0x7a5634, { roughness: 0.75 }), sole = M(0x3a2c22, { roughness: 0.9 });
   const sock = M(0xf1efe8, { roughness: 0.95 }), glove = M(0xb48752, { roughness: 0.85 }), muff = M(0x3b3f44, { roughness: 0.5 }), muffBand = M(0xd2a12b, { roughness: 0.5 });
-  const hair = M(0x5a3a22, { roughness: 0.9 }), eyeW = M(0xffffff, { roughness: 0.3 }), iris = M(0x3b2a1a, { roughness: 0.3 }), lips = M(0xa4524a, { roughness: 0.6 });
+  const hair = M(look && look.hair ? look.hair : 0x5a3a22, { roughness: 0.9 }), eyeW = M(0xffffff, { roughness: 0.3 }), iris = M(0x3b2a1a, { roughness: 0.3 }), lips = M(0xa4524a, { roughness: 0.6 });
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   // a smooth tapered limb from a (radius r1) to b (radius r2), with round joints
   const limb = (a, b, r1, r2, m, parent = wg) => {
@@ -2882,7 +2967,7 @@ const shortName = (mw) => ({ tractor: txt`Tractor`, standon: txt`Stand-on`, zt: 
 function activeMower() { return G.tool === 'walk' && G.alt ? G.alt : currentMower(); }
 function driveMesh() { return G.tool === 'walk' && altMesh ? altMesh : mowerMesh; }
 function trailerMower() {
-  if (RUN.watch || RUN.lesson || RUN.testDrive || currentMower().type === 'walk') return null;
+  if (RUN.watch || RUN.lesson || RUN.testDrive || RUN.secret || currentMower().type === 'walk') return null;
   if (RUN.daily) return mowerById(RUN.dailyAlt || 'walk30');
   const walks = career.owned.map(mowerById).filter(m => m.type === 'walk' && !m.hidden).sort((a, b) => b.deck - a.deck);
   return walks[0] || mowerById('walk30');
@@ -3021,7 +3106,8 @@ function spawnBirds() {
   for (const b of birds) disposeModel(b.g);
   birds.length = 0;
   if (!treeSpots.length) return;
-  const n = BIRDS.min + Math.floor(Math.random() * (BIRDS.max - BIRDS.min + 1));
+  const B = { ...BIRDS, ...(YARD.birds || {}) };                       // (a yard can ask for more birds)
+  const n = B.min + Math.floor(Math.random() * (B.max - B.min + 1));
   for (let i = 0; i < n; i++) {
     const t = randomTree(i < n / 2 ? 'yard' : null) || randomTree();
     if (!t) break;
@@ -3107,7 +3193,7 @@ function updateBirds(dt) {
 
 // ---- pets: a dog or a cat napping or wandering on the lawn (a moving obstacle) ----
 //  Each customer can have a pet. Come close and it gets up and trots somewhere else.
-let pet = null;
+const pets = [];     // usually 0 or 1; the rainbow yard has a few cats
 function buildPet(kind) {
   const g = new THREE.Group(), dog = kind === 'dog';
   const fur = mat(dog ? 0xb07a3c : 0x8c8c94, { roughness: 0.95 }), light = mat(dog ? 0xf0e0c8 : 0xdedee6, { roughness: 0.95 });
@@ -3147,41 +3233,51 @@ function petSpot(R, awayFrom, minD) {
   }
   return null;
 }
+function clearPets() { for (const p of pets) disposeModel(p.g); pets.length = 0; }
+function addPet(kind, name) {
+  const R = kind === 'dog' ? 15 : 11, spot = petSpot(R, G.mower, 220);
+  if (!spot) return null;
+  const p = { kind, name, R, x: spot.x, y: spot.y, rot: Math.random() * 6.28,
+              state: 'rest', timer: 8 + Math.random() * 10, ...buildPet(kind), walk: 0, cd: 0 };
+  pets.push(p); return p;
+}
 function spawnPet(force) {
-  if (pet) { disposeModel(pet.g); pet = null; }
+  clearPets();
+  if (YARD.pets) {                                     // a yard with several animals: they're always out
+    for (const [kind, name] of YARD.pets) addPet(kind, name);
+    if (pets.length) setTimeout(() => pets.length && pop(pets[0].x, pets[0].y, txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
+    return;
+  }
   const info = YARD.pet;
   const kind = force || (info && Math.random() < PETS.chance ? info.kind : null);
   if (!kind) return;
-  const R = kind === 'dog' ? 15 : 11, spot = petSpot(R, G.mower, 220);
-  if (!spot) return;
-  pet = { kind, name: force ? (kind === 'dog' ? 'Buddy' : 'Whiskers') : info.name, R, x: spot.x, y: spot.y, rot: Math.random() * 6.28,
-          state: 'rest', timer: 8 + Math.random() * 10, ...buildPet(kind), walk: 0, cd: 0 };
-  setTimeout(() => pet && pop(pet.x, pet.y, txt`${pet.name} the ${kind} is out on the lawn — mow around!`, '#ffe9a3', 18), 600);
+  const p = addPet(kind, force ? (kind === 'dog' ? 'Buddy' : 'Whiskers') : info.name);
+  if (p) setTimeout(() => pets.includes(p) && pop(p.x, p.y, txt`${p.name} the ${kind} is out on the lawn — mow around!`, '#ffe9a3', 18), 600);
 }
 // the pet walks or runs to a new spot (away from you, if it got startled)
-function petGo(run) {
+function petGo(pet, run) {
   const to = petSpot(pet.R, run ? G.mower : null, run ? 260 : 0);
   if (!to) return;
   pet.target = to; pet.state = run ? 'run' : 'walk';
 }
-function petNotice() {   // a bark or a meow, and off it goes
+function petNotice(pet) {   // a bark or a meow, and off it goes
   if (pet.cd > 0) return;
   pet.cd = 2;
   if (pet.kind === 'dog') { SFX.bark(); pop(pet.x, pet.y, txt`Woof!`, '#ffffff', 18); }
   else { SFX.meow(); pop(pet.x, pet.y, txt`Meow!`, '#ffffff', 18); }
-  petGo(true);
+  petGo(pet, true);
 }
-function updatePet(dt) {
-  if (!pet) return;
-  const p = pet, m = G.mower, t = performance.now() / 1000;
+function updatePet(dt) { for (const p of pets) updateOnePet(p, dt); }
+function updateOnePet(p, dt) {
+  const m = G.mower, t = performance.now() / 1000;
   p.cd -= dt;
   const d = Math.hypot(p.x - m.x, p.y - m.y);
   const startle = G.trimming ? PETS.startleTrimmer : PETS.startle;
-  if (G.started && !G.finished && p.state === 'rest' && d < startle + MOWER.bodyRadius) petNotice();
+  if (G.started && !G.finished && p.state === 'rest' && d < startle + MOWER.bodyRadius) petNotice(p);
   let moving = false;
   if (p.state === 'rest') {
     p.timer -= dt;
-    if (p.timer <= 0) { petGo(false); p.timer = 8 + Math.random() * 12; }
+    if (p.timer <= 0) { petGo(p, false); p.timer = 8 + Math.random() * 12; }
   } else {
     const dx = p.target.x - p.x, dy = p.target.y - p.y, dist = Math.hypot(dx, dy);
     const speed = p.state === 'run' ? 120 : 35;
@@ -3191,7 +3287,10 @@ function updatePet(dt) {
       p.rot += wrapAngle(want - p.rot) * Math.min(1, dt * 6);
       const nx = p.x + Math.cos(p.rot) * speed * dt, ny = p.y + Math.sin(p.rot) * speed * dt;
       const hitMower = Math.hypot(nx - m.x, ny - m.y) < p.R + MOWER.bodyRadius;
-      if (obstacleHit(nx, ny, p.R) || nx < p.R || ny < p.R || nx > YARD_W - p.R || ny > YARD_H - p.R || hitMower) petGo(p.state === 'run');
+      // (obstacleHit counts the other animals too, so step aside from ourselves first)
+      const self = pets.indexOf(p); pets.splice(self, 1);
+      const blocked = obstacleHit(nx, ny, p.R); pets.splice(self, 0, p);
+      if (blocked || nx < p.R || ny < p.R || nx > YARD_W - p.R || ny > YARD_H - p.R || hitMower) petGo(p, p.state === 'run');
       else { p.x = nx; p.y = ny; moving = true; p.walk += speed * dt; }
     }
   }
@@ -3481,6 +3580,7 @@ const medalT = { gold: 0, silver: 0, bronze: 0 };
 // Throw away the old customer's yard and build a new one
 function loadYard(id) {
   YARD = typeof id === 'object' ? id : (YARDS.find(y => y.id === id) || YARDS[0]);   // (an object = a yard from the editor)
+  rainbowU.value = YARD.rainbow ? 1 : 0;
   document.title = txt`Grass Routes — ${YARD.name}`;
   // 0. the yard's size: everything that depends on it gets resized
   YARD_W = YARD.w || 640; YARD_H = YARD.h || 448;
@@ -3598,7 +3698,7 @@ function newRun() {
     deckRadius: mw.deck * 0.8,                         // 20 inches = 16 units of half-width
     bodyRadius: mw.body
   });
-  setMowerModel(mw, RUN.watch ? HELPERS.find(h => h.id === RUN.watch.hid) : null);   // watching a helper: it's them on the mower
+  setMowerModel(mw, RUN.watch ? HELPERS.find(h => h.id === RUN.watch.hid) : RUN.secret ? SPARKLE_RIDER : null);   // watching a helper: it's them on the mower
   SFX.setProfile(mw.id);
   grassLen.value = RUN.tall ? 1.5 : 1;
   fuelMax = mw.tank / mw.burn;                      // gas measured in "seconds of full-throttle mowing"
@@ -4314,7 +4414,7 @@ function bump(m, th) {
   G.bumpCD = 0.6;
   // hit a tree? the birds in it fly off
   for (const t of YARD.trees) if (Math.hypot(t.x - m.x, t.y - m.y) < t.r + MOWER.bodyRadius + 12) scareBirds(t.x, t.y, t.r + 30);
-  if (pet && Math.hypot(pet.x - m.x, pet.y - m.y) < pet.R + MOWER.bodyRadius + 10) petNotice();
+  for (const p of pets) if (Math.hypot(p.x - m.x, p.y - m.y) < p.R + MOWER.bodyRadius + 10) petNotice(p);
   SFX.bonk();
   buzz(35);
   G.shake = 1;
@@ -4705,7 +4805,7 @@ function showIntro() {
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
       ? txt`Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
-      : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
+      : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : RUN.secret ? txt`A secret yard · rainbow grass` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
     ${RUN.testDrive ? `<p style="margin:8px 0 0">${txt`You have ${TEST_SECS} seconds. Cut as much grass as you can, then compare it with your own mower.`}</p>`
     : `<p class="small sub" style="color:#c9dcbf;margin:6px 0 0">${txt`Finish the lawn fast for a medal:`}</p>
     <div class="medals">
@@ -5330,7 +5430,7 @@ function showHub() {
   guide.visible = false; guide.material.opacity = 0;
   ghostMesh.visible = false;
   swapRing.visible = false; $('toolBtn').classList.add('hidden'); $('altBtn').classList.add('hidden');
-  if (pet) { disposeModel(pet.g); pet = null; }   // the pet goes back inside
+  clearPets();   // the pets go back inside
   clearTrailer();
   SFX.engine(false);
   RUN.mowerOverride = null; RUN.watch = null;
@@ -5557,7 +5657,7 @@ const unrle = (data, arr, stride = 1, off = 0) => {
   for (let k = 0; k < data.length; k += 2) for (let c = 0; c < data[k + 1] && i < arr.length; c++, i += stride) arr[i] = data[k];
 };
 function saveRun() {
-  if (!G.started || G.finished || RUN.watch || RUN.testDrive || YARD.custom || YARD.daily) return;
+  if (!G.started || G.finished || RUN.watch || RUN.testDrive || RUN.secret || YARD.custom || YARD.daily) return;
   const m = G.tool === 'walk' ? { x: G.zone.x, y: G.zone.y, rot: YARD.start.angle }    // (on the push mower: you carry on from the trailer)
           : G.trimming && G.parked ? G.parked : G.mower;       // (if you're on the trimmer, you continue on the mower)
   const keep = ['elapsed', 'distance', 'fuel', 'style', 'combo', 'bestCombo', 'cleanStripes', 'stripeLen', 'wasted', 'trimCount', 'cutCount',
@@ -5625,6 +5725,7 @@ function showTitle(page = 'main') {
           return `<button class="daily${n === TITLE.dailyLink ? ' big' : ''}" data-daily="${n}">${ic('sun')} ${n === dailyNumber() ? txt`Today's Daily Yard #${n}` : txt`Daily Yard #${n} (sent to you)`}<small>${b ? txt`your score ${b.score} (${b.grade}) · try to beat it` : txt`same yard for everyone · share your score`} · ${mowerById(dailyMowers(n).main).name.split(' · ')[0]}</small></button>`; }).join('')}
         ${ED.incoming && ED.slots.concat().length >= 0 ? (() => { edLoad(); const s = ED.slots.find(v => v.id === ED.incoming);
           return s ? txt`<button class="big" data-edplay="${s.id}">${ic('home')} Mow the yard you were sent:<br><small>${s.design.name.replace(/</g, '')}${s.design.best ? txt` · time to beat ${s.design.best}s` : ''}</small></button>` : ''; })() : ''}
+        ${rainbowFound() ? `<button class="rainbowBtn" data-rainbow>${txt`The Rainbow Meadow`}<br><small>${txt`your secret yard`}</small></button>` : ''}
         <button data-tpage="myyards">${ic('home')} My yards <small>(design your own)</small></button>
         <button data-tpage="howto">How to play</button>
         <button data-tpage="settings">Settings</button>
@@ -5676,6 +5777,16 @@ function showTitle(page = 'main') {
   el.scrollTop = 0;
   el.querySelectorAll('[data-tpage]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); showTitle(b.dataset.tpage); }));
   el.querySelectorAll('[data-daily]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playDaily(+b.dataset.daily); }));
+  el.querySelectorAll('[data-rainbow]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playRainbow(); }));
+  // the secret: tap the big GRASS ROUTES title 5 times in a row
+  const gt = el.querySelector('.gameTitle');
+  if (gt) gt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const now = performance.now();
+    TITLE.taps = (now - (TITLE.tapT || 0) < 1500 ? (TITLE.taps || 0) : 0) + 1; TITLE.tapT = now;
+    gt.style.transform = `scale(${1 + TITLE.taps * 0.03})`;
+    if (TITLE.taps >= 5) { TITLE.taps = 0; gt.style.transform = ''; playRainbow(); }
+  });
   el.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation();
     const girl = b.dataset.who === 'girl';
@@ -5953,6 +6064,26 @@ function playDaily(n) {
   setWeather('sun');
   newRun();
 }
+function rainbowFound() { try { return localStorage.getItem('lmg3d_rainbow') === '1'; } catch (e) { return false; } }
+function playRainbow() {
+  if (!rainbowFound()) track('rainbow-found');
+  try { localStorage.setItem('lmg3d_rainbow', '1'); } catch (e) {}
+  if (isPhone) goFullscreen();
+  $('editor').classList.add('hidden');
+  TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle');
+  loadYard(RAINBOW_YARD);
+  RUN = { paid: false, tall: false, payFactor: 1, secret: true, mowerOverride: 'unicorn' };
+  setWeather('sun');
+  newRun();
+  track('rainbow-play');
+}
+// the address ends in #rainbow: open the secret yard straight away
+function rainbowFromLink() {
+  if (location.hash.toLowerCase() !== '#rainbow') return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  try { localStorage.setItem('lmg3d_rainbow', '1'); } catch (e) {}
+  return true;
+}
 // the result card for WhatsApp & co: a tiny map of the lawn, the score and a link to the same yard
 function dailyShare(n) {
   const b = dailyBest(n); if (!b) return;
@@ -6010,6 +6141,7 @@ function edFromLink() {
 }
 edFromLink();
 dailyFromLink();
+const RAINBOW_LINK = rainbowFromLink();
 // (a link pasted into a tab where the game is already open)
 window.addEventListener('hashchange', () => { if ((edFromLink() || dailyFromLink()) && (TITLE.on || G.inHub)) showTitle(); });
 
@@ -6302,7 +6434,7 @@ try { if (sessionStorage.getItem('lmg3d_autoplay')) { sessionStorage.removeItem(
 updateCamera(0, true);
 requestAnimationFrame(frame);
 window.__game = { G, keys, CAMERA, tilt, readTilt, ctrl, touch, setMode, finish, newRun, mowAt, update, updateCamera,
-  get camMode() { return camMode; }, toggleCamera, get career() { return career; }, startJob, showHub, nextDay, loadYard, pullCord, MOWERS, YARDS, guide, toggleTool, birds, get pet() { return pet; }, scareBirds, spawnPet, updatePet, updateBirds,
+  get camMode() { return camMode; }, toggleCamera, get career() { return career; }, startJob, showHub, nextDay, loadYard, pullCord, MOWERS, YARDS, guide, toggleTool, birds, get pet() { return pets[0] || null; }, pets, get YARD() { return YARD; }, scareBirds, spawnPet, updatePet, updateBirds,
   scene, THREE,
   maskA: (tx, ty) => maskData[((MH - 1 - ty) * MW + tx) * 4 + 3], get tmpl() { return cellsTemplate; } };   // for testing
 </script>
