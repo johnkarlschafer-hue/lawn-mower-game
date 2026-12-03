@@ -815,7 +815,7 @@ const RAINBOW_YARD = { id: 'rainbow', name: txt`The Rainbow Meadow`, pay: 0, rai
   driveway: { x: 40, y: 180, w: 60, h: 620 },
   beds:     [],
   trees:    [ { x: 1190, y: 90, r: 26 }, { x: 1200, y: 710, r: 24 }, { x: 720, y: 70, r: 22 }, { x: 470, y: 735, r: 20 } ],
-  pets:     [['cat', 'Luna'], ['cat', 'Mochi'], ['cat', 'Pompom']],
+  pets:     [['cat', 'Fluffy'], ['cat', 'Socks'], ['cat', 'Gatito']],
   birds:    { ...{ min: 9, max: 13 } },
   start:    { x: 70, y: 770, angle: -Math.PI / 2 } };
 const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
@@ -5772,6 +5772,9 @@ function showTitle(page = 'main') {
         Sounds: made in code, no recordings.<br>
         <small>All mower brands and customers in this game are made up.</small>
       </div>${back}`;
+    // (added outside the big translated block above, so its Spanish keeps working)
+    el.querySelector('.credits').insertAdjacentHTML('beforeend',
+      `<br>${txt`Also on itch.io:`} <a href="https://grass-routes.itch.io/grass-routes" target="_blank" rel="noopener">grass-routes.itch.io</a>`);
   }
   el.classList.remove('hidden');
   el.scrollTop = 0;
