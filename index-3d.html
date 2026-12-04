@@ -493,6 +493,9 @@
     (document.body || document.documentElement).appendChild(d);
   }
   window.__grBootFail = note;
+  var ua0 = navigator.userAgent;
+  window.__grSys = /iPhone|iPad/.test(ua0) ? 'ios-' + ((ua0.match(/OS (\d+)[_.](\d+)/) || []).slice(1, 3).join('.') || '?')
+    : /Android/.test(ua0) ? 'android' : /CrOS/.test(ua0) ? 'chromebook' : /Mac/.test(ua0) ? 'mac' : /Windows/.test(ua0) ? 'windows' : /Linux/.test(ua0) ? 'linux' : 'other';
   window.addEventListener('error', function (e) {
     // a file that failed to load: only the game's own engine matters (an ad blocker stopping the visitor
     // counter, or a missing font, is harmless)
@@ -4154,6 +4157,7 @@ function checkSpeed(dt) {
   const fps = fpsMeter.frames / fpsMeter.t;
   fpsMeter.t = 0; fpsMeter.frames = 0;
   if (fps < 40) {
+    perfMark('graphics-lowered');
     qLevel++;
     applyQuality();
     pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
@@ -4171,6 +4175,47 @@ window.addEventListener('keydown', (e) => {
 // =====================================================================
 //  MAIN LOOP
 // =====================================================================
+// ---- performance meter ----
+// Counts frames and "freezes" (a frame that takes longer than 0.12 s) while you're actually mowing.
+// - Add #perf to the address to see it live in the top-left corner (with a guess at what caused each freeze).
+// - Once per visit, after a minute of mowing, it sends GoatCounter one anonymous line like
+//   perf-fps30-45-freezes-few-windows, so John can see how the game runs on other people's devices.
+const PERF = { show: /[#&]perf\b/.test(location.hash), playT: 0, frames: 0, freezes: 0, worst: 0, causes: {}, last: '', sent: false,
+               mark: '', progs: 0, box: null, upd: 0 };
+function perfMark(what) { PERF.mark = what; }       // things that might cause a freeze say so (saving, new graphics…)
+function perfFrame(gap, work) {
+  const progs = renderer.info.programs ? renderer.info.programs.length : 0;
+  const newShader = progs > PERF.progs; PERF.progs = progs;
+  const playing = G.started && !G.finished && !TITLE.on && !document.hidden;
+  if (playing && gap < 2) {
+    PERF.playT += gap; PERF.frames++;
+    if (gap > 0.12) {
+      const why = newShader ? 'new-shader' + (PERF.mark ? ' (' + PERF.mark + ')' : '') : PERF.mark || (work > 100 ? 'slow-frame' : 'browser-pause');
+      PERF.freezes++; PERF.causes[why] = (PERF.causes[why] || 0) + 1; PERF.last = why + ' ' + Math.round(gap * 1000) + 'ms';
+    }
+    if (PERF.playT > 2) PERF.worst = Math.max(PERF.worst, gap);
+    if (!PERF.sent && PERF.playT >= 60) {
+      PERF.sent = true;
+      const fps = PERF.frames / PERF.playT, perMin = PERF.freezes / (PERF.playT / 60);
+      const f = fps < 20 ? 'fps-under20' : fps < 30 ? 'fps20-30' : fps < 45 ? 'fps30-45' : 'fps45plus';
+      const z = perMin < 0.5 ? 'freezes-none' : perMin <= 3 ? 'freezes-few' : 'freezes-many';
+      track(`perf-${f}-${z}-${window.__grSys || 'other'}`);
+      const top = Object.entries(PERF.causes).sort((a, b) => b[1] - a[1])[0];
+      if (top && perMin >= 0.5) track('freeze-cause-' + top[0].split(' ')[0]);
+    }
+  }
+  PERF.mark = '';
+  if (PERF.show) {
+    if (!PERF.box) { PERF.box = document.createElement('div'); PERF.box.style.cssText = 'position:fixed;left:6px;top:42%;z-index:60;font:12px/1.35 monospace;color:#fff;background:rgba(0,0,0,0.6);padding:4px 7px;border-radius:5px;pointer-events:none;white-space:pre'; document.body.appendChild(PERF.box); }
+    if ((PERF.upd += gap) > 0.5) {
+      PERF.upd = 0;
+      const fps = PERF.playT ? (PERF.frames / PERF.playT).toFixed(0) : '–';
+      PERF.box.textContent = `FPS ${fps} · now ${(1 / Math.max(gap, 0.001)).toFixed(0)} · graphics ${QUALITY[qLevel].name}\n` +
+        `freezes ${PERF.freezes} · worst ${Math.round(PERF.worst * 1000)}ms · mowing ${PERF.playT.toFixed(0)}s\n` +
+        `last: ${PERF.last || '-'}\n` + Object.entries(PERF.causes).map(([k, v]) => `  ${k}: ${v}`).join('\n');
+    }
+  }
+}
 let lastT = performance.now();
 function frame(now) {
   if (PAUSE.on) {
@@ -4181,6 +4226,7 @@ function frame(now) {
     return;
   }
   const dt = Math.min(0.05, (now - lastT) / 1000);
+  const gap = (now - lastT) / 1000, t0 = performance.now();
   lastT = now;
   timeU.value = now / 1000;
   checkSpeed((now - (frame.prev || now)) / 1000); frame.prev = now;
@@ -4196,6 +4242,7 @@ function frame(now) {
   updateTiltDbg();
   drawMini();
   if (QUALITY[qLevel].post) composer.render(); else renderer.render(scene, camera);
+  perfFrame(gap, performance.now() - t0);
   requestAnimationFrame(frame);
 }
 
@@ -4282,7 +4329,7 @@ function update(dt) {
     G.elapsed += dt;
     if (RUN.testDrive && G.elapsed >= TEST_SECS) { G.elapsed = TEST_SECS; finish('test'); return; }
     G.saveT = (G.saveT || 0) + dt;
-    if (G.saveT > 12) { G.saveT = 0; saveRun(); }   // and every 12 seconds while you mow
+    if (G.saveT > 12) { G.saveT = 0; perfMark('saving'); saveRun(); }   // and every 12 seconds while you mow
     if (G.stallAt && G.elapsed >= G.stallAt && !G.trimming) stall();
     if (!G.stalled && !G.trimming) G.fuel -= dt * (IDLE_BURN + (1 - IDLE_BURN) * Math.min(1, Math.abs(G.throttle))) * (activeMower().burn / currentMower().burn);
     if (G.fuel <= 0) {
@@ -4780,7 +4827,7 @@ function updateFading(dt) {
     f.cur = f.cur === undefined ? 1 : f.cur + (want - f.cur) * (1 - Math.exp(-dt * 8));
     const see = f.cur < 0.98;
     for (const mt of f.mats) {
-      if (mt.transparent !== see) { mt.transparent = see; mt.needsUpdate = true; }
+      if (mt.transparent !== see) { mt.transparent = see; mt.needsUpdate = true; perfMark('see-through'); }
       mt.opacity = see ? f.cur : 1;
       mt.depthWrite = !see;
       if (mt.userData.leafCard) mt.alphaTest = see ? 0.5 * f.cur : 0.5;   // or the faded leaves would disappear completely
