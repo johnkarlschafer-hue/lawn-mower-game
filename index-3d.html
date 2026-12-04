@@ -925,15 +925,21 @@ MOWERS.push({ id: 'push21', type: 'walk', hidden: true, name: txt`Tommy's family
   brand: 'sprigg', model: '21', trim: 0xffffff, old: true,
   like: txt`an old 21-inch push mower from the neighbors' shed`, deck: 21, speed: 110, reverse: 55, turn: 3.0, body: 15,
   tank: 0.9, burn: 0.006, wear: 14, color: 0x4a6fa5, cam: 0.95 });
+// Diego's uncle's old mower: the same little machine in faded red
+MOWERS.push({ ...MOWERS.find(m => m.id === 'push21'), id: 'push21d', name: txt`Diego's uncle's Sprigg 21 · 21" push mower`,
+  like: txt`an old 21-inch push mower from Diego's uncle's garage`, color: 0xa5543f });
 const mowerById = (id) => MOWERS.find(m => m.id === id) || MOWERS[0];
 
 // ---- Helpers you can hire ----
 //  stars = reputation needed before they ask for work. shirt/cap = their colors.
 const HELPERS = [
-  { id: 'tommy', name: txt`Tommy`, stars: 3, shirt: 0x5f7fa6, cap: 0x9a3b33,
+  { id: 'tommy', name: txt`Tommy`, stars: 3, own: 'push21', shirt: 0x5f7fa6, cap: 0x9a3b33,
     story: txt`Tommy (14) from down the street has been watching you work. "Can I help? I've got my family's old push mower, and I learn fast!"` },
   { id: 'maya', name: txt`Maya`, girl: true, stars: 12, shirt: 0x7d6290, cap: 0x2c3e50,
-    story: txt`Maya (15) mows her grandpa's lawn every week. "Teach me your routes and I'll take care of the smaller yards."` }
+    story: txt`Maya (15) mows her grandpa's lawn every week. "Teach me your routes and I'll take care of the smaller yards."` },
+  // the third helper turns up once Tommy and Maya each know 2 yards (word gets around that you train people well)
+  { id: 'diego', name: txt`Diego`, stars: 12, after: { helpers: ['tommy', 'maya'], yards: 2 }, own: 'push21d', shirt: 0x3f7f5a, cap: 0xd08a2a,
+    story: txt`Diego (16) heard from Tommy and Maya that you're a good teacher. "I've got my uncle's old push mower. Show me a couple of yards and I'll do them as well as you!"` }
 ];
 const HELP = {
   share: 0.4,          // "pay per job": the helper gets 40% of what the customer pays
@@ -5179,21 +5185,27 @@ function helperLicence(hid) {
 }
 // which mower each helper uses: the best spare mower you own that they're allowed to drive
 // (each helper gets a different one). Helpers without their own mower choose first;
-// Tommy can always fall back on his family's old push mower.
+// Tommy and Diego can always fall back on their own old push mowers.
 function helperMower(hid) {
   const spare = career.owned.filter(id => id !== career.mower).map(mowerById).sort((a, b) => b.deck - a.deck);
-  const order = hired().slice().sort((a, b) => (a.id === 'tommy') - (b.id === 'tommy'));
+  const order = hired().slice().sort((a, b) => !!a.own - !!b.own);
   const taken = new Set();
   for (const h of order) {
     const max = helperLicence(h.id).deck;
     const m = spare.find(v => v.deck <= max && !taken.has(v.id));
     if (m) taken.add(m.id);
-    if (h.id === hid) return m ? m.id : (hid === 'tommy' ? 'push21' : null);
+    if (h.id === hid) return m ? m.id : (h.own || null);
   }
   return null;
 }
 function lessonsFor(hid, yid) { const L = career.helpers[hid].lessons[yid]; return L ? L.n : 0; }
 const trained = (hid, yid) => lessonsFor(hid, yid) >= HELP.lessonsNeeded;
+const yardsKnown = (hid) => career.helpers[hid] ? YARDS.filter(y => trained(hid, y.id)).length : 0;
+// is this helper ready to ask for a job? (enough stars, and for later helpers: the others trained enough)
+function helperWaiting(hd) {
+  if (career.rep < hd.stars) return false;
+  return !hd.after || hd.after.helpers.every(id => yardsKnown(id) >= hd.after.yards);
+}
 const canSize = () => Math.max(BIZ.canSize, Math.round(currentMower().tank * 2.5));
 function getWear() { return career.wearOf[career.mower] || 0; }
 const grassDays = (y) => career.day - career.lastMowed[y.id];
@@ -5640,15 +5652,19 @@ function showHub() {
         · knows: ${known.length ? known.join(', ') : txt`no yards yet — teach them one!`}<br>
         So far they brought in ${money(h.earned)} and cost you ${money(h.cost)} → <b class="${net >= 0 ? 'good' : 'warn'}">${net >= 0 ? '+' : '−'}${money(Math.abs(net))}</b></div></div>
         <button class="quiet" data-plan="${hd.id}">Switch to ${h.plan === 'share' ? txt`daily wage` : txt`pay per job`}</button></div>`);
-    } else if (c.rep >= hd.stars) {
+    } else if (helperWaiting(hd)) {
       helperRows.push(txt`<div class="row"><div class="info"><div class="name">${ic('person')} ${hd.name} wants a job!</div>
         <div class="sub2">${hd.story}</div></div>
         <button data-hire="${hd.id}|share">Hire · ${Math.round(HELP.share * 100)}% per job</button>
         <button data-hire="${hd.id}|wage">Hire · $${HELP.wage}/day</button></div>`);
     } else if (!teased) {
       teased = true;
-      helperRows.push(txt`<div class="row locked"><div class="info"><div class="name">${ic('lock')} A helper</div>
-        <div class="sub2">Someone will ask for a summer job when you have ${hd.stars} ★ (you have ${c.rep})</div></div></div>`);
+      const why = hd.after && c.rep >= hd.stars
+        ? txt`Someone else will ask for a job once ${hd.after.helpers.map(id => HELPERS.find(v => v.id === id).name).join(txt` and `)} each know ${hd.after.yards} yards` +
+          ` (${hd.after.helpers.map(id => `${HELPERS.find(v => v.id === id).name} ${Math.min(yardsKnown(id), hd.after.yards)}/${hd.after.yards}`).join(' · ')})`
+        : txt`Someone will ask for a summer job when you have ${hd.stars} ★ (you have ${c.rep})`;
+      helperRows.push(`<div class="row locked"><div class="info"><div class="name">${ic('lock')} ${txt`A helper`}</div>
+        <div class="sub2">${why}</div></div></div>`);
     }
   }
 
