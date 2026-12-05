@@ -876,18 +876,18 @@ const RAINBOW_YARD = { id: 'rainbow', name: txt`The Rainbow Meadow`, pay: 0, rai
   start:    { x: 70, y: 770, angle: -Math.PI / 2 } };
 // ---- the hills test yard (prototype for "Hill Country") ----
 // Open it with #hills at the end of the address. A big, open yard on a hillside: the back left corner
-// is highest, the back right a bit lower, and the front is level with the street. One wide, gentle swell in the middle.
+// is a bit lower, the back right highest, and the front is level with the street. The house sits low, near the street. One wide, gentle swell in the middle.
 const HILLS_YARD = { id: 'hills', name: txt`Hills test yard`, pay: 0, testHills: true,
   w: 960, h: 640, ref: 'tractor42', medalEase: 1.4,
-  house:    { x: 40, y: 30, w: 220, h: 150 },
+  house:    { x: 40, y: 400, w: 220, h: 150 },          // down in the low front corner, where the land is nearly level
   look:     { wall: 0xe6dcc4, roof: '#6b5a48', garage: 100, door: 185,
               windows: [[40, 's'], [60, 'n'], [140, 'n'], [50, 'e'], [100, 'e'], [50, 'w'], [100, 'w']] },
-  driveway: { x: 105, y: 180, w: 70, h: 460 },
+  driveway: { x: 105, y: 550, w: 70, h: 90 },
   beds:     [],
   trees:    [ { x: 900, y: 70, r: 24 }, { x: 470, y: 60, r: 20 } ],
-  slope:    [150, 70, 0, 0],                         // heights of the corners: back left, back right, front left, front right
+  slope:    [80, 150, 0, 0],                         // heights of the corners: back left, back right, front left, front right
   hills:    [ { x: 620, y: 300, r: 170, h: 30 } ],
-  start:    { x: 140, y: 610, angle: -Math.PI / 2 } };
+  start:    { x: 330, y: 610, angle: -Math.PI / 2 } };
 const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
 let YARD = YARDS[0];
 const bestKey = () => YARD.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + YARD.id;
@@ -1650,11 +1650,14 @@ function buildHeights() {
   const raw = (x, y) => {
     const u = clamp(x / W, 0, 1), v = clamp(y / H, 0, 1);
     let h = (bl * (1 - u) + br * u) * (1 - v) + (fl * (1 - u) + fr * u) * v;          // the tilted hillside
-    for (const b of YARD.hills || []) { const dx = x - b.x, dy = y - b.y; h += b.h * Math.exp(-(dx * dx + dy * dy) / (2 * b.r * b.r)); }
-    h *= 1 - smooth(500, M - 50, Math.max(-x, x - W, -y, 0));                          // far away it levels out
-    return h * (1 - smooth(H - 40, H + 2, y));                                         // and it meets the sidewalk at street level
+    let bump = 0;
+    for (const b of YARD.hills || []) { const dx = x - b.x, dy = y - b.y; bump += b.h * Math.exp(-(dx * dx + dy * dy) / (2 * b.r * b.r)); }
+    h += bump * (1 - smooth(H - 220, H + 2, y));                                       // bumps fade out gently before the street
+    if (y > H) h *= 1 - smooth(H, H + 2, y);                                           // the land meets the sidewalk at street level
+    return h * (1 - smooth(500, M - 50, Math.max(-x, x - W, -y, 0)));                  // far away it levels out
   };
-  const pads = [YARD.house, ...(YARD.beds || []), ...hoodHouses(W)].filter(Boolean)
+  const pads = [YARD.house, ...hoodHouses(W)].filter(Boolean).map(q => ({ ...q, L: 160, k: 0.6 }))
+    .concat((YARD.beds || []).map(q => ({ ...q, L: 100, k: 1 })))
     .map(q => ({ ...q, ph: raw(q.x + q.w / 2, q.y + q.h / 2) }));
   HG.h = new Float32Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -1662,7 +1665,7 @@ function buildHeights() {
     let h = raw(x, y);
     for (const q of pads) {
       const d = Math.hypot(Math.max(q.x - x, 0, x - q.x - q.w), Math.max(q.y - y, 0, y - q.y - q.h));
-      if (d < 60) h += (q.ph - h) * (1 - smooth(8, 60, d));                            // the flat terrace
+      if (d < q.L) h += (q.ph - h) * q.k * (1 - smooth(8, q.L, d));                    // a terrace, easing gently into the slope (under a house it's only levelled partly; the house is dug in a little at the back)
     }
     HG.h[r * cols + c] = h;
   }
@@ -3865,9 +3868,31 @@ function paintMiniUncut() {
 }
 // make a color lighter (f > 1) or darker (f < 1), for the roof on the minimap
 const shade = (hex, f) => '#' + new THREE.Color(hex).multiplyScalar(f).getHexString();
+// Hills on the mini-map: lines of equal height, like a hiking map. Lines close together = steep.
+function drawContours(c) {
+  const st = 8, gap = 10, lines = [[], []];
+  for (let y = 0; y < YARD_H; y += st) for (let x = 0; x < YARD_W; x += st) {
+    const h = [hAt(x, y), hAt(x + st, y), hAt(x + st, y + st), hAt(x, y + st)];
+    const pts = [[x, y], [x + st, y], [x + st, y + st], [x, y + st]];
+    for (let L = Math.ceil(Math.min(...h) / gap) * gap; L < Math.max(...h); L += gap) {
+      const cross = [];
+      for (let k = 0; k < 4; k++) {
+        const a = h[k], b = h[(k + 1) % 4];
+        if ((a < L) !== (b < L)) { const t = (L - a) / (b - a), p = pts[k], q = pts[(k + 1) % 4]; cross.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+      }
+      for (let k = 0; k + 1 < cross.length; k += 2) lines[L % 50 === 0 ? 1 : 0].push(cross[k], cross[k + 1]);
+    }
+  }
+  [['rgba(255,255,255,0.42)', 3.5], ['rgba(255,255,255,0.7)', 6]].forEach(([col, w], i) => {
+    c.strokeStyle = col; c.lineWidth = w; c.beginPath();
+    for (let k = 0; k < lines[i].length; k += 2) { c.moveTo(...lines[i][k]); c.lineTo(...lines[i][k + 1]); }
+    c.stroke();
+  });
+}
 function drawMiniStatic() {
   const c = miniStatic.getContext('2d'), d = YARD.driveway, rnd = seeded(9), roof = YARD.look.roof;
   c.clearRect(0, 0, YARD_W, YARD_H);
+  if (HG.on) drawContours(c);
   c.fillStyle = '#bab7ad'; c.fillRect(d.x, d.y, d.w, d.h);
   for (const b of YARD.beds) {
     c.fillStyle = '#9a958a'; c.fillRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6);
