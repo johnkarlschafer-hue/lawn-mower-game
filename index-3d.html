@@ -875,8 +875,8 @@ const RAINBOW_YARD = { id: 'rainbow', name: txt`The Rainbow Meadow`, pay: 0, rai
   birds:    { ...{ min: 9, max: 13 } },
   start:    { x: 70, y: 770, angle: -Math.PI / 2 } };
 // ---- the hills test yard (prototype for "Hill Country") ----
-// Open it with #hills at the end of the address. A big, open yard with a round hill in the middle,
-// a smaller one at the back, a hollow by the front and a bump in the corner.
+// Open it with #hills at the end of the address. A big, open yard on a hillside: the back left corner
+// is highest, the back right a bit lower, and the front is level with the street. One wide, gentle swell in the middle.
 const HILLS_YARD = { id: 'hills', name: txt`Hills test yard`, pay: 0, testHills: true,
   w: 960, h: 640, ref: 'tractor42', medalEase: 1.4,
   house:    { x: 40, y: 30, w: 220, h: 150 },
@@ -885,8 +885,8 @@ const HILLS_YARD = { id: 'hills', name: txt`Hills test yard`, pay: 0, testHills:
   driveway: { x: 105, y: 180, w: 70, h: 460 },
   beds:     [],
   trees:    [ { x: 900, y: 70, r: 24 }, { x: 470, y: 60, r: 20 } ],
-  hills:    [ { x: 560, y: 340, r: 120, h: 42 }, { x: 790, y: 170, r: 85, h: 26 },
-              { x: 380, y: 510, r: 80, h: -16 }, { x: 830, y: 520, r: 70, h: 20 } ],
+  slope:    [72, 30, 0, 0],                         // heights of the corners: back left, back right, front left, front right
+  hills:    [ { x: 620, y: 300, r: 170, h: 16 } ],
   start:    { x: 140, y: 610, angle: -Math.PI / 2 } };
 const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
 let YARD = YARDS[0];
@@ -1631,36 +1631,113 @@ addClouds(groundMat);
 // =====================================================================
 //  HILLS (prototype)  — a yard can have gentle hills and hollows
 // =====================================================================
-// YARD.hills = [{ x, y, r, h }]: round bumps (h > 0) or dips (h < 0), r = how wide.
-// The land stays flat at the fence and near the house, driveway, beds and trees, so they sit on level ground.
-// Heights are worked out once per yard on a grid (HG), and hAt(x, y) reads them smoothly.
-const HG = { on: false, step: 8, cols: 0, rows: 0, h: null };
+// YARD.slope = [back left, back right, front left, front right]: how high each corner of the yard is.
+// YARD.hills = [{ x, y, r, h }]: round bumps on top of that, r = how wide.
+// The land carries on past the fence (the neighbors live on the same hillside) and slowly levels out far away.
+// Under houses and flower beds it's levelled into a flat terrace, like a real builder would.
+// Heights are worked out once per yard on a grid (HG) that reaches well past the fence, and hAt(x, y) reads them smoothly.
+const HG = { on: false, step: 8, cols: 0, rows: 0, h: null, ox: 0, oz: 0 };
+const HG_OUT = 1104;                                   // how far past the fence the land is shaped (a multiple of 16)
+const hoodHouses = W => [{ x: -330, y: 40, w: 230, h: 160 }, { x: W + 150, y: 60, w: 210, h: 150 }];
 function buildHeights() {
-  HG.on = !!(YARD.hills && YARD.hills.length);
+  HG.on = !!(YARD.slope || (YARD.hills && YARD.hills.length));
   if (!HG.on) { HG.h = null; return; }
-  const st = HG.step, cols = HG.cols = Math.ceil(YARD_W / st) + 1, rows = HG.rows = Math.ceil(YARD_H / st) + 1;
-  const flat = [YARD.house, YARD.driveway, ...(YARD.beds || [])].filter(Boolean);
+  const W = YARD_W, H = YARD_H, st = HG.step, M = HG_OUT;
+  HG.ox = -M; HG.oz = -M;
+  const cols = HG.cols = Math.ceil((W + 2 * M) / st) + 1, rows = HG.rows = Math.ceil((H + M + 200) / st) + 1;
   const smooth = (e0, e1, v) => { const t = clamp((v - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+  const [bl, br, fl, fr] = YARD.slope || [0, 0, 0, 0];
+  const raw = (x, y) => {
+    const u = clamp(x / W, 0, 1), v = clamp(y / H, 0, 1);
+    let h = (bl * (1 - u) + br * u) * (1 - v) + (fl * (1 - u) + fr * u) * v;          // the tilted hillside
+    for (const b of YARD.hills || []) { const dx = x - b.x, dy = y - b.y; h += b.h * Math.exp(-(dx * dx + dy * dy) / (2 * b.r * b.r)); }
+    h *= 1 - smooth(500, M - 50, Math.max(-x, x - W, -y, 0));                          // far away it levels out
+    return h * (1 - smooth(H - 40, H + 2, y));                                         // and it meets the sidewalk at street level
+  };
+  const pads = [YARD.house, ...(YARD.beds || []), ...hoodHouses(W)].filter(Boolean)
+    .map(q => ({ ...q, ph: raw(q.x + q.w / 2, q.y + q.h / 2) }));
   HG.h = new Float32Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const x = c * st, y = r * st;
-    let h = 0;
-    for (const b of YARD.hills) { const dx = x - b.x, dy = y - b.y; h += b.h * Math.exp(-(dx * dx + dy * dy) / (2 * b.r * b.r)); }
-    let near = Math.min(x, y, YARD_W - x, YARD_H - y);                       // the fence and the street
-    for (const q of flat) near = Math.min(near, Math.hypot(Math.max(q.x - x, 0, x - q.x - q.w), Math.max(q.y - y, 0, y - q.y - q.h)));
-    for (const t of YARD.trees || []) near = Math.min(near, Math.hypot(x - t.x, y - t.y) - t.r);
-    HG.h[r * cols + c] = h * smooth(10, 70, near);
+    const x = HG.ox + c * st, y = HG.oz + r * st;
+    let h = raw(x, y);
+    for (const q of pads) {
+      const d = Math.hypot(Math.max(q.x - x, 0, x - q.x - q.w), Math.max(q.y - y, 0, y - q.y - q.h));
+      if (d < 60) h += (q.ph - h) * (1 - smooth(8, 60, d));                            // the flat terrace
+    }
+    HG.h[r * cols + c] = h;
   }
 }
-// the height of the ground at a point of the yard (0 = flat)
+// the height of the ground at a point (0 = street level)
 function hAt(x, y) {
   if (!HG.on) return 0;
-  const st = HG.step, fx = clamp(x / st, 0, HG.cols - 1.001), fy = clamp(y / st, 0, HG.rows - 1.001);
+  const st = HG.step, fx = clamp((x - HG.ox) / st, 0, HG.cols - 1.001), fy = clamp((y - HG.oz) / st, 0, HG.rows - 1.001);
   const c = Math.floor(fx), r = Math.floor(fy), u = fx - c, v = fy - r, C = HG.cols, H = HG.h;
   return (H[r * C + c] * (1 - u) + H[r * C + c + 1] * u) * (1 - v) + (H[(r + 1) * C + c] * (1 - u) + H[(r + 1) * C + c + 1] * u) * v;
 }
 // how steep it is in a direction (rise per unit; 0.18 ≈ a 10° slope)
 const slopeAt = (x, y, ax, ay, d = 10) => (hAt(x + ax * d, y + ay * d) - hAt(x - ax * d, y - ay * d)) / (2 * d);
+
+// Put the scenery onto the land. Long, low things (fence rails, the driveway, the sidewalk) bend to follow it;
+// cars lean with it; everything else (houses, trees, posts, flowers) moves up or down to stand on it.
+function drapeScenery() {
+  const box = new THREE.Box3(), v = new THREE.Vector3(), m4 = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion();
+  const lowest = b => {                            // the lowest ground under something, so no corner floats
+    let lo = Infinity;
+    for (const x of [b.min.x, (b.min.x + b.max.x) / 2, b.max.x]) for (const z of [b.min.z, (b.min.z + b.max.z) / 2, b.max.z]) lo = Math.min(lo, hAt(x, z));
+    return lo;
+  };
+  for (const grp of [yardGroup, hoodGroup]) for (const o of [...grp.children]) {
+    o.updateMatrixWorld(true);
+    if (o.isInstancedMesh) {                       // many copies (pickets): lift each one
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); v.setFromMatrixPosition(m4); m4.elements[13] += hAt(v.x, v.z); o.setMatrixAt(i, m4); }
+      o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); continue;
+    }
+    box.setFromObject(o);
+    if (box.isEmpty()) continue;
+    const sx = box.max.x - box.min.x, sz = box.max.z - box.min.z, sy = box.max.y - box.min.y;
+    if (o.isMesh && Math.max(sx, sz) > 60 && Math.max(sx, sz) > 4 * sy) {
+      const geo = o.geometry.clone(); geo.applyMatrix4(o.matrix);     // long and low: bend it point by point
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + hAt(p.getX(i), p.getZ(i)));
+      geo.computeBoundingBox(); geo.computeBoundingSphere();
+      o.geometry = geo; o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
+    } else if (o.userData.tilt) {
+      const x = o.position.x, z = o.position.z;
+      n.set(-slopeAt(x, z, 1, 0, 20), 1, -slopeAt(x, z, 0, 1, 20)).normalize();
+      o.quaternion.premultiply(q.setFromUnitVectors(up, n));
+      o.position.y += hAt(x, z);
+    } else if (o.userData.tree) {
+      o.position.y += hAt(o.userData.tree[0], o.userData.tree[1]) - 0.5;
+    } else o.position.y += lowest(box);
+  }
+  for (const t of treeSpots) t.top += hAt(t.x, t.z);                  // birds perch higher up the hill too
+  for (const f of fadeables) if (f.box && f.group) f.box.setFromObject(f.group);
+}
+// The neighbors' lawns on the hillside: a shaped sheet of the same grass all around the yard, out to where it levels off.
+let hillLand = null;
+function buildHillLand() {
+  if (hillLand) { scene.remove(hillLand); hillLand.geometry.dispose(); hillLand = null; }
+  if (!HG.on || !outerLawnMat) return;
+  const W = YARD_W, H = YARD_H, x0 = -HG_OUT, z0 = -HG_OUT, x1 = W + HG_OUT, z1 = H + 64, st = 16;
+  const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.round((x1 - x0) / st), Math.round((z1 - z0) / st));
+  geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    p.setY(i, hAt(x, z) - 0.5);
+    uv.setXY(i, (x - (320 - 3000)) / 6000, 1 - (z - (224 - 3000)) / 6000);   // lines up with the flat lawn further out
+  }
+  const idx = geo.index.array, keep = [];
+  for (let i = 0; i < idx.length; i += 3) {        // leave a hole where your own yard is
+    const cx = (p.getX(idx[i]) + p.getX(idx[i + 1]) + p.getX(idx[i + 2])) / 3, cz = (p.getZ(idx[i]) + p.getZ(idx[i + 1]) + p.getZ(idx[i + 2])) / 3;
+    if (cx > 0 && cx < W && cz > 0 && cz < H) continue;
+    keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  }
+  geo.setIndex(keep); geo.computeVertexNormals();
+  hillLand = new THREE.Mesh(geo, outerLawnMat);
+  hillLand.receiveShadow = true;
+  scene.add(hillLand);
+}
 
 const flatGroundGeo = new THREE.PlaneGeometry(1, 1);
 const ground = new THREE.Mesh(flatGroundGeo, groundMat);
@@ -1815,7 +1892,7 @@ function buildGrass(cells) {
   //      (same blades, a little duller). Thick near the fence, thinning out further away, where the
   //      flat grass picture underneath takes over. Not on the sidewalk, the street or the neighbors' houses.
   const B = 230, step = 5.5, W = YARD_W, H = YARD_H, orng = seeded(78), outer = [];
-  const houses = [{ x: -330, y: 40, w: 230, h: 160 }, { x: W + 150, y: 60, w: 210, h: 150 }];
+  const houses = hoodHouses(W);
   for (let z = -B; z < H + 2; z += step) for (let x = -B; x < W + B; x += step) {
     const px = x + orng() * step, pz = z + orng() * step;
     if (px > -1 && px < W + 1 && pz > -1 && pz < H + 1) continue;                    // that's your yard
@@ -1831,7 +1908,7 @@ function buildGrass(cells) {
   outer.forEach(([x, z, big], i) => {
     q.setFromAxisAngle(up, orng() * Math.PI * 2);
     const s = (0.8 + orng() * 0.45) * big;
-    m4.compose(v.set(x, 0, z), q, sc.set(s, s * (0.85 + orng() * 0.3), s));
+    m4.compose(v.set(x, hAt(x, z), z), q, sc.set(s, s * (0.85 + orng() * 0.3), s));
     outerGrass.setMatrixAt(i, m4);
     const k = 0.72 + orng() * 0.32;
     outerGrass.setColorAt(i, tint.setRGB(k * 0.9, k * 0.92, k * 0.82, THREE.LinearSRGBColorSpace));
@@ -2212,6 +2289,7 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   cards.castShadow = true; cards.receiveShadow = true;
   cards.userData.noAO = true;              // (the contact shading can't see the see-through parts of the cards)
   g.add(cards);
+  g.userData.tree = [x, z];
   parent.add(g);
   if (fade) fadeables.push({ group: g, mats: [leaf, cardMat], box: new THREE.Box3().setFromObject(g) });
   treeSpots.push({ x, z, r, top: trunkH + r * 1.6, inYard: !!mulch });   // birds can perch up here
@@ -2318,7 +2396,7 @@ function buildDriveway() {
   for (let y = 70; y < len; y += 70) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(d.w, y); ctx.stroke(); }
   ctx.fillStyle = 'rgba(110,107,101,0.25)'; ctx.beginPath(); ctx.ellipse(d.w / 2 + 4, 46, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
   // a slab of concrete with softly rounded edges, sitting a little above the soil
-  const geo = new RoundedBoxGeometry(d.w, 3, len, 2, 1.2);
+  const geo = HG.on ? new THREE.BoxGeometry(d.w, 3, len, 1, 1, Math.ceil(len / 12)) : new RoundedBoxGeometry(d.w, 3, len, 2, 1.2);
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: texFrom(c), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   m.position.set(d.x + d.w / 2, -0.6, d.y + len / 2);
   m.receiveShadow = true;
@@ -2349,8 +2427,12 @@ function buildFence() {
   const pickets = [];
   const rails = (x0, z0, x1, z1) => {
     const len = Math.hypot(x1 - x0, z1 - z0), alongX = z0 === z1;
-    for (const y of iron ? [6, 38] : picket ? [12, 30] : [17, 38]) {
-      addMesh(new RoundedBoxGeometry(alongX ? len : (iron ? 2 : 3), picket ? (iron ? 2 : 3.5) : 5, alongX ? (iron ? 2 : 3) : len, 2, iron ? 0.8 : 1), alongX ? railX : railZ, (x0 + x1) / 2, y, (z0 + z1) / 2, P);
+    const n = HG.on ? Math.max(1, Math.round(len / 32)) : 1, pl = len / n;    // on hills: one piece per post, so the rails can follow the slope
+    for (let k = 0; k < n; k++) {
+      const cx = x0 + (x1 - x0) * (k + 0.5) / n, cz = z0 + (z1 - z0) * (k + 0.5) / n;
+      for (const y of iron ? [6, 38] : picket ? [12, 30] : [17, 38]) {
+        addMesh(new RoundedBoxGeometry(alongX ? pl : (iron ? 2 : 3), picket ? (iron ? 2 : 3.5) : 5, alongX ? (iron ? 2 : 3) : pl, 2, iron ? 0.8 : 1), alongX ? railX : railZ, cx, y, cz, P);
+      }
     }
     if (picket) for (let t = iron ? 8 : 5; t < len - (iron ? 6 : 3); t += iron ? 6 : 7) pickets.push([x0 + (x1 - x0) * t / len, z0 + (z1 - z0) * t / len, alongX]);
   };
@@ -2458,6 +2540,7 @@ function buildCar(p, parent) {
   addMesh(new RoundedBoxGeometry(W * 0.36, 5, 1.6, 2, 0.7), pick ? chrome : rubber, 0, lampY - 4, e + 0.2, g, false);   // grille
   g.position.set(p.x + p.w / 2, 0, p.y + p.h / 2);
   g.rotation.y = Math.PI;                           // nose toward the garage
+  g.userData.tilt = true;                 // on a slope, a car leans with the ground
   parent.add(g);
 }
 
@@ -2711,6 +2794,7 @@ function buildProps() {
 }
 
 // The neighborhood: grass all around, a sidewalk and a street, two neighbor houses
+let outerLawnMat = null;
 {
   const rnd = seeded(7), c = canvas2d(256, 256), ctx = c.getContext('2d');
   ctx.fillStyle = '#4f8a35'; ctx.fillRect(0, 0, 256, 256);
@@ -2725,6 +2809,7 @@ function buildProps() {
   g.position.set(320, -0.3, 224);
   g.receiveShadow = true;
   scene.add(g);
+  outerLawnMat = g.material;
 }
 
 // =====================================================================
@@ -3888,6 +3973,8 @@ function loadYard(id) {
   const rnd = seeded(5 + YARDS.indexOf(YARD));
   for (const t of YARD.trees) buildTree(t.x, t.y, t.r, rnd, true, true, yardGroup);
   buildBeds(); buildDriveway(); buildFence(); buildProps(); buildHood(); drawMiniStatic();
+  if (HG.on) drapeScenery();
+  buildHillLand();
   spawnBirds();
   // 3. work out which cells are grass, and the medal times
   cellsTemplate.fill(0); grassTotal = 0;
@@ -4575,8 +4662,12 @@ function update(dt) {
   }
   if (G.stalled) { turn = 0; drive = 0; }
 
+  // the riding mower eases off the gas by itself while you steer (down to about half speed at full lock),
+  // like a real driver slowing into a corner: the turn gets tighter and easier to aim
+  const tractorish = activeMower().type === 'tractor' && !G.trimming;
+  if (tractorish && drive > 0) drive *= 1 - TRACTOR.turnSlow * Math.min(1, Math.abs(turn));
   // the mower has a bit of weight: it takes a moment to get going and to stop
-  G.throttle += (drive - G.throttle) * (1 - Math.exp(-dt / 0.09));
+  G.throttle += (drive - G.throttle) * (1 - Math.exp(-dt / (tractorish ? TRACTOR.ease : 0.09)));
   if (Math.abs(G.throttle) < 0.01 && drive === 0) G.throttle = 0;
   const th = G.throttle;
   const prevX = m.x, prevY = m.y;
@@ -5453,6 +5544,7 @@ function topUpTank() {
   if (take > 0) { career.tank += take; career.gasCan -= take; }
 }
 
+const TRACTOR = { turnSlow: 0.5, ease: 0.22 };   // how much steering slows the riding mower, and how smoothly its speed changes
 // ---- hills: driving a riding mower ACROSS a steep slope makes it slide downhill (and it could tip!) ----
 // Real advice for riding mowers: go straight up and down slopes, never across. Push mowers are fine.
 const HILL = { across: 0.15, slide: 260, warnEvery: 5 };
