@@ -5371,7 +5371,7 @@ function getWear() { return career.wearOf[career.mower] || 0; }
 const grassDays = (y) => career.day - career.lastMowed[y.id];
 const payFactor = (days) => days <= BIZ.overdueDays ? 1 : Math.max(BIZ.minPayFactor, 1 - (days - BIZ.overdueDays) * BIZ.overduePenalty);
 const jobPay = (y) => y.pay * payFactor(grassDays(y));
-// before a paid job you fill the mower's tank from your gas can
+// the mower's tank is filled from your gas can: whenever the clipboard opens, and again before a paid job
 function topUpTank() {
   const mw = currentMower();
   career.tank = Math.min(career.tank, mw.tank);
@@ -5700,6 +5700,7 @@ function showHub() {
   if (G.started && !G.finished && !PAUSE.on) clearRun();   // left a practice lawn halfway: forget it
   if (TITLE.on) { TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle'); }
   G.inHub = true;
+  topUpTank();          // the mower's tank is always topped up from the gas can (so the clipboard shows it full)
   document.body.classList.add('inhub');
   ['results', 'intro'].forEach(id => $(id).classList.add('hidden'));
   $('pullBtn').classList.add('hidden');
