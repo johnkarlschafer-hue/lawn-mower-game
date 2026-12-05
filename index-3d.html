@@ -885,8 +885,8 @@ const HILLS_YARD = { id: 'hills', name: txt`Hills test yard`, pay: 0, testHills:
   driveway: { x: 105, y: 180, w: 70, h: 460 },
   beds:     [],
   trees:    [ { x: 900, y: 70, r: 24 }, { x: 470, y: 60, r: 20 } ],
-  slope:    [72, 30, 0, 0],                         // heights of the corners: back left, back right, front left, front right
-  hills:    [ { x: 620, y: 300, r: 170, h: 16 } ],
+  slope:    [150, 70, 0, 0],                         // heights of the corners: back left, back right, front left, front right
+  hills:    [ { x: 620, y: 300, r: 170, h: 30 } ],
   start:    { x: 140, y: 610, angle: -Math.PI / 2 } };
 const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
 let YARD = YARDS[0];
@@ -5547,7 +5547,7 @@ function topUpTank() {
 const TRACTOR = { turnSlow: 0.5, ease: 0.22 };   // how much steering slows the riding mower, and how smoothly its speed changes
 // ---- hills: driving a riding mower ACROSS a steep slope makes it slide downhill (and it could tip!) ----
 // Real advice for riding mowers: go straight up and down slopes, never across. Push mowers are fine.
-const HILL = { across: 0.15, slide: 260, warnEvery: 5 };
+const HILL = { across: 0.3, slide: 260, warnEvery: 5 };
 function hillSlide(m, dt, th) {
   G.hillWarn = (G.hillWarn || 0) - dt;
   if (activeMower().type === 'walk') return;
