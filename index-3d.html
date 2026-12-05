@@ -874,6 +874,20 @@ const RAINBOW_YARD = { id: 'rainbow', name: txt`The Rainbow Meadow`, pay: 0, rai
   pets:     [['cat', 'Fluffy'], ['cat', 'Socks'], ['cat', 'Gatito']],
   birds:    { ...{ min: 9, max: 13 } },
   start:    { x: 70, y: 770, angle: -Math.PI / 2 } };
+// ---- the hills test yard (prototype for "Hill Country") ----
+// Open it with #hills at the end of the address. A big, open yard with a round hill in the middle,
+// a smaller one at the back, a hollow by the front and a bump in the corner.
+const HILLS_YARD = { id: 'hills', name: txt`Hills test yard`, pay: 0, testHills: true,
+  w: 960, h: 640, ref: 'tractor42', medalEase: 1.4,
+  house:    { x: 40, y: 30, w: 220, h: 150 },
+  look:     { wall: 0xe6dcc4, roof: '#6b5a48', garage: 100, door: 185,
+              windows: [[40, 's'], [60, 'n'], [140, 'n'], [50, 'e'], [100, 'e'], [50, 'w'], [100, 'w']] },
+  driveway: { x: 105, y: 180, w: 70, h: 460 },
+  beds:     [],
+  trees:    [ { x: 900, y: 70, r: 24 }, { x: 470, y: 60, r: 20 } ],
+  hills:    [ { x: 560, y: 340, r: 120, h: 42 }, { x: 790, y: 170, r: 85, h: 26 },
+              { x: 380, y: 510, r: 80, h: -16 }, { x: 830, y: 520, r: 70, h: 20 } ],
+  start:    { x: 140, y: 610, angle: -Math.PI / 2 } };
 const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
 let YARD = YARDS[0];
 const bestKey = () => YARD.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + YARD.id;
@@ -1613,14 +1627,59 @@ groundMat.onBeforeCompile = (sh) => {
     `);
 };
 addClouds(groundMat);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), groundMat);
+
+// =====================================================================
+//  HILLS (prototype)  — a yard can have gentle hills and hollows
+// =====================================================================
+// YARD.hills = [{ x, y, r, h }]: round bumps (h > 0) or dips (h < 0), r = how wide.
+// The land stays flat at the fence and near the house, driveway, beds and trees, so they sit on level ground.
+// Heights are worked out once per yard on a grid (HG), and hAt(x, y) reads them smoothly.
+const HG = { on: false, step: 8, cols: 0, rows: 0, h: null };
+function buildHeights() {
+  HG.on = !!(YARD.hills && YARD.hills.length);
+  if (!HG.on) { HG.h = null; return; }
+  const st = HG.step, cols = HG.cols = Math.ceil(YARD_W / st) + 1, rows = HG.rows = Math.ceil(YARD_H / st) + 1;
+  const flat = [YARD.house, YARD.driveway, ...(YARD.beds || [])].filter(Boolean);
+  const smooth = (e0, e1, v) => { const t = clamp((v - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+  HG.h = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = c * st, y = r * st;
+    let h = 0;
+    for (const b of YARD.hills) { const dx = x - b.x, dy = y - b.y; h += b.h * Math.exp(-(dx * dx + dy * dy) / (2 * b.r * b.r)); }
+    let near = Math.min(x, y, YARD_W - x, YARD_H - y);                       // the fence and the street
+    for (const q of flat) near = Math.min(near, Math.hypot(Math.max(q.x - x, 0, x - q.x - q.w), Math.max(q.y - y, 0, y - q.y - q.h)));
+    for (const t of YARD.trees || []) near = Math.min(near, Math.hypot(x - t.x, y - t.y) - t.r);
+    HG.h[r * cols + c] = h * smooth(10, 70, near);
+  }
+}
+// the height of the ground at a point of the yard (0 = flat)
+function hAt(x, y) {
+  if (!HG.on) return 0;
+  const st = HG.step, fx = clamp(x / st, 0, HG.cols - 1.001), fy = clamp(y / st, 0, HG.rows - 1.001);
+  const c = Math.floor(fx), r = Math.floor(fy), u = fx - c, v = fy - r, C = HG.cols, H = HG.h;
+  return (H[r * C + c] * (1 - u) + H[r * C + c + 1] * u) * (1 - v) + (H[(r + 1) * C + c] * (1 - u) + H[(r + 1) * C + c + 1] * u) * v;
+}
+// how steep it is in a direction (rise per unit; 0.18 ≈ a 10° slope)
+const slopeAt = (x, y, ax, ay, d = 10) => (hAt(x + ax * d, y + ay * d) - hAt(x - ax * d, y - ay * d)) / (2 * d);
+
+const flatGroundGeo = new THREE.PlaneGeometry(1, 1);
+const ground = new THREE.Mesh(flatGroundGeo, groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 // stretch the lawn to the yard's size
 function sizeGround() {
+  if (ground.geometry !== flatGroundGeo) { ground.geometry.dispose(); ground.geometry = flatGroundGeo; }
   ground.scale.set(YARD_W, YARD_H, 1);
   ground.position.set(YARD_W / 2, 0, YARD_H / 2);
+  if (HG.on) {
+    // hills: a finely divided lawn whose points are lifted to the height of the land
+    const geo = new THREE.PlaneGeometry(YARD_W, YARD_H, Math.round(YARD_W / HG.step), Math.round(YARD_H / HG.step));
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setZ(i, hAt(p.getX(i) + YARD_W / 2, YARD_H / 2 - p.getY(i)));
+    geo.computeVertexNormals();
+    ground.geometry = geo; ground.scale.set(1, 1, 1);
+  }
   yardSizeU.value.set(YARD_W, YARD_H);
   tileRepU.value.set(YARD_W / TILE_W, YARD_H / TILE_H);
 }
@@ -1743,7 +1802,7 @@ function buildGrass(cells) {
   spots.forEach(([x, z], i) => {
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
     const s = 0.8 + rnd() * 0.45;
-    m4.compose(v.set(x, 0, z), q, sc.set(s, s * (0.85 + rnd() * 0.3), s));
+    m4.compose(v.set(x, hAt(x, z), z), q, sc.set(s, s * (0.85 + rnd() * 0.3), s));
     grassMesh.setMatrixAt(i, m4);
     const k = 0.8 + rnd() * 0.4;   // some tufts a little lighter or darker
     grassMesh.setColorAt(i, tint.setRGB(k * (0.92 + rnd() * 0.16), k, k * (0.9 + rnd() * 0.2), THREE.LinearSRGBColorSpace));
@@ -3130,7 +3189,7 @@ const shortName = (mw) => ({ tractor: txt`Tractor`, standon: txt`Stand-on`, zt: 
 function activeMower() { return G.tool === 'walk' && G.alt ? G.alt : currentMower(); }
 function driveMesh() { return G.tool === 'walk' && altMesh ? altMesh : mowerMesh; }
 function trailerMower() {
-  if (RUN.watch || RUN.lesson || RUN.testDrive || RUN.secret || currentMower().type === 'walk') return null;
+  if (RUN.watch || RUN.lesson || RUN.testDrive || RUN.secret || RUN.testHills || currentMower().type === 'walk') return null;
   if (RUN.daily) return mowerById(RUN.dailyAlt || 'walk30');
   const walks = career.owned.map(mowerById).filter(m => m.type === 'walk' && !m.hidden).sort((a, b) => b.deck - a.deck);
   return walks[0] || mowerById('walk30');
@@ -3520,7 +3579,7 @@ function updateOnePet(p, dt) {
   }
   // animation: legs walk, tail wags (dog) or swishes (cat), lying down when resting
   const lying = p.state === 'rest' && p.kind === 'dog';
-  p.g.position.set(p.x, lying ? -6 : 0, p.y);
+  p.g.position.set(p.x, (lying ? -6 : 0) + hAt(p.x, p.y), p.y);
   p.g.rotation.y = -p.rot;
   p.legs.forEach((leg, i) => { leg.rotation.z = moving ? Math.sin(p.walk * 0.22 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.7 : (lying ? 1.3 * (i < 2 ? -1 : 1) : 0); });
   p.tail.rotation.y = p.kind === 'dog' ? Math.sin(t * (moving ? 14 : 6)) * 0.6 : Math.sin(t * 2) * 0.4;
@@ -3583,7 +3642,7 @@ function updateClips(dt) {
     }
     const fade = Math.min(1, clipLife[i] / 0.4);   // shrink away at the end
     _e.set(clipRot[j], clipRot[j + 1], clipRot[j + 2]);
-    _m4.compose(_v.set(clipPos[j], clipPos[j + 1], clipPos[j + 2]), _q.setFromEuler(_e), _s.set(fade, fade, fade));
+    _m4.compose(_v.set(clipPos[j], clipPos[j + 1] + hAt(clipPos[j], clipPos[j + 2]), clipPos[j + 2]), _q.setFromEuler(_e), _s.set(fade, fade, fade));
     clips.setMatrixAt(i, _m4);
   }
   clips.instanceMatrix.needsUpdate = true;
@@ -3812,7 +3871,7 @@ function loadYard(id) {
   COLS = YARD_W / CELL; ROWS = YARD_H / CELL;
   cellsTemplate = new Uint8Array(COLS * ROWS);
   G.cells = new Uint8Array(COLS * ROWS);
-  makeMask(); sizeGround(); sizeMini();
+  buildHeights(); makeMask(); sizeGround(); sizeMini();
   // 1. clear out the old house, trees, beds, driveway, fence and neighborhood
   for (const grp of [yardGroup, hoodGroup]) {
     grp.traverse(o => {
@@ -3979,7 +4038,14 @@ function newRun() {
   updateCamera(0, true);
 }
 
-function placeModel(obj, x, y, rot) { obj.position.set(x, 0, y); obj.rotation.y = -rot; }
+function placeModel(obj, x, y, rot) {
+  obj.position.set(x, hAt(x, y), y);
+  if (!HG.on) { obj.rotation.set(0, -rot, 0); return; }
+  // lean with the land: nose up or down the hill, and tipped to one side across it
+  const fx = Math.cos(rot), fy = Math.sin(rot);
+  obj.rotation.order = 'YZX';
+  obj.rotation.set(-Math.atan(slopeAt(x, y, -fy, fx, 16)), -rot, Math.atan(slopeAt(x, y, fx, fy, 16)));
+}
 
 // =====================================================================
 //  CONTROLS
@@ -4536,8 +4602,15 @@ function update(dt) {
   G.locked = locked;
   updateGuide(locked && th > 0.2);
   G.bumpCD -= dt;
+  if (HG.on && !G.trimming) hillSlide(m, dt, th);
   if (th !== 0) {
-    const sp = th > 0 ? MOWER.speed * th : MOWER.reverseSpeed * th;   // can be in-between (tilting, speeding up)
+    let sp = th > 0 ? MOWER.speed * th : MOWER.reverseSpeed * th;   // can be in-between (tilting, speeding up)
+    if (HG.on) {
+      // hills: going up is harder (a lot harder pushing a mower by hand), going down a bit faster
+      const up = slopeAt(m.x, m.y, Math.cos(m.rot), Math.sin(m.rot)) * Math.sign(sp);
+      const k = G.trimming || activeMower().type === 'walk' ? 2.6 : 1.3;
+      sp *= clamp(1 - up * k, 0.4, 1.35);
+    }
     const want = Math.abs(sp * dt);
     let nx = m.x + Math.cos(m.rot) * sp * dt, ny = m.y + Math.sin(m.rot) * sp * dt;
     if (collides(nx, ny) && G.trimming) {
@@ -4962,8 +5035,9 @@ function updateCamera(dt, snap) {
     camYaw = snap ? targetYaw : camYaw + wrapAngle(targetYaw - camYaw) * (1 - Math.exp(-dt * cfg.lag));
     const fx = Math.cos(camYaw), fz = Math.sin(camYaw), rx = -fz, rz = fx;
     const z = G.trimming ? 0.8 : activeMower().cam;   // bigger machines: the camera sits a bit further back
-    pos = new THREE.Vector3(m.x - fx * cfg.dist * z + rx * cfg.side, cfg.height * z, m.y - fz * cfg.dist * z + rz * cfg.side);
-    look = new THREE.Vector3(m.x + fx * cfg.ahead * z, 0, m.y + fz * cfg.ahead * z);
+    const gh = hAt(m.x, m.y);
+    pos = new THREE.Vector3(m.x - fx * cfg.dist * z + rx * cfg.side, cfg.height * z + gh, m.y - fz * cfg.dist * z + rz * cfg.side);
+    look = new THREE.Vector3(m.x + fx * cfg.ahead * z, gh, m.y + fz * cfg.ahead * z);
   }
   if (window.__camOverride) { pos = window.__camOverride.pos; look = window.__camOverride.look; }   // (for testing: a fixed camera)
   const k = snap ? 1 : 1 - Math.exp(-dt * (G.finished || G.inHub ? 1.8 : 7));
@@ -5076,7 +5150,7 @@ function showIntro() {
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
       ? txt`Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
-      : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : RUN.secret ? txt`A secret yard · rainbow grass` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
+      : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : RUN.secret ? txt`A secret yard · rainbow grass` : RUN.testHills ? txt`Hills test yard · try going up, down and across` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
     ${RUN.testDrive ? `<p style="margin:8px 0 0">${txt`You have ${TEST_SECS} seconds. Cut as much grass as you can, then compare it with your own mower.`}</p>`
     : `<p class="small sub" style="color:#c9dcbf;margin:6px 0 0">${txt`Finish the lawn fast for a medal:`}</p>
     <div class="medals">
@@ -5377,6 +5451,25 @@ function topUpTank() {
   career.tank = Math.min(career.tank, mw.tank);
   const take = Math.min(mw.tank - career.tank, career.gasCan);
   if (take > 0) { career.tank += take; career.gasCan -= take; }
+}
+
+// ---- hills: driving a riding mower ACROSS a steep slope makes it slide downhill (and it could tip!) ----
+// Real advice for riding mowers: go straight up and down slopes, never across. Push mowers are fine.
+const HILL = { across: 0.15, slide: 260, warnEvery: 5 };
+function hillSlide(m, dt, th) {
+  G.hillWarn = (G.hillWarn || 0) - dt;
+  if (activeMower().type === 'walk') return;
+  const sx = -Math.sin(m.rot), sy = Math.cos(m.rot), side = slopeAt(m.x, m.y, sx, sy);   // steepness to the side
+  const over = Math.abs(side) - HILL.across;
+  if (over <= 0) return;
+  // slide sideways, downhill
+  const d = -Math.sign(side) * over * HILL.slide * dt, nx = m.x + sx * d, ny = m.y + sy * d;
+  if (!collides(nx, ny)) { m.x = nx; m.y = ny; }
+  if (G.hillWarn <= 0 && Math.abs(th) > 0.1) {
+    G.hillWarn = HILL.warnEvery;
+    pop(m.x, m.y, txt`Too steep to ride across! Drive straight up or down the hill.`, '#ffab7a');
+    SFX.tone(220, 0.12, 'square', 0.05);
+  }
 }
 
 // lesson = the helper's id when you're teaching them this yard (you mow with THEIR mower while they watch)
@@ -5939,7 +6032,7 @@ const unrle = (data, arr, stride = 1, off = 0) => {
   for (let k = 0; k < data.length; k += 2) for (let c = 0; c < data[k + 1] && i < arr.length; c++, i += stride) arr[i] = data[k];
 };
 function saveRun() {
-  if (!G.started || G.finished || RUN.watch || RUN.testDrive || RUN.secret || YARD.custom || YARD.daily) return;
+  if (!G.started || G.finished || RUN.watch || RUN.testDrive || RUN.secret || RUN.testHills || YARD.custom || YARD.daily) return;
   const m = G.tool === 'walk' ? { x: G.zone.x, y: G.zone.y, rot: YARD.start.angle }    // (on the push mower: you carry on from the trailer)
           : G.trimming && G.parked ? G.parked : G.mower;       // (if you're on the trimmer, you continue on the mower)
   const keep = ['elapsed', 'distance', 'fuel', 'style', 'combo', 'bestCombo', 'cleanStripes', 'stripeLen', 'wasted', 'trimCount', 'cutCount',
@@ -6007,6 +6100,8 @@ function showTitle(page = 'main') {
           return `<button class="daily${n === TITLE.dailyLink ? ' big' : ''}" data-daily="${n}">${ic('sun')} ${n === dailyNumber() ? txt`Today's Daily Yard #${n}` : txt`Daily Yard #${n} (sent to you)`}<small>${b ? txt`your score ${b.score} (${b.grade}) · try to beat it` : txt`same yard for everyone · share your score`} · ${mowerById(dailyMowers(n).main).name.split(' · ')[0]}</small></button>`; }).join('')}
         ${ED.incoming && ED.slots.concat().length >= 0 ? (() => { edLoad(); const s = ED.slots.find(v => v.id === ED.incoming);
           return s ? txt`<button class="big" data-edplay="${s.id}">${ic('home')} Mow the yard you were sent:<br><small>${s.design.name.replace(/</g, '')}${s.design.best ? txt` · time to beat ${s.design.best}s` : ''}</small></button>` : ''; })() : ''}
+        ${hillsFound() ? `<button data-hills="walk30">${txt`Hills test yard`}<br><small>${txt`prototype · Dad's push mower`}</small></button>
+          <button data-hills="tractor42">${txt`Hills test yard`}<br><small>${txt`prototype · riding mower`}</small></button>` : ''}
         ${rainbowFound() ? `<button class="rainbowBtn" data-rainbow>${txt`The Rainbow Meadow`}<br><small>${txt`your secret yard`}</small></button>` : ''}
         <button data-tpage="myyards">${ic('home')} My yards <small>(design your own)</small></button>
         <button data-tpage="howto">How to play</button>
@@ -6067,6 +6162,7 @@ function showTitle(page = 'main') {
   el.querySelectorAll('[data-tpage]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); showTitle(b.dataset.tpage); }));
   el.querySelectorAll('[data-daily]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playDaily(+b.dataset.daily); }));
   el.querySelectorAll('[data-rainbow]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playRainbow(); }));
+  el.querySelectorAll('[data-hills]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playHills(b.dataset.hills); }));
   // the secret: tap the big GRASS ROUTES title 5 times in a row
   const gt = el.querySelector('.gameTitle');
   if (gt) gt.addEventListener('click', (e) => {
@@ -6354,6 +6450,18 @@ function playDaily(n) {
   setWeather('sun');
   newRun();
 }
+function hillsFound() { try { return localStorage.getItem('lmg3d_hills') === '1'; } catch (e) { return false; } }
+function playHills(mowerId) {
+  try { localStorage.setItem('lmg3d_hills', '1'); } catch (e) {}
+  if (isPhone) goFullscreen();
+  $('editor').classList.add('hidden');
+  TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle');
+  loadYard(HILLS_YARD);
+  RUN = { paid: false, tall: false, payFactor: 1, testHills: true, mowerOverride: mowerId };
+  setWeather('sun');
+  newRun();
+  track('hills-play-' + mowerId);
+}
 function rainbowFound() { try { return localStorage.getItem('lmg3d_rainbow') === '1'; } catch (e) { return false; } }
 function playRainbow() {
   if (!rainbowFound()) track('rainbow-found');
@@ -6432,6 +6540,7 @@ function edFromLink() {
 edFromLink();
 dailyFromLink();
 const RAINBOW_LINK = rainbowFromLink();
+if (location.hash.toLowerCase() === '#hills') { try { localStorage.setItem('lmg3d_hills', '1'); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
 // (a link pasted into a tab where the game is already open)
 window.addEventListener('hashchange', () => { if ((edFromLink() || dailyFromLink()) && (TITLE.on || G.inHub)) showTitle(); });
 
