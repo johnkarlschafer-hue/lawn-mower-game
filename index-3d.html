@@ -812,6 +812,10 @@ const YARDS = [
     start:    { x: 463, y: 607, angle: -Math.PI / 2 } },
   { id: 'church', name: txt`Grace Church`, pay: 130, stars: 15, pet: { kind: 'cat', name: 'Smokey' }, w: 1120, h: 720, ref: 'standon48',
     story: txt`Pastor Ruth needs the church lawn perfect for weddings every weekend. "Mind the benches and the old oaks, please."`,
+    v: 2,                                              // version 2 (Dec 2026): the church sits on a rise, so old records were reset
+    medalEase: 1.1,                                    // a little more time for the climbing
+    slope:    [80, 60, 0, 0],
+    hills:    [ { x: 220, y: 400, r: 150, h: 22 } ],
     house:    { x: 380, y: 30,  w: 360, h: 180 },
     look:     { wall: 0xe9e4d8, roof: '#4a4f5c', door: 180, wallH: 125,
                 windows: [[60, 's'], [120, 's'], [240, 's'], [300, 's'], [60, 'n'], [180, 'n'], [300, 'n'], [60, 'e'], [120, 'e'], [60, 'w'], [120, 'w']] },
@@ -844,6 +848,9 @@ const YARDS = [
                 windows: [[60, 'n'], [180, 'n'], [300, 'n'], [420, 'n'], [60, 'e'], [140, 'e'], [60, 'w'], [140, 'w'], [280, 's']],
                 windows2: [[60, 's'], [126, 's'], [192, 's'], [280, 's'], [400, 's'], [490, 's']] },
     fence: 'iron', gateLights: true,
+    v: 2,                                              // version 2 (Dec 2026): the house really is on a hill now, so old records were reset
+    medalEase: 1.05,
+    slope:    [50, 38, 0, 0],
     driveway: { x: 466, y: 220, w: 80,  h: 580 },
     beds:     [ { x: 640, y: 232, w: 200, h: 30 } ],
     trees:    [ { x: 200, y: 160, r: 34 }, { x: 260, y: 420, r: 30 }, { x: 1120, y: 420, r: 30 }, { x: 960, y: 700, r: 26 },
@@ -908,7 +915,7 @@ const HILLS_YARD = { id: 'hills', name: txt`Hills test yard`, pay: 0, testHills:
   start:    { x: 330, y: 610, angle: -Math.PI / 2 } };
 const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
 let YARD = YARDS[0];
-const bestKey = () => YARD.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + YARD.id;
+const bestKey = () => YARD.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + YARD.id + (YARD.v ? '_v' + YARD.v : '');   // a changed yard starts fresh records
 
 // ---- Mowers you can own ----
 //  Modelled on real mowers. deck = cutting width in inches, speed/reverse = units per second,
@@ -1700,6 +1707,7 @@ function buildHeights() {
   };
   const pads = [YARD.house, ...hoodHouses(W)].filter(Boolean).map(q => ({ ...q, L: 160, k: 0.6 }))
     .concat((YARD.beds || []).map(q => ({ ...q, L: 100, k: 1 })))
+    .concat((YARD.props || []).filter(p => ['fountain', 'pool', 'shed', 'steeple'].includes(p.kind)).map(q => ({ ...q, L: 170, k: 0.8 })))
     .map(q => ({ ...q, ph: raw(q.x + q.w / 2, q.y + q.h / 2) }));
   HG.h = new Float32Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -5414,7 +5422,7 @@ function finish(reason) {
   scene.add(routeLine);
 
   const LS = lawnScore(cut, t);
-  const scoreKey = 'lmg3d_score_' + YARD.id;
+  const scoreKey = 'lmg3d_score_' + YARD.id + (YARD.v ? '_v' + YARD.v : '');
   let bestScore = 0; try { bestScore = +localStorage.getItem(scoreKey) || 0; } catch (e) {}
   const newBestScore = LS.score > bestScore;
   if (newBestScore) try { localStorage.setItem(scoreKey, LS.score); } catch (e) {}
