@@ -204,7 +204,7 @@
   #pullBtn.yank { transform: translate(-50%, -42%); box-shadow: 0 2px 0 #6e2614; }
 
   /* ---- the clipboard (business hub) ---- */
-  #hub { min-width: 0; width: min(760px, 94vw); max-height: 88vh; overflow-y: auto; box-sizing: border-box; text-align: left; }
+  #hub { min-width: 0; width: min(760px, 94vw); max-height: 88vh; max-height: 88dvh; overflow-y: auto; box-sizing: border-box; text-align: left; }
   #hub h1 { text-align: center; }
   #hub .top { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 4px; font-size: 15px; }
   #hub .top b { color: #ffe9a3; }
@@ -229,7 +229,7 @@
   @media (max-height: 520px) {
     #stripe { width: 44px; } #stripe span { display: none; }
     #ghostDelta { font-size: 12px; min-width: 0; }
-    #hub { max-height: calc(100vh - 16px); top: 50%; padding: 8px 14px; }
+    #hub { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); top: 50%; padding: 8px 14px; }   /* dvh = the screen that's really visible (phones hide part of 100vh under the address bar) */
     #hub h2 { margin: 8px 0 4px; font-size: 13px; }
     #hub .row { padding: 4px 8px; margin: 3px 0; }
     #hub .row .sub2 { font-size: 11px; }
@@ -422,6 +422,7 @@
   #title .myrow button { font-size: 15px; padding: 1px 8px; min-width: 0; }
   #title textarea { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 12px; border: 2px solid var(--ink); border-radius: 5px; background: #fffdf5; }
   #hub .menuBtn { float: left; font-size: 15px; padding: 1px 9px; margin-top: 4px; }
+  #hub .hubFs { float: right; font-size: 15px; padding: 1px 9px; margin-top: 4px; }
   @media (max-height: 520px) {
     #hud { font-size: 16px; }
     #hud::before { width: 80px; margin-left: -40px; height: 12px; top: -5px; }
@@ -6273,6 +6274,11 @@ function showHub() {
       <span class="sub2" style="font-size:12px;color:#c9dcbf">Earned so far: ${money(c.earned)} · ${c.jobsDone} jobs</span>
       <button data-next>${left > 0 && !wet ? txt`Skip to tomorrow ➜` : txt`Next day ➜`}</button></div>`;
   if (wb) el.querySelector('.top').insertAdjacentHTML('afterend', wb);
+  // a full-screen button on the clipboard too (phones: hides the browser's bars so nothing is cut off)
+  if (FS.can && !FS.app && !FS.on()) {
+    el.querySelector('[data-menu]').insertAdjacentHTML('afterend', `<button class="quiet hubFs" data-fs title="Full screen">${ic('full')}</button>`);
+    el.querySelector('[data-fs]').addEventListener('click', e => { e.stopPropagation(); goFullscreen(); setTimeout(showHub, 400); });
+  }
   el.classList.remove('hidden');
   el.scrollTop = 0;
   saveCareer();
