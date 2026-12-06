@@ -679,7 +679,8 @@ const TIP_RATE = 200;
 const CAMERA = {
   fov: 55,
   turning: { dist: 205, height: 215, side: 34, ahead: 150, lag: 2.6 },
-  fixed:   { dist: 215, height: 245, side: 0,  ahead: 95,  lag: 4 }
+  fixed:   { dist: 215, height: 245, side: 0,  ahead: 95,  lag: 4 },
+  hills:   { height: 0.7, ahead: 1.3 }     // on hilly yards: a lower camera that looks further ahead, so the slope shows against the horizon
 };
 
 // grass texture sharpness (pixels per unit). Phones get smaller pictures: they have less graphics memory,
@@ -1565,6 +1566,29 @@ const cutDarkTex = texFrom(makeCutLawn(TEX, 22, '#3d7429', 'rgba(210,240,200,',
 // alpha = how many grass clippings are lying there.
 for (const t of [cutLightTex, cutDarkTex]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
 let MW = YARD_W / 2, MH = YARD_H / 2, maskData, maskTex;
+// Hill shading: slopes facing the sun are a little brighter, slopes facing away and steep slopes a little darker,
+// so you can see the shape of the land. A small picture over the yard; 170 means "no change" (values are stored divided by 1.5).
+const flatShadeTex = new THREE.DataTexture(new Uint8Array([170, 170, 170, 255]), 1, 1);
+flatShadeTex.needsUpdate = true;
+const hillShadeU = { value: flatShadeTex };
+function buildHillShade() {
+  if (hillShadeU.value !== flatShadeTex) hillShadeU.value.dispose();
+  hillShadeU.value = flatShadeTex;
+  if (!HG.on) return;
+  const st = 4, w = Math.ceil(YARD_W / st), h = Math.ceil(YARD_H / st), data = new Uint8Array(w * h * 4);
+  const L = new THREE.Vector2(SUN_DIR.x, SUN_DIR.z).normalize();
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    const x = (c + 0.5) * st, z = YARD_H - (r + 0.5) * st;          // (the picture's first row is the front of the yard)
+    const gx = slopeAt(x, z, 1, 0, 6), gz = slopeAt(x, z, 0, 1, 6);
+    const facing = -(gx * L.x + gz * L.y), steep = Math.hypot(gx, gz);
+    const v = Math.round(clamp(1 + 1.1 * facing - 0.5 * steep, 0.55, 1.3) / 1.5 * 255), i = (r * w + c) * 4;
+    data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, w, h);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  hillShadeU.value = t;
+}
 const maskU = { value: null };            // shared by the lawn and the grass blades
 const shadowOffU = { value: new THREE.Vector2() };
 // make a fresh mask the size of the current yard
@@ -1586,12 +1610,12 @@ const groundMat = new THREE.MeshStandardMaterial({ map: uncutTex, roughness: 1, 
 groundMat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, {
     cutLight: { value: cutLightTex }, cutDark: { value: cutDarkTex }, mask: maskU, ghostOn, rainbow: rainbowU,
-    shadowOff: shadowOffU, yardSize: yardSizeU, tileRep: tileRepU
+    shadowOff: shadowOffU, yardSize: yardSizeU, tileRep: tileRepU, hillShade: hillShadeU
   });
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
       uniform sampler2D cutLight; uniform sampler2D cutDark; uniform sampler2D mask;
-      uniform float ghostOn; uniform vec2 shadowOff; uniform vec2 yardSize; uniform vec2 tileRep; uniform float rainbow;
+      uniform sampler2D hillShade; uniform float ghostOn; uniform vec2 shadowOff; uniform vec2 yardSize; uniform vec2 tileRep; uniform float rainbow;
       // rainbow bands running diagonally across the yard (pastel, so the stripes still show)
       vec3 rainbowAt(vec2 p) {
         vec3 c = 0.55 + 0.45 * cos(6.2831853 * (fract(dot(p, vec2(0.0022, 0.0013))) + vec3(0.0, 0.33, 0.67)));
@@ -1623,6 +1647,7 @@ groundMat.onBeforeCompile = (sh) => {
       if (rainbow > 0.5) clipCol = rainbowAt(vMapUv * yardSize + h2 * 300.0);
       g = mix(g, g * vec3(0.8, 0.86, 0.66), pile * 0.6);                  // a soft darker band under the pile
       g = mix(g, clipCol, bits);
+      g *= texture2D(hillShade, vMapUv).r * 1.5;                // the shape of the hills
       diffuseColor.rgb *= g;
     `);
 };
@@ -1826,9 +1851,10 @@ function buildGrass(cells) {
     sh.uniforms.time = timeU;
     sh.uniforms.grassLen = grassLen;
     sh.uniforms.rainbow = rainbowU;
+    sh.uniforms.hillShade = hillShadeU;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D grassMask; uniform vec2 yardSize; uniform float time; uniform float grassLen; varying float vCut; varying float vLight; varying vec2 vXZ;`)
+        uniform sampler2D grassMask; uniform sampler2D hillShade; uniform vec2 yardSize; uniform float time; uniform float grassLen; varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 tuftW = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec4 mk = texture2D(grassMask, vec2(tuftW.x / yardSize.x, 1.0 - tuftW.z / yardSize.y));
@@ -1836,6 +1862,7 @@ function buildGrass(cells) {
         float inYard = step(0.0, yuv.x) * step(yuv.x, 1.0) * step(0.0, yuv.y) * step(yuv.y, 1.0);
         vCut = smoothstep(0.35, 0.75, mk.r) * inYard;                // (the neighbors' grass is never cut)
         vLight = mk.g; vXZ = tuftW.xz;
+        vHill = mix(1.0, texture2D(hillShade, vec2(yuv.x, 1.0 - yuv.y)).r * 1.5, inYard);
         float hgt = position.y / 8.0;
         transformed.y *= mix(grassLen, 0.13, vCut);                  // mowed: short stubble
         float sway = sin(time * 1.7 + tuftW.x * 0.045 + tuftW.z * 0.06) + 0.5 * sin(time * 3.1 + tuftW.z * 0.11);
@@ -1843,14 +1870,15 @@ function buildGrass(cells) {
       `);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vCut; varying float vLight; varying vec2 vXZ; uniform float rainbow;`)
+        varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; uniform float rainbow;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 stripe = mix(vec3(0.06, 0.2, 0.04), vec3(0.24, 0.4, 0.15), smoothstep(0.35, 0.65, vLight));
         if (rainbow > 0.5) {
           vec3 rb = 0.55 + 0.45 * cos(6.2831853 * (fract(dot(vXZ, vec2(0.0022, 0.0013))) + vec3(0.0, 0.33, 0.67)));
           stripe = mix(rb, vec3(1.0), 0.12) * mix(0.6, 0.85, smoothstep(0.35, 0.65, vLight));
         }
-        diffuseColor.rgb = mix(diffuseColor.rgb, stripe, vCut * (rainbow > 0.5 ? 0.95 : 0.7));`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, stripe, vCut * (rainbow > 0.5 ? 0.95 : 0.7));
+        diffuseColor.rgb *= vHill;`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // light blades like the ground`);
   };
@@ -3981,7 +4009,7 @@ function loadYard(id) {
   COLS = YARD_W / CELL; ROWS = YARD_H / CELL;
   cellsTemplate = new Uint8Array(COLS * ROWS);
   G.cells = new Uint8Array(COLS * ROWS);
-  buildHeights(); makeMask(); sizeGround(); sizeMini();
+  buildHeights(); buildHillShade(); makeMask(); sizeGround(); sizeMini();
   // 1. clear out the old house, trees, beds, driveway, fence and neighborhood
   for (const grp of [yardGroup, hoodGroup]) {
     grp.traverse(o => {
@@ -5151,9 +5179,12 @@ function updateCamera(dt, snap) {
     camYaw = snap ? targetYaw : camYaw + wrapAngle(targetYaw - camYaw) * (1 - Math.exp(-dt * cfg.lag));
     const fx = Math.cos(camYaw), fz = Math.sin(camYaw), rx = -fz, rz = fx;
     const z = G.trimming ? 0.8 : activeMower().cam;   // bigger machines: the camera sits a bit further back
-    const gh = hAt(m.x, m.y);
-    pos = new THREE.Vector3(m.x - fx * cfg.dist * z + rx * cfg.side, cfg.height * z + gh, m.y - fz * cfg.dist * z + rz * cfg.side);
-    look = new THREE.Vector3(m.x + fx * cfg.ahead * z, gh, m.y + fz * cfg.ahead * z);
+    const gh = hAt(m.x, m.y), hl = HG.on ? CAMERA.hills : { height: 1, ahead: 1 };
+    const px = m.x - fx * cfg.dist * z + rx * cfg.side, pz = m.y - fz * cfg.dist * z + rz * cfg.side;
+    const lx = m.x + fx * cfg.ahead * z * hl.ahead, lz = m.y + fz * cfg.ahead * z * hl.ahead;
+    // on hills the camera looks at the ground ahead of you, so it tips up when you drive uphill and down when you go downhill
+    pos = new THREE.Vector3(px, cfg.height * z * hl.height + Math.max(gh, hAt(px, pz)), pz);
+    look = new THREE.Vector3(lx, HG.on ? hAt(lx, lz) : gh, lz);
   }
   if (window.__camOverride) { pos = window.__camOverride.pos; look = window.__camOverride.look; }   // (for testing: a fixed camera)
   const k = snap ? 1 : 1 - Math.exp(-dt * (G.finished || G.inHub ? 1.8 : 7));
