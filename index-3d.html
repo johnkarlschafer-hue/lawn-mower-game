@@ -4090,6 +4090,7 @@ function drawMini() {
     }
   }
   if (G.ghostShown && G.ghostData && ghostMesh.visible) arrow(ghostMesh.position.x, ghostMesh.position.z, -ghostMesh.rotation.y, 'rgba(90,170,255,0.8)');
+  if (G.crew) arrow(G.crew.x, G.crew.y, G.crew.rot, 'rgba(240,150,40,0.9)');     // your helper with the trimmer
   arrow(m.x, m.y, m.rot, '#d83a2c');
 }
 
@@ -4279,8 +4280,69 @@ function newRun() {
   SFX.engine(false);
   document.getElementById('results').classList.add('hidden');
   document.getElementById('finishBtn').textContent = txt`Finish ✓`;
+  crewStart();
   showIntro();
   updateCamera(0, true);
+}
+
+// =====================================================================
+// TEAM MOWING (from summer 2): bring a helper along on your own jobs. While you mow, they walk around
+// with a trimmer and do the edges (next to trees, beds, the house and the fence), so you don't have to.
+// =====================================================================
+const CREW = {
+  from: 2,         // the summer it starts
+  speed: 50,       // how fast the helper walks (units a second)
+  reach: 11,       // how far their trimmer cuts
+  share: 0.2       // on "pay per job", a helper who comes along gets 20% of that job (on a daily wage: nothing extra)
+};
+let crewMesh = null;
+function crewStart() {
+  if (crewMesh) { scene.remove(crewMesh); disposeModel(crewMesh); crewMesh = null; }
+  G.crew = null;
+  if (!RUN.crew) return;
+  const s = YARD.start, sx = s.x - Math.sin(s.angle) * 26, sy = s.y + Math.cos(s.angle) * 26;   // standing beside you
+  G.crew = { x: sx, y: sy, rot: s.angle, tx: null, ty: null, cut: 0, done: false };
+  crewMesh = buildMower(false, 'trimmer', scene);
+  placeModel(crewMesh, sx, sy, s.angle);
+}
+// the nearest bit of edge grass that still needs trimming
+function crewTarget(k) {
+  let best = null, bd = Infinity;
+  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+    if (G.cells[row * COLS + col] !== 3) continue;
+    const x = col * CELL + CELL / 2, y = row * CELL + CELL / 2, d = (x - k.x) ** 2 + (y - k.y) ** 2;
+    if (d < bd) { bd = d; best = [x, y]; }
+  }
+  return best;
+}
+function crewTick(dt) {
+  const k = G.crew;
+  if (!k || k.done || G.elapsed <= 0 || G.finished) return;
+  const tc = k.tx === null ? -1 : Math.floor(k.ty / CELL) * COLS + Math.floor(k.tx / CELL);
+  if (tc < 0 || G.cells[tc] !== 3) {
+    const t = crewTarget(k);
+    if (!t) { k.done = true; pop(k.x, k.y, txt`${HELPERS.find(h => h.id === RUN.crew).name}: "Edges done!"`, '#ffd08a', 18); return; }
+    [k.tx, k.ty] = t;
+  }
+  const dx = k.tx - k.x, dy = k.ty - k.y, d = Math.hypot(dx, dy), step = CREW.speed * dt * (hAt(k.x, k.y) > hAt(k.tx, k.ty) + 2 ? 1.1 : 1);
+  if (d > 0.5) {
+    const want = Math.atan2(dy, dx);
+    let diff = want - k.rot; while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
+    k.rot += clamp(diff, -6 * dt, 6 * dt);
+    const mv = Math.min(step, d); k.x += dx / d * mv; k.y += dy / d * mv;
+  }
+  // trim the edge grass within reach
+  const r = CREW.reach, c0 = Math.max(0, Math.floor((k.x - r) / CELL)), c1 = Math.min(COLS - 1, Math.floor((k.x + r) / CELL));
+  const r0 = Math.max(0, Math.floor((k.y - r) / CELL)), r1 = Math.min(ROWS - 1, Math.floor((k.y + r) / CELL));
+  for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
+    const i = row * COLS + col;
+    if (G.cells[i] !== 3) continue;
+    const cx = col * CELL + CELL / 2, cy = row * CELL + CELL / 2;
+    if ((cx - k.x) ** 2 + (cy - k.y) ** 2 > r * r) continue;
+    G.cells[i] = 2; G.trimCount++; k.cut++;
+    trimCell(col, row);
+  }
+  placeModel(crewMesh, k.x, k.y, k.rot);
 }
 
 function placeModel(obj, x, y, rot) {
@@ -4936,6 +4998,7 @@ function update(dt) {
   updateFinder(dt);
   updateSwap();
   updateGhost();
+  crewTick(dt);
   updateHud();
   // all done? (if there are edges left, tell the player about the trimmer instead of ending)
   const edgesLeft = G.trimTotal - G.trimCount;
@@ -5527,6 +5590,13 @@ function finish(reason) {
     if (cut >= 0.95) career.wk.clean++;
     career.lastMowed[YARD.id] = career.day;
     career.slot++;
+    if (RUN.crew && career.helpers[RUN.crew]) {
+      const h = career.helpers[RUN.crew], hd = HELPERS.find(v => v.id === RUN.crew);
+      const fee = h.plan === 'share' ? Math.round(total * CREW.share * 100) / 100 : 0;
+      career.money -= fee; h.cost += fee; career.wk.earned -= fee; career.sum.earned -= fee;
+      bizLines.push(fee ? txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (you paid them $${fee.toFixed(2)}).`
+                        : txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (part of their daily wage).`);
+    }
     career.jobsDone++;
     if (RUN.lesson) career.gasCan = Math.max(0, career.gasCan - (fuelMax - G.fuel) * mw.burn);
     else career.tank = Math.max(0, G.fuel * mw.burn);
@@ -5834,6 +5904,11 @@ function startJob(id, paid, lesson = null) {
   const days = grassDays(y);
   RUN = paid ? { paid: true, tall: days > BIZ.overdueDays, payFactor: payFactor(days) } : { paid: false, tall: false, payFactor: 1 };
   if (lesson) { RUN.lesson = lesson; RUN.mowerOverride = helperMower(lesson); }
+  const ch = career.crew && career.helpers[career.crew];
+  if (paid && !lesson && ch && (career.summer || 1) >= CREW.from && (ch.today || 0) < HELP.jobsPerDay) {
+    RUN.crew = career.crew;
+    ch.today = (ch.today || 0) + 1;            // it uses up one of their jobs today
+  }
   setWeather(paid ? 'sun' : career.weather);
   saveCareer();
   newRun();
@@ -6352,6 +6427,14 @@ function showHub() {
       <span class="sub2" style="font-size:12px;color:#c9dcbf">Earned so far: ${money(c.earned)} · ${c.jobsDone} jobs</span>
       <button data-next>${left > 0 && !wet ? txt`Skip to tomorrow ➜` : txt`Next day ➜`}</button></div>`;
   if (wb) el.querySelector('.top').insertAdjacentHTML('afterend', wb);
+  // summer 2 on: "bring along to trim" buttons on the helpers' rows
+  if ((c.summer || 1) >= CREW.from) for (const hd of hired()) {
+    const b = el.querySelector(`[data-plan="${hd.id}"]`);
+    if (!b) continue;
+    b.insertAdjacentHTML('afterend', `<button class="${c.crew === hd.id ? '' : 'quiet'}" data-crew="${hd.id}">${c.crew === hd.id
+      ? txt`Trims with you on your jobs ✓` : txt`Bring along to trim`}</button>`);
+    el.querySelector(`[data-crew="${hd.id}"]`).addEventListener('click', () => { c.crew = c.crew === hd.id ? null : hd.id; SFX.click && SFX.click(); saveCareer(); showHub(); });
+  }
   // iPhones can't go full screen from a web page, but "Add to Home Screen" can: tell them (on their first few visits)
   if (/iPhone/.test(navigator.userAgent) && !FS.app && (c.seen.iosTip = (c.seen.iosTip || 0) + 1) <= 3)
     el.querySelector('.top').insertAdjacentHTML('afterend', `<div class="note">${txt`Tip for iPhones: tap Safari's <b>Share</b> button and choose <b>Add to Home Screen</b>. The game then opens full screen, like an app.`}</div>`);
