@@ -309,6 +309,11 @@
   #hub .warn, .card .warn { color: var(--red); } #hub .good, .card .good { color: var(--green); }
   #hub .note { background: rgba(255, 214, 102, 0.3); border-left: 4px solid #c9a227; border-radius: 3px; font-size: 16px; }
   #hub .meter { background: transparent; border: 1.5px solid var(--ink); border-radius: 2px; box-sizing: border-box; }
+  /* this week's goal, near the top of the clipboard */
+  #hub .weekGoal { margin: 8px 0; padding: 8px 12px; border: 1.5px dashed var(--ink); border-radius: 3px; font-size: 15px; text-align: left; }
+  #hub .weekGoal > div { margin-bottom: 4px; }
+  #hub .weekGoal .sub2 { margin-left: 6px; }
+  #hub .meter.wide { display: block; width: 100%; height: 10px; }
   /* colors written straight into the text (made for the old dark cards): darker inks on paper */
   .card [style*="#ffab7a"], .card [style*="#ff8a6b"] { color: var(--red) !important; }
   .card [style*="#ffe9a3"], .card [style*="#fff3a0"] { color: #8a6400 !important; }
@@ -5445,6 +5450,9 @@ function finish(reason) {
     const mw = currentMower();
     career.money += total;
     career.earned += total;
+    career.wk.jobs++; career.wk.earned += total; career.sum.jobs++; career.sum.earned += total;
+    if (medal === 'gold') { career.wk.golds++; career.sum.golds++; }
+    if (cut >= 0.95) career.wk.clean++;
     career.lastMowed[YARD.id] = career.day;
     career.slot++;
     career.jobsDone++;
@@ -5533,7 +5541,8 @@ function newCareer() {
     gasCan: BIZ.startGas, tank: MOWERS[0].tank,          // liters of gas in the can and in the mower
     owned: ['walk30'], mower: 'walk30', wearOf: { walk30: 15 },
     unlocked: ['peterson'], lastMowed: { peterson: -3 },
-    seen: {}, notes: [], helpers: {}
+    seen: {}, notes: [], helpers: {}, summer: 1, summerStart: 1,
+    wk: { jobs: 0, earned: 0, golds: 0, clean: 0, helperJobs: 0 }, sum: { jobs: 0, earned: 0, golds: 0, startRep: 0 }
   };
 }
 // new neighbors call once you have enough ★ — returns the ones who just called
@@ -5567,6 +5576,9 @@ function loadCareer() {
 }
 let career = loadCareer() || newCareer();
 career.helpers = career.helpers || {};
+if (!career.summer) { career.summer = 1; career.summerStart = career.day; }   // saves from before summers existed: week 1 starts now
+career.wk = career.wk || { jobs: 0, earned: 0, golds: 0, clean: 0, helperJobs: 0 };
+career.sum = career.sum || { jobs: 0, earned: 0, golds: 0, startRep: career.rep };
 for (const [hid, h] of Object.entries(career.helpers)) {
   const max = helperLicence(hid).deck;
   for (const [yid, L] of Object.entries(h.lessons || {})) {
@@ -5857,6 +5869,7 @@ function runHelperJob(hid, yid) {
   const share = h.plan === 'share' ? (pay + tip) * HELP.share : 0;
   career.money += pay + tip - share;
   h.earned += pay + tip; h.cost += share;
+  career.wk.helperJobs++; career.wk.earned += pay + tip - share; career.sum.earned += pay + tip - share;
   const before = helperLicence(hid).deck;
   h.jobs[yid] = (h.jobs[yid] || 0) + 1; h.today = (h.today || 0) + 1;
   const promoted = helperLicence(hid).deck > before ? helperLicence(hid).deck : 0;
@@ -5939,6 +5952,91 @@ function endWatch() {
   setTimeout(() => showHelperReport(r), 500);
 }
 
+// =====================================================================
+// SUMMERS AND WEEKS
+//  A summer is a number of weeks of 5 work days (2 jobs a day). Each week has one goal; reaching it earns a bonus.
+//  Missing a goal costs nothing. When the summer ends there's a summary, then the next summer starts.
+//  The first summer is short (6 weeks); later ones are longer, once the business gets serious.
+// =====================================================================
+const SUMMER = { daysPerWeek: 5, firstWeeks: 6, laterWeeks: 8, repKept: 0.85 };   // over the winter people forget a bit: you keep 85% of your ★
+const summerWeeks = (n = career.summer) => n === 1 ? SUMMER.firstWeeks : SUMMER.laterWeeks;
+const weekNow = () => Math.floor((career.day - career.summerStart) / SUMMER.daysPerWeek) + 1;
+const dayOfWeek = () => (career.day - career.summerStart) % SUMMER.daysPerWeek + 1;
+const RIDERS = ['tractor', 'standon', 'zt'];
+// the goals of the first summer, one per week. have(c) = [how far you are, how far you need to get]
+const GOALS_FIRST = [
+  { text: () => txt`Mow 4 yards this week`, have: c => [c.wk.jobs, 4], prize: 20 },
+  { text: () => txt`Earn $150 this week`, have: c => [Math.floor(c.wk.earned), 150], prize: 25 },
+  { text: () => txt`Win a gold medal this week`, have: c => [c.wk.golds, 1], prize: 30 },
+  { text: () => txt`Get to 10 ★ reputation`, have: c => [c.rep, 10], prize: 40 },
+  { text: () => txt`Own a riding mower`, have: c => [c.owned.some(id => RIDERS.includes(mowerById(id).type)) ? 1 : 0, 1], prize: 50 },
+  { text: () => txt`Cut 95% or more on 6 yards this week`, have: c => [c.wk.clean, 6], prize: 60 }
+];
+// later summers: these take turns, and get bigger each summer
+const GOALS_LATER = [
+  { text: n => txt`Earn $${n} this week`, size: s => 250 * s, have: (c, n) => [Math.floor(c.wk.earned), n] },
+  { text: n => txt`Win ${n} gold medals this week`, size: s => Math.min(5, s), have: (c, n) => [c.wk.golds, n] },
+  { text: n => txt`Your helpers mow ${n} yards this week`, size: s => 2 + s, have: (c, n) => [c.wk.helperJobs, n] },
+  { text: n => txt`Cut 95% or more on ${n} yards this week`, size: s => 5 + s, have: (c, n) => [c.wk.clean, n] }
+];
+function weekGoal(c = career) {
+  const w = weekNow();
+  if (w > summerWeeks()) return null;
+  if (c.summer === 1) { const g = GOALS_FIRST[w - 1]; return { text: g.text(), have: g.have(c), prize: g.prize }; }
+  const g = GOALS_LATER[(w - 1) % GOALS_LATER.length], n = g.size(c.summer);
+  return { text: g.text(n), have: g.have(c, n), prize: 40 + 15 * c.summer + 5 * w };
+}
+// on the clipboard: which week it is and this week's goal (and pay the prize when it's reached)
+function weekBox(c, notes) {
+  const g = weekGoal(c);
+  if (!g) return '';
+  const [have, need] = g.have, done = have >= need;
+  if (done && !c.wk.goalDone) {
+    c.wk.goalDone = true;
+    c.money += g.prize;
+    notes.push(txt`<b>Goal reached:</b> ${g.text}! Dad gives you a $${g.prize} bonus. "That's my kid!"`);
+    SFX.medal('gold');
+  }
+  const pct = Math.round(clamp(have / need, 0, 1) * 100);
+  return `<div class="weekGoal"><div><b>${txt`Summer ${c.summer} · week ${weekNow()} of ${summerWeeks()}`}</b>
+    <span class="sub2">${txt`day ${dayOfWeek()} of ${SUMMER.daysPerWeek}`}</span></div>
+    <div>${txt`This week's goal:`} ${g.text} <span class="sub2">(${Math.min(have, need)}/${need})</span>
+    ${c.wk.goalDone ? `<span class="good"> ✓ +$${g.prize}</span>` : ''}</div>
+    <span class="meter wide"><i style="width:${pct}%"></i></span></div>`;
+}
+// the end of a summer: a summary, then the next summer
+function summerOverCard() {
+  const c = career, s = c.sum, money = v => '$' + v.toFixed(2);
+  const el = $('hub');
+  el.innerHTML = `<h1>${txt`Summer ${c.summer} is over!`}</h1>
+    <div class="note">${c.summer === 1
+      ? txt`The leaves are starting to turn, and it's back to school on Monday. What a summer!`
+      : txt`Another summer done. The business is really growing!`}</div>
+    <p>${txt`Jobs done: <b>${s.jobs}</b>`}<br>${txt`Money earned: <b>${money(s.earned)}</b>`}<br>
+      ${txt`Gold medals: <b>${s.golds}</b>`}<br>${txt`Reputation: <b>${s.startRep} ★ → ${c.rep} ★</b>`}<br>
+      ${txt`Customers: <b>${c.unlocked.length}</b>`}</p>
+    <p class="sub2">${txt`Over the winter people forget a little: you'll start next summer with ${Math.round(c.rep * SUMMER.repKept)} ★.`}</p>
+    <div class="btns"><button id="nextSummerBtn">${txt`Start summer ${c.summer + 1} ➜`}</button></div>`;
+  el.classList.remove('hidden');
+  el.scrollTop = 0;
+  clickBtn('nextSummerBtn', startNextSummer);
+}
+function startNextSummer() {
+  const c = career;
+  c.summer++;
+  c.summerStart = c.day;
+  c.rep = Math.round(c.rep * SUMMER.repKept);
+  c.wk = { jobs: 0, earned: 0, golds: 0, clean: 0, helperJobs: 0 };
+  c.sum = { jobs: 0, earned: 0, golds: 0, startRep: c.rep };
+  for (const id of c.unlocked) c.lastMowed[id] = c.day - BIZ.readyDays - 1;   // everyone's grass grew all spring
+  c.weather = 'sun';
+  (c.notes = c.notes || []).push(c.summer === 2
+    ? txt`<b>School's out — summer ${c.summer}!</b> Your old customers are glad you're back, and this summer is ${summerWeeks()} weeks long. Time to get serious about the business.`
+    : txt`<b>Summer ${c.summer} begins!</b> ${summerWeeks()} weeks of work ahead.`);
+  saveCareer();
+  showHub();
+}
+
 function nextDay() {
   // helpers on a daily wage get paid every day — rain or shine, busy or not
   for (const hd of hired()) {
@@ -5949,7 +6047,12 @@ function nextDay() {
   career.day++;
   career.slot = 0;
   career.weather = career.day > 2 && Math.random() < BIZ.rainChance ? 'rain' : 'sun';
+  if (dayOfWeek() === 1) {                                     // a new week (the weekend is skipped)
+    if (!career.wk.goalDone && weekNow() > 1 && weekNow() <= summerWeeks()) (career.notes = career.notes || []).push(txt`The weekend's over. You missed last week's goal, but there's a new one this week!`);
+    career.wk = { jobs: 0, earned: 0, golds: 0, clean: 0, helperJobs: 0 };
+  }
   saveCareer();
+  if (weekNow() > summerWeeks()) return summerOverCard();
   showHub();
 }
 
@@ -6021,6 +6124,7 @@ function showHub() {
   setMowerModel(currentMower());
   setWeather(career.weather);
   resetArmed = false;
+  if (weekNow() > summerWeeks()) return summerOverCard();
 
   const c = career, mw = currentMower(), wet = c.weather === 'rain';
   const left = BIZ.jobsPerDay - c.slot;
@@ -6056,7 +6160,7 @@ function showHub() {
   const jobRows = [];
   for (const y of YARDS) {
     let best = null;
-    try { best = JSON.parse(localStorage.getItem(y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id)); } catch (e) {}
+    try { best = JSON.parse(localStorage.getItem(y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id + (y.v ? '_v' + y.v : ''))); } catch (e) {}
     const bestTxt = best && best.time && (best.cut || 0) >= 0.95
       ? txt` · best ${best.time.toFixed(1)}s <span class="medal ${best.medal || 'none'}" style="width:11px;height:11px"></span>` : '';
     if (!c.unlocked.includes(y.id)) {
@@ -6134,6 +6238,7 @@ function showHub() {
     }
   }
 
+  const wb = weekBox(c, notes);      // (may add a "goal reached" note, so it comes before the notes are shown)
   const el = $('hub');
   el.innerHTML = txt`
     <button class="quiet menuBtn" data-menu>☰ Menu</button>
@@ -6161,10 +6266,12 @@ function showHub() {
       <button data-cheat="worn">Wear out mower (test stalls)</button><button data-cheat="jobs">More jobs today</button>
       <button data-cheat="sun">Make it sunny</button><button data-cheat="rain">Make it rain</button>
       <button data-cheat="dog">Dog out next job</button><button data-cheat="cat">Cat out next job</button>
+      <button data-cheat="week">Skip to next week</button>
     </div>` : ''}
     <div class="foot"><button class="quiet" data-reset>Start over</button>
       <span class="sub2" style="font-size:12px;color:#c9dcbf">Earned so far: ${money(c.earned)} · ${c.jobsDone} jobs</span>
       <button data-next>${left > 0 && !wet ? txt`Skip to tomorrow ➜` : txt`Next day ➜`}</button></div>`;
+  if (wb) el.querySelector('.top').insertAdjacentHTML('afterend', wb);
   el.classList.remove('hidden');
   el.scrollTop = 0;
   saveCareer();
@@ -6214,6 +6321,7 @@ function showHub() {
     if (k === 'jobs') c.slot = 0;
     if (k === 'sun' || k === 'rain') c.weather = k;
     if (k === 'dog' || k === 'cat') c.nextPet = k;
+    if (k === 'week') { c.day = c.summerStart + weekNow() * SUMMER.daysPerWeek - 1; SFX.cash(); return nextDay(); }
     SFX.cash();
     showHub();
   });
