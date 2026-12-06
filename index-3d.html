@@ -680,7 +680,7 @@ const CAMERA = {
   fov: 55,
   turning: { dist: 205, height: 215, side: 34, ahead: 150, lag: 2.6 },
   fixed:   { dist: 215, height: 245, side: 0,  ahead: 95,  lag: 4 },
-  hills:   { height: 0.7, ahead: 1.3 }     // on hilly yards: a lower camera that looks further ahead, so the slope shows against the horizon
+  hills:   { height: 0.5, ahead: 1.7 }     // on hilly yards: a lower camera that looks further ahead, so the slope shows against the horizon
 };
 
 // grass texture sharpness (pixels per unit). Phones get smaller pictures: they have less graphics memory,
@@ -1581,7 +1581,7 @@ function buildHillShade() {
     const x = (c + 0.5) * st, z = YARD_H - (r + 0.5) * st;          // (the picture's first row is the front of the yard)
     const gx = slopeAt(x, z, 1, 0, 6), gz = slopeAt(x, z, 0, 1, 6);
     const facing = -(gx * L.x + gz * L.y), steep = Math.hypot(gx, gz);
-    const v = Math.round(clamp(1 + 1.1 * facing - 0.5 * steep, 0.55, 1.3) / 1.5 * 255), i = (r * w + c) * 4;
+    const v = Math.round(clamp(1 + 2.4 * facing - 1.1 * steep, 0.4, 1.45) / 1.5 * 255), i = (r * w + c) * 4;
     data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255;
   }
   const t = new THREE.DataTexture(data, w, h);
