@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Grass Routes</title>
 <meta name="description" content="Mow lawns, plan the fastest route and grow a summer business. Free to play in your browser. · Corta césped, planea la ruta más rápida y monta tu negocio de verano. Gratis en el navegador.">
 <!-- the preview card WhatsApp, Instagram etc. show when someone shares the link -->
@@ -459,6 +459,17 @@
     .edBtns { padding-top: 4px; gap: 5px; } .edBtns button { font-size: 14px; padding: 2px 8px; } .edBtns #edPlayBtn { font-size: 17px; }
     #title .myrow { font-size: 15px; padding: 3px 2px; } #title .myrow button { font-size: 13px; }
   }
+
+  /* ---- iPhones: the game fills the whole screen, including round corners and the notch (viewport-fit=cover);
+     these keep the buttons and the map clear of the notch and the home bar (env() is 0 on other screens) ---- */
+  #hud { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  #steerPad { left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); }
+  #gasBtn { right: calc(18px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #revBtn { right: calc(140px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
+  body.touch #miniWrap { left: calc(8px + env(safe-area-inset-left)); }
+  @media (max-height: 520px) { #revBtn { right: calc(120px + env(safe-area-inset-right)); } }
+  /* very short screens (a phone on its side with the browser's bars showing): a smaller map, so it doesn't cover the steering pad */
+  @media (max-height: 360px) { body.touch #miniWrap { width: 15vw; min-width: 96px; } }
 </style>
 <!-- Three.js is the 3D engine. This tells the browser where to download it from. -->
 <script>
@@ -1510,6 +1521,8 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => [100, 400, 1000].forEach(t => setTimeout(resize, t)));
 resize();
 
 const hemi = new THREE.HemisphereLight(0xffdcbc, 0x4d5a2a, 0.3);   // soft light from the sky (warm) and the lawn (green)
@@ -6339,6 +6352,9 @@ function showHub() {
       <span class="sub2" style="font-size:12px;color:#c9dcbf">Earned so far: ${money(c.earned)} · ${c.jobsDone} jobs</span>
       <button data-next>${left > 0 && !wet ? txt`Skip to tomorrow ➜` : txt`Next day ➜`}</button></div>`;
   if (wb) el.querySelector('.top').insertAdjacentHTML('afterend', wb);
+  // iPhones can't go full screen from a web page, but "Add to Home Screen" can: tell them (on their first few visits)
+  if (/iPhone/.test(navigator.userAgent) && !FS.app && (c.seen.iosTip = (c.seen.iosTip || 0) + 1) <= 3)
+    el.querySelector('.top').insertAdjacentHTML('afterend', `<div class="note">${txt`Tip for iPhones: tap Safari's <b>Share</b> button and choose <b>Add to Home Screen</b>. The game then opens full screen, like an app.`}</div>`);
   // a full-screen button on the clipboard too (phones: hides the browser's bars so nothing is cut off)
   if (FS.can && !FS.app && !FS.on()) {
     el.querySelector('[data-menu]').insertAdjacentHTML('afterend', `<button class="quiet hubFs" data-fs title="Full screen">${ic('full')}</button>`);
