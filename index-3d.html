@@ -4143,6 +4143,7 @@ function newRun() {
   if (!RUN.resume) clearRun();                  // a new lawn: forget any half-finished one   // (lessons: the helper's mower starts full; the gas comes out of your can afterwards)
   G.cells.set(cellsTemplate);
   dropUnreachable();
+  G.slideT = 0;                                  // seconds spent sliding on hills (for the mower tip at the end)
   G.cutCount = 0;
   maskData.fill(0); maskTex.needsUpdate = true;
   paintMiniUncut();
@@ -5461,7 +5462,7 @@ function finish(reason) {
         + txt` + tips ${money(tips)} = <b id="payTotal" style="color:#9be37a">$0.00</b>`
       : YARD.pay ? txt`Practice — a paid job would have earned ${money(total)}` : '',
     ...bizLines,
-    ghostLine, comment,
+    ghostLine, comment, mowerHint(medal),
     isBest ? txt`★ New personal best!` : (bestDone ? txt`Your best: ${best.time.toFixed(1)}s` : '')
   ].filter(Boolean);
   const title = reason === 'gas' && medal === 'none' ? txt`Out of gas!` :
@@ -5633,6 +5634,23 @@ const HILL_NOTE = {
   standon: txt`Hills: grips well, the best on slopes.`,
   zt:      txt`Hills: slides easily, so be careful on slopes.`
 };
+// A tip on the results page when a different mower would have suited this yard better
+const sizedName = m => shortName(m).toLowerCase() + ' (' + m.deck + '")';     // e.g. push mower (36")
+function mowerHint(medal) {
+  if (!career || RUN.daily || RUN.testDrive || RUN.mowerOverride || YARD.custom || YARD.testHills) return '';
+  const cur = currentMower(), owned = MOWERS.filter(m => career.owned.includes(m.id) && m.id !== cur.id);
+  const grip = m => (HILL_TYPES[m.type] || HILL_TYPES.walk).across;
+  if ((G.slideT || 0) > 1.5) {
+    // you slid a lot: the best-gripping riding mower you own (or the push mower, which never slides)
+    const better = owned.filter(m => grip(m) > grip(cur)).sort((a, b) => (grip(a) === Infinity) - (grip(b) === Infinity) || grip(b) - grip(a))[0];
+    if (better) return txt`Tip: you slid on the slopes a lot. Your ${sizedName(better)} grips better on hills.`;
+    if (cur.type !== 'standon') return txt`Tip: you slid on the slopes a lot. A stand-on mower grips much better on hills.`;
+  }
+  const ref = MOWERS.find(m => m.id === YARD.ref);
+  if (medal !== 'gold' && ref && ref.id !== cur.id && career.owned.includes(ref.id))
+    return txt`Tip: this yard suits your ${sizedName(ref)} best.`;
+  return '';
+}
 function hillSlide(m, dt, th) {
   G.hillWarn = (G.hillWarn || 0) - dt;
   const ht = hillType();
@@ -5641,6 +5659,7 @@ function hillSlide(m, dt, th) {
   const over = Math.abs(side) - ht.across;
   if (over <= 0) return;
   // slide sideways, downhill
+  G.slideT = (G.slideT || 0) + dt;
   const d = -Math.sign(side) * over * ht.slide * dt, nx = m.x + sx * d, ny = m.y + sy * d;
   if (!collides(nx, ny)) { m.x = nx; m.y = ny; }
   if (G.hillWarn <= 0 && Math.abs(th) > 0.1) {
