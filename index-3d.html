@@ -6752,6 +6752,28 @@ function edFromLink() {
 edFromLink();
 dailyFromLink();
 const RAINBOW_LINK = rainbowFromLink();
+// #records at the end of the address: a list of your best times on every yard, with a Copy button
+// (so you can paste them somewhere, e.g. from a phone where there's no developer console)
+if (location.hash.toLowerCase() === '#records') {
+  const rows = [];
+  const line = (name, k) => {
+    let b = null; try { b = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+    rows.push(name + ': ' + (b && b.time ? b.time.toFixed(1) + 's, ' + Math.round((b.cut || 0) * 100) + '% cut' + (b.medal && b.medal !== 'none' ? ', ' + b.medal : '') : 'not played'));
+  };
+  for (const y of YARDS) {
+    line(y.id, y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id + (y.v ? '_v' + y.v : ''));
+    if (y.v) line(y.id + ' (before it changed)', 'lmg3d_best_' + y.id);
+  }
+  const text = 'Grass Routes records\n' + rows.join('\n');
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f3ead2;color:#2b2418;font:16px/1.5 sans-serif;padding:20px;overflow:auto';
+  box.innerHTML = '<pre style="white-space:pre-wrap;font:15px/1.5 monospace"></pre><button style="font-size:18px;padding:10px 18px">Copy</button> <button style="font-size:18px;padding:10px 18px">Close</button>';
+  box.querySelector('pre').textContent = text;
+  const [copyB, closeB] = box.querySelectorAll('button');
+  copyB.onclick = () => { navigator.clipboard.writeText(text).then(() => copyB.textContent = 'Copied!', () => copyB.textContent = 'Select the text and copy it'); };
+  closeB.onclick = () => { box.remove(); history.replaceState(null, '', location.pathname + location.search); };
+  document.body.appendChild(box);
+}
 if (location.hash.toLowerCase() === '#hills') { try { localStorage.setItem('lmg3d_hills', '1'); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
 // (a link pasted into a tab where the game is already open)
 window.addEventListener('hashchange', () => { if ((edFromLink() || dailyFromLink()) && (TITLE.on || G.inHub)) showTitle(); });
