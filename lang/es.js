@@ -252,6 +252,7 @@ window.GR_LANG.es = {
   "Summer {} · week {} of {}": "Verano {} · semana {} de {}",
   "day {} of {}": "día {} de {}",
   "This week's goal:": "Objetivo de la semana:",
+  "Your \"summery\"": "Tu «resumen veraniego»",
   "Summer {} is over!": "¡Se acabó el verano {}!",
   "The leaves are starting to turn, and it's back to school on Monday. What a summer!": "Las hojas empiezan a cambiar de color y el lunes vuelves al cole. ¡Qué verano!",
   "Another summer done. The business is really growing!": "Otro verano terminado. ¡El negocio no para de crecer!",

@@ -6008,7 +6008,8 @@ function weekBox(c, notes) {
 function summerOverCard() {
   const c = career, s = c.sum, money = v => '$' + v.toFixed(2);
   const el = $('hub');
-  el.innerHTML = `<h1>${txt`Summer ${c.summer} is over!`}</h1>
+  el.innerHTML = `<h1>${txt`Your "summery"`} <span style="font-family:'Gochi Hand',cursive">;)</span></h1>
+    <h2 style="text-align:center;margin-top:0">${txt`Summer ${c.summer} is over!`}</h2>
     <div class="note">${c.summer === 1
       ? txt`The leaves are starting to turn, and it's back to school on Monday. What a summer!`
       : txt`Another summer done. The business is really growing!`}</div>
