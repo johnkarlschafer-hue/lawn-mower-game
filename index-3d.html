@@ -865,8 +865,62 @@ const YARDS = [
                 { kind: 'hedge', x: 1000, y: 60, w: 220, h: 26 }, { kind: 'hedge', x: 1000, y: 180, w: 220, h: 26 },
                 { kind: 'hedge', x: 80, y: 600, w: 260, h: 26 },
                 { kind: 'sedan', x: 475, y: 228, w: 62, h: 146, color: 0x111317 } ],
-    start:    { x: 506, y: 767, angle: -Math.PI / 2 } }
+    start:    { x: 506, y: 767, angle: -Math.PI / 2 } },
+  // ---- customers who only call from summer 2 on (summer: 2) ----
+  // a family on a rolling hillside with a basketball court at the top: made for the stand-on mower
+  { id: 'okafor', name: txt`The Okafors`, pay: 150, stars: 14, summer: 2, pet: { kind: 'dog', name: 'Kofi' }, w: 1040, h: 680, ref: 'standon48', medalEase: 1.1,
+    story: txt`The Okafors just moved into the big house on Ridge Road. Their lawn rolls down the hill in waves, with a basketball court at the top. "We heard you're the one to call."`,
+    house:    { x: 60,  y: 30,  w: 280, h: 160 },
+    look:     { wall: 0xd9c9b0, roof: '#4b3a33', storeys: 2, garages: [[70, 58], [136, 58]], door: 220, chimney: [240, 40], doorColor: 0x2c4a3e,
+                windows: [[40, 'n'], [200, 'n'], [40, 'e'], [110, 'e'], [40, 'w'], [110, 'w']],
+                windows2: [[70, 's'], [136, 's'], [220, 's']] },
+    driveway: { x: 105, y: 190, w: 120, h: 490 },
+    beds:     [ { x: 380, y: 40, w: 160, h: 36 } ],
+    trees:    [ { x: 520, y: 240, r: 26 }, { x: 900, y: 520, r: 28 }, { x: 330, y: 430, r: 22 }, { x: 620, y: 600, r: 18 }, { x: 980, y: 80, r: 22 } ],
+    props:    [ { kind: 'court', x: 640, y: 40, w: 160, h: 128 } ],
+    slope:    [40, 110, 0, 0],
+    hills:    [ { x: 700, y: 400, r: 140, h: 28 }, { x: 880, y: 200, r: 100, h: 18 } ],
+    start:    { x: 165, y: 647, angle: -Math.PI / 2 } },
+  // the town park: gentle hills, big old trees, benches and a playground. A job for the zero-turn and your helpers.
+  { id: 'hillcrest', name: txt`Hillcrest Park`, pay: 200, stars: 20, summer: 2, w: 1280, h: 800, ref: 'zt54', medalEase: 1.05,
+    story: txt`The town needs someone to look after Hillcrest Park: gentle hills, big old trees, benches and a playground. A huge job, so bring your fastest mower and your helpers.`,
+    house:    { x: 40,  y: 30,  w: 180, h: 110 },
+    look:     { wall: 0xcfc6b2, roof: '#5a3d2f', door: 90, wallH: 70, windows: [[40, 's'], [140, 's'], [50, 'e'], [50, 'w']] },
+    driveway: { x: 95,  y: 140, w: 70,  h: 660 },
+    beds:     [ { x: 600, y: 60, w: 160, h: 40 } ],
+    trees:    [ { x: 330, y: 140, r: 30 }, { x: 760, y: 220, r: 26 }, { x: 1150, y: 120, r: 32 }, { x: 420, y: 640, r: 28 },
+                { x: 820, y: 560, r: 24 }, { x: 1160, y: 620, r: 30 }, { x: 260, y: 460, r: 22 }, { x: 660, y: 420, r: 18 } ],
+    props:    [ { kind: 'bench', x: 560, y: 520, w: 50, h: 14 }, { kind: 'bench', x: 960, y: 420, w: 14, h: 50 }, { kind: 'bench', x: 300, y: 300, w: 50, h: 14 },
+                { kind: 'swing', x: 900, y: 690, w: 128, h: 56 } ],
+    slope:    [36, 24, 0, 0],
+    hills:    [ { x: 520, y: 380, r: 160, h: 18 }, { x: 1000, y: 300, r: 140, h: 14 } ],
+    start:    { x: 130, y: 767, angle: -Math.PI / 2 } }
 ];
+
+// ---- Some customers change their yards between summers: a vegetable patch, a swing set, new trees…
+// The changes are added on top of the yard from that summer on, and the yard starts fresh records.
+const YARD_CHANGES = {
+  peterson:  [ { summer: 2, props: [ { kind: 'garden', x: 440, y: 210, w: 128, h: 80 } ],
+                 note: () => txt`Mrs. Peterson planted a vegetable patch over the winter. "Mind my tomatoes, dear!"` } ],
+  kowalski:  [ { summer: 2, props: [ { kind: 'swing', x: 395, y: 300, w: 128, h: 56 } ],
+                 note: () => txt`The Kowalskis got the kids a swing set. You'll need a new route around it!` } ],
+  daniels:   [ { summer: 2, trees: [ { x: 420, y: 250, r: 18 }, { x: 580, y: 470, r: 20 } ],
+                 note: () => txt`Coach Daniels planted two new trees, a gift from his team.` } ],
+  henderson: [ { summer: 2, props: [ { kind: 'bbq', x: 690, y: 300, w: 128, h: 96 } ],
+                 note: () => txt`The Hendersons built a barbecue patio this spring.` } ]
+};
+for (const y of YARDS) y.base = { trees: y.trees || [], beds: y.beds || [], props: y.props || [], v: y.v };
+let yardsChanged = false;
+function applyYardChanges() {
+  for (const y of YARDS) {
+    const b = y.base, ch = (YARD_CHANGES[y.id] || []).filter(c => (career.summer || 1) >= c.summer);
+    y.trees = [...b.trees, ...ch.flatMap(c => c.trees || [])];
+    y.beds = [...b.beds, ...ch.flatMap(c => c.beds || [])];
+    y.props = [...b.props, ...ch.flatMap(c => c.props || [])];
+    y.v = ch.length ? (b.v || 1) + '-s' + ch[ch.length - 1].summer : b.v;      // a changed yard gets its own records
+  }
+  yardsChanged = true;
+}
 
 // ---- the dealer's test lawn: try a mower from the shop for 30 seconds before you buy it ----
 // Small and a bit tight on purpose: two trees close together (push mowers fit between them, the riding mowers don't),
@@ -921,7 +975,8 @@ const HILLS_YARD = { id: 'hills', name: txt`Hills test yard`, pay: 0, testHills:
   start:    { x: 330, y: 610, angle: -Math.PI / 2 } };
 const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
 let YARD = YARDS[0];
-const bestKey = () => YARD.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + YARD.id + (YARD.v ? '_v' + YARD.v : '');   // a changed yard starts fresh records
+const bestKeyOf = y => (y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id) + (y.v ? '_v' + y.v : '');
+const bestKey = () => bestKeyOf(YARD);   // a changed yard starts fresh records
 
 // ---- Mowers you can own ----
 //  Modelled on real mowers. deck = cutting width in inches, speed/reverse = units per second,
@@ -984,7 +1039,10 @@ const HELPERS = [
     story: txt`Maya (15) mows her grandpa's lawn every week. "Teach me your routes and I'll take care of the smaller yards."` },
   // the third helper turns up once Tommy and Maya each know 2 yards (word gets around that you train people well)
   { id: 'diego', name: txt`Diego`, stars: 12, after: { helpers: ['tommy', 'maya'], yards: 2 }, own: 'push21d', shirt: 0x3f7f5a, cap: 0xd08a2a,
-    story: txt`Diego (16) heard from Tommy and Maya that you're a good teacher. "I've got my uncle's old push mower. Show me a couple of yards and I'll do them as well as you!"` }
+    story: txt`Diego (16) heard from Tommy and Maya that you're a good teacher. "I've got my uncle's old push mower. Show me a couple of yards and I'll do them as well as you!"` },
+  // from summer 2: an experienced helper who can already drive a riding mower (exp = jobs' worth of experience she brings)
+  { id: 'priya', name: txt`Priya`, girl: true, stars: 10, summer: 2, exp: 12, shirt: 0xa0523a, cap: 0x2f4f6f,
+    story: txt`Priya (16) saw your notice at the hardware store. "I mowed for half my street last summer, and I can drive a riding mower. Try me on a big yard!"` }
 ];
 const HELP = {
   share: 0.4,          // "pay per job": the helper gets 40% of what the customer pays
@@ -5550,7 +5608,7 @@ function newCareer() {
 function checkUnlocks() {
   const fresh = [];
   for (const y of YARDS) {
-    if (career.unlocked.includes(y.id) || career.rep < y.stars) continue;
+    if (career.unlocked.includes(y.id) || career.rep < y.stars || (y.summer || 1) > (career.summer || 1)) continue;
     career.unlocked.push(y.id);
     career.lastMowed[y.id] = career.day - BIZ.readyDays - 1;   // their grass is ready right away
     trackOnce('reached-' + y.id);                                // (the visitor counter: how far players get)
@@ -5579,6 +5637,7 @@ let career = loadCareer() || newCareer();
 career.helpers = career.helpers || {};
 if (!career.summer) { career.summer = 1; career.summerStart = career.day; }   // saves from before summers existed: week 1 starts now
 career.wk = career.wk || { jobs: 0, earned: 0, golds: 0, clean: 0, helperJobs: 0 };
+applyYardChanges();
 career.sum = career.sum || { jobs: 0, earned: 0, golds: 0, startRep: career.rep };
 for (const [hid, h] of Object.entries(career.helpers)) {
   const max = helperLicence(hid).deck;
@@ -5601,7 +5660,7 @@ const hired = () => HELPERS.filter(h => career.helpers && career.helpers[h.id]);
 function helperJobs(hid) { return Object.values(career.helpers[hid].jobs || {}).reduce((a, b) => a + b, 0); }
 // the widest mower (in inches) a helper is allowed to use, and how many more jobs until the next one
 function helperLicence(hid) {
-  const n = helperJobs(hid);
+  const n = helperJobs(hid) + (HELPERS.find(h => h.id === hid).exp || 0);
   let deck = HELP.licence[0][1], next = null;
   for (const [jobs, d] of HELP.licence) { if (n >= jobs) deck = d; else if (!next) next = { jobs: jobs - n, deck: d }; }
   return { deck, next };
@@ -5626,7 +5685,7 @@ const trained = (hid, yid) => lessonsFor(hid, yid) >= HELP.lessonsNeeded;
 const yardsKnown = (hid) => career.helpers[hid] ? YARDS.filter(y => trained(hid, y.id)).length : 0;
 // is this helper ready to ask for a job? (enough stars, and for later helpers: the others trained enough)
 function helperWaiting(hd) {
-  if (career.rep < hd.stars) return false;
+  if (career.rep < hd.stars || (hd.summer || 1) > (career.summer || 1)) return false;
   return !hd.after || hd.after.helpers.every(id => yardsKnown(id) >= hd.after.yards);
 }
 const canSize = () => Math.max(BIZ.canSize, Math.round(currentMower().tank * 2.5));
@@ -5757,7 +5816,7 @@ function testDriveCard(cut) {
 }
 function startJob(id, paid, lesson = null) {
   const y = YARDS.find(v => v.id === id);
-  if (YARD !== y || !yardGroup.children.length) loadYard(id);
+  if (YARD !== y || !yardGroup.children.length || yardsChanged) { yardsChanged = false; loadYard(id); }
   career.lastYard = id;
   const days = grassDays(y);
   RUN = paid ? { paid: true, tall: days > BIZ.overdueDays, payFactor: payFactor(days) } : { paid: false, tall: false, payFactor: 1 };
@@ -6032,9 +6091,12 @@ function startNextSummer() {
   c.sum = { jobs: 0, earned: 0, golds: 0, startRep: c.rep };
   for (const id of c.unlocked) c.lastMowed[id] = c.day - BIZ.readyDays - 1;   // everyone's grass grew all spring
   c.weather = 'sun';
+  applyYardChanges();
   (c.notes = c.notes || []).push(c.summer === 2
     ? txt`<b>School's out — summer ${c.summer}!</b> Your old customers are glad you're back, and this summer is ${summerWeeks()} weeks long. Time to get serious about the business.`
     : txt`<b>Summer ${c.summer} begins!</b> ${summerWeeks()} weeks of work ahead.`);
+  for (const [id, list] of Object.entries(YARD_CHANGES))
+    for (const ch of list) if (ch.summer === c.summer && c.unlocked.includes(id)) c.notes.push(ch.note());
   saveCareer();
   showHub();
 }
@@ -6160,15 +6222,17 @@ function showHub() {
 
   // jobs
   const jobRows = [];
+  const nextUp = YARDS.filter(y => !c.unlocked.includes(y.id) && (y.summer || 1) <= c.summer).sort((a, b) => a.stars - b.stars)[0];
   for (const y of YARDS) {
     let best = null;
-    try { best = JSON.parse(localStorage.getItem(y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id + (y.v ? '_v' + y.v : ''))); } catch (e) {}
+    try { best = JSON.parse(localStorage.getItem(bestKeyOf(y))); } catch (e) {}
     const bestTxt = best && best.time && (best.cut || 0) >= 0.95
       ? txt` · best ${best.time.toFixed(1)}s <span class="medal ${best.medal || 'none'}" style="width:11px;height:11px"></span>` : '';
     if (!c.unlocked.includes(y.id)) {
+      if (nextUp !== y) continue;   // only show the next one coming up
       jobRows.push(txt`<div class="row locked"><div class="info"><div class="name">${ic('lock')} ${y.name}</div>
         <div class="sub2">Will call when you have ${y.stars} ★ (you have ${c.rep})</div></div></div>`);
-      break;   // only show the next one coming up
+      continue;
     }
     const d = grassDays(y), ready = d >= BIZ.readyDays, over = d > BIZ.overdueDays;
     const status = !ready ? txt`Mowed ${d === 0 ? txt`today` : d === 1 ? txt`yesterday` : txt`${d} days ago`} — ready in ${BIZ.readyDays - d} day${BIZ.readyDays - d > 1 ? 's' : ''}`
@@ -6213,6 +6277,7 @@ function showHub() {
   let teased = false;
   for (const hd of HELPERS) {
     const h = c.helpers[hd.id];
+    if (!h && (hd.summer || 1) > c.summer) continue;     // not around yet
     if (h) {
       const mid = helperMower(hd.id), known = YARDS.filter(y => trained(hd.id, y.id)).map(y => y.name);
       const net = h.earned - h.cost;
@@ -6334,7 +6399,7 @@ function showHub() {
   });
   on('[data-reset]', b => {
     if (!resetArmed) { resetArmed = true; b.textContent = txt`Tap again to erase everything`; return; }
-    career = newCareer(); saveCareer(); showHub();
+    career = newCareer(); applyYardChanges(); saveCareer(); showHub();
   });
 }
 
@@ -6876,7 +6941,7 @@ if (location.hash.toLowerCase() === '#records') {
     rows.push(name + ': ' + (b && b.time ? b.time.toFixed(1) + 's, ' + Math.round((b.cut || 0) * 100) + '% cut' + (b.medal && b.medal !== 'none' ? ', ' + b.medal : '') : 'not played'));
   };
   for (const y of YARDS) {
-    line(y.id, y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id + (y.v ? '_v' + y.v : ''));
+    line(y.id, (y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id) + (y.v ? '_v' + y.v : ''));
     if (y.v) line(y.id + ' (before it changed)', 'lmg3d_best_' + y.id);
   }
   const text = 'Grass Routes records\n' + rows.join('\n');
