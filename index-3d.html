@@ -4764,8 +4764,7 @@ function update(dt) {
     if (HG.on) {
       // hills: going up is harder (a lot harder pushing a mower by hand), going down a bit faster
       const up = slopeAt(m.x, m.y, Math.cos(m.rot), Math.sin(m.rot)) * Math.sign(sp);
-      const k = G.trimming || activeMower().type === 'walk' ? 2.6 : 1.3;
-      sp *= clamp(1 - up * k, 0.4, 1.35);
+      sp *= clamp(1 - up * hillType().climb, 0.4, 1.35);
     }
     const want = Math.abs(sp * dt);
     let nx = m.x + Math.cos(m.rot) * sp * dt, ny = m.y + Math.sin(m.rot) * sp * dt;
@@ -5617,15 +5616,32 @@ function topUpTank() {
 const TRACTOR = { turnSlow: 0.5, ease: 0.22 };   // how much steering slows the riding mower, and how smoothly its speed changes
 // ---- hills: driving a riding mower ACROSS a steep slope makes it slide downhill (and it could tip!) ----
 // Real advice for riding mowers: go straight up and down slopes, never across. Push mowers are fine.
-const HILL = { across: 0.3, slide: 260, warnEvery: 5 };
+// Each kind of mower handles hills differently, like the real ones:
+//   climb  = how much going uphill slows it down     across = how steep a side slope it can drive across before sliding
+//   slide  = how fast it slides once it starts
+const HILL = { warnEvery: 5 };
+const HILL_TYPES = {
+  walk:    { climb: 2.6, across: Infinity },               // you're on your feet: slow uphill, but it never slides
+  tractor: { climb: 1.3, across: 0.3,  slide: 260 },
+  standon: { climb: 1.0, across: 0.4,  slide: 200 },       // low and heavy at the back: grips the best
+  zt:      { climb: 1.2, across: 0.17, slide: 380 }        // fastest on the flat, but light at the front: slides easily
+};
+const hillType = () => HILL_TYPES[G.trimming ? 'walk' : activeMower().type] || HILL_TYPES.walk;
+const HILL_NOTE = {
+  walk:    txt`Hills: slow uphill, but it never slides.`,
+  tractor: txt`Hills: slides on steep side slopes.`,
+  standon: txt`Hills: grips well, the best on slopes.`,
+  zt:      txt`Hills: slides easily, so be careful on slopes.`
+};
 function hillSlide(m, dt, th) {
   G.hillWarn = (G.hillWarn || 0) - dt;
-  if (activeMower().type === 'walk') return;
+  const ht = hillType();
+  if (ht.across === Infinity) return;
   const sx = -Math.sin(m.rot), sy = Math.cos(m.rot), side = slopeAt(m.x, m.y, sx, sy);   // steepness to the side
-  const over = Math.abs(side) - HILL.across;
+  const over = Math.abs(side) - ht.across;
   if (over <= 0) return;
   // slide sideways, downhill
-  const d = -Math.sign(side) * over * HILL.slide * dt, nx = m.x + sx * d, ny = m.y + sy * d;
+  const d = -Math.sign(side) * over * ht.slide * dt, nx = m.x + sx * d, ny = m.y + sy * d;
   if (!collides(nx, ny)) { m.x = nx; m.y = ny; }
   if (G.hillWarn <= 0 && Math.abs(th) > 0.1) {
     G.hillWarn = HILL.warnEvery;
@@ -5669,7 +5685,7 @@ function testDriveCard(cut) {
     <p><b>${mw.name}</b></p>
     <p>${txt`You cut ${pct(cut)} of the test lawn in ${TEST_SECS} seconds.`}${before && cut <= before ? ' ' + txt`(Your best with it: ${pct(before)}.)` : ''}</p>
     <p>${cmp}</p>
-    <p class="small">${GOOD_FOR[mw.id] || mw.like}</p>
+    <p class="small">${GOOD_FOR[mw.id] || mw.like} ${HILL_NOTE[mw.type] || ''}</p>
     <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${career.money.toFixed(2)}`}</p>
     <div class="btns">
       ${owned || !afford ? '' : `<button id="tdBuy">${txt`Buy · $${mw.price}`}</button>`}
