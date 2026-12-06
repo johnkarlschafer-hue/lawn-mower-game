@@ -761,6 +761,18 @@ const YARDS = [
                 { x: 330, y: 330, r: 22 }, { x: 490, y: 380, r: 26 }, { x: 650, y: 330, r: 16 }, { x: 260, y: 480, r: 18 },
                 { x: 700, y: 480, r: 22 } ],
     start:    { x: 90, y: 527, angle: -Math.PI / 2 } },
+  // the first yard on a hillside: a gentle slope down to the street, for learning that uphill is slow work
+  { id: 'brennan', name: txt`The Brennans`, pay: 70, stars: 8, pet: { kind: 'cat', name: 'Pepper' }, w: 800, h: 560, ref: 'walk36', medalEase: 1.2,
+    story: txt`The Brennans live up on Ridge Road, and their lawn slopes all the way down to the street. Pushing uphill is slow, hard work — try mowing across the slope instead of up and down it.`,
+    house:    { x: 40,  y: 20,  w: 220, h: 130 },
+    look:     { wall: 0xe9dcc8, roof: '#3f5a6b', garage: 70, door: 165, chimney: [180, 30],
+                windows: [[40, 's'], [60, 'n'], [150, 'n'], [40, 'e'], [90, 'e'], [40, 'w'], [90, 'w']] },
+    driveway: { x: 75,  y: 150, w: 70,  h: 410 },
+    beds:     [ { x: 560, y: 36, w: 140, h: 40 } ],
+    trees:    [ { x: 420, y: 120, r: 22 }, { x: 680, y: 300, r: 26 }, { x: 330, y: 430, r: 18 } ],
+    slope:    [55, 40, 0, 0],                         // heights of the corners: back left, back right, front left, front right
+    hills:    [ { x: 520, y: 330, r: 120, h: 10 } ],
+    start:    { x: 110, y: 527, angle: -Math.PI / 2 } },
   { id: 'henderson', name: txt`The Hendersons`, pay: 85, stars: 10, pet: { kind: 'cat', name: 'Mittens' }, w: 960, h: 640, ref: 'tractor42', medalEase: 1.15,
     story: txt`The Hendersons have the biggest lot on the street — and a garden shed in the corner. "We're told you're the best in town."`,
     house:    { x: 330, y: 20,  w: 300, h: 160 },
@@ -5368,6 +5380,7 @@ function finish(reason) {
   if (RUN.testDrive) return testDriveCard(G.cutCount / grassTotal);
   if (RUN.daily) track(done ? 'daily-finished' : 'daily-gave-up');
   else if (done) trackOnce('first-yard-finished');
+  if (done && RUN.paid && !YARD.custom) trackOnce('finished-' + YARD.id);   // which customers players get through
   let medal = 'none';
   if (done) medal = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : t <= medalT.bronze ? 'bronze' : 'none';
   const comment =
@@ -5515,6 +5528,7 @@ function checkUnlocks() {
     if (career.unlocked.includes(y.id) || career.rep < y.stars) continue;
     career.unlocked.push(y.id);
     career.lastMowed[y.id] = career.day - BIZ.readyDays - 1;   // their grass is ready right away
+    trackOnce('reached-' + y.id);                                // (the visitor counter: how far players get)
     fresh.push(y);
   }
   return fresh;

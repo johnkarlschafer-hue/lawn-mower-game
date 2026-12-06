@@ -11,6 +11,8 @@ window.GR_LANG.es = {
   "The Kowalskis heard about you from Mrs. Peterson. Their driveway cuts the lawn right down the middle — plan your route!": "Los Kowalski han oído hablar de ti a Mrs. Peterson. Su camino de entrada parte el césped justo por la mitad: ¡planea tu ruta!",
   "Coach Daniels": "Coach Daniels",
   "Coach Daniels has a big lot, lots of trees and not much patience. \"Make it look like a ball field, kid.\" He pays well, though.": "El entrenador Daniels tiene un terreno grande, muchos árboles y poca paciencia. «Que parezca un campo de béisbol, chaval.» Eso sí, paga bien.",
+  "The Brennans": "Los Brennan",
+  "The Brennans live up on Ridge Road, and their lawn slopes all the way down to the street. Pushing uphill is slow, hard work — try mowing across the slope instead of up and down it.": "Los Brennan viven en lo alto de Ridge Road y su césped baja en cuesta hasta la calle. Empujar cuesta arriba es lento y cansado: prueba a cortar de lado a lado de la pendiente en vez de subir y bajar.",
   "The Hendersons": "Familia Henderson",
   "The Hendersons have the biggest lot on the street — and a garden shed in the corner. \"We're told you're the best in town.\"": "Los Henderson tienen el terreno más grande de la calle, y una caseta de jardín en la esquina. «Nos han dicho que eres el mejor del pueblo.»",
   "The Whitmores": "Familia Whitmore",
