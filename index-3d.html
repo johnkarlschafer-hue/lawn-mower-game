@@ -4921,7 +4921,22 @@ function perfFrame(gap, work) {
   }
 }
 let lastT = performance.now();
+// ---- game sites (portals) that host a copy of the game, e.g. CrazyGames. Their copy sets window.__PORTAL
+// (see tools/portal-build). There: tell the site when play starts and stops, no offline helper, no links to other sites. ----
+const PORTAL = window.__PORTAL || null;
+const CG = { ok: false, playing: false };
+if (PORTAL === 'crazygames' && window.CrazyGames && window.CrazyGames.SDK)
+  window.CrazyGames.SDK.init().then(() => { CG.ok = true; }).catch(() => {});
+function portalTick() {
+  if (!CG.ok) return;
+  const on = !!(G.started && !G.finished && !PAUSE.on && !G.inHub && !TITLE.on);
+  if (on === CG.playing) return;
+  CG.playing = on;
+  try { on ? window.CrazyGames.SDK.game.gameplayStart() : window.CrazyGames.SDK.game.gameplayStop(); } catch (e) {}
+}
+
 function frame(now) {
+  portalTick();
   pollPad(Math.min(0.1, (now - (frame.padT || now)) / 1000)); frame.padT = now;
   if (PAUSE.on) {
     // paused: nothing moves; redraw a few times a second only (saves battery), e.g. after the screen turns
@@ -6814,7 +6829,7 @@ function showTitle(page = 'main') {
         <small>All mower brands and customers in this game are made up.</small>
       </div>${back}`;
     // (added outside the big translated block above, so its Spanish keeps working)
-    el.querySelector('.credits').insertAdjacentHTML('beforeend',
+    if (!PORTAL) el.querySelector('.credits').insertAdjacentHTML('beforeend',
       `<br>${txt`Also on itch.io:`} <a href="https://grass-routes.itch.io/grass-routes" target="_blank" rel="noopener">grass-routes.itch.io</a>`);
   }
   el.classList.remove('hidden');
@@ -7513,7 +7528,7 @@ window.__grBooted = true;          // the start-up safety net (top of the file) 
 track('lang-' + LANG);
 updateFsBtn();
 // offline play: after the first visit the game opens without internet too (see sw.js)
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+if (!PORTAL && 'serviceWorker' in navigator && location.protocol === 'https:') {
   const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
   if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
 }
