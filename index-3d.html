@@ -1349,7 +1349,15 @@ function seeded(seed) {
   f.pick = (arr) => arr[Math.floor(f() * arr.length)];
   return f;
 }
-const canvas2d = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// Phones (Android Chrome especially) can wipe the game's pictures from memory while you're in another app.
+// Then the grass, the mini-map and the lighting come back dark or blank. We notice it and quietly reload,
+// carrying on exactly where you were (the same way "Continue" works).
+const GFX = { lost: false };
+const canvas2d = (w, h) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.addEventListener('contextlost', () => { GFX.lost = true; });
+  return c;
+};
 
 // =====================================================================
 //  GRASS PICTURES (drawn with the browser's canvas, like the 2D version)
@@ -1435,6 +1443,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view
 // if the phone runs out of graphics memory, next time start on the lightest graphics setting
 renderer.domElement.addEventListener('webglcontextlost', () => {
   try { localStorage.setItem('lmg3d_quality', '2'); } catch (e) {}
+  GFX.lost = true;
   track('webgl-lost');
 });
 renderer.shadowMap.enabled = true;
@@ -7344,6 +7353,31 @@ window.__grBooted = true;          // the start-up safety net (top of the file) 
 track('lang-' + LANG);
 updateFsBtn();
 try { if (sessionStorage.getItem('lmg3d_autoplay')) { sessionStorage.removeItem('lmg3d_autoplay'); playFromTitle(); } } catch (e) {}
+// back after the phone wiped the pictures (see GFX): carry straight on with the lawn you were mowing
+try {
+  if (sessionStorage.getItem('lmg3d_autoresume')) {
+    sessionStorage.removeItem('lmg3d_autoresume');
+    const sv = savedRun();
+    if (sv) { TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle'); SFX.init(); resumeRun(sv); G.paused = false; }
+    else playFromTitle();
+  }
+} catch (e) {}
+// coming back to the game: were the pictures wiped? (some phones don't say so, so also check one picture is still there)
+function gfxWiped() {
+  if (GFX.lost) return true;
+  try { return uncutCanvas.getContext('2d').getImageData(4, 4, 1, 1).data[3] === 0; } catch (e) { return false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  setTimeout(() => {
+    if (!gfxWiped()) return;
+    track('gfx-reload');
+    const playing = G.started && !G.finished && !G.inHub;
+    if (playing) saveRun();
+    if (!TITLE.on) try { sessionStorage.setItem(playing && savedRun() ? 'lmg3d_autoresume' : 'lmg3d_autoplay', '1'); } catch (e) {}
+    location.reload();
+  }, 300);
+});
 updateCamera(0, true);
 requestAnimationFrame(frame);
 window.__game = { G, keys, CAMERA, tilt, readTilt, ctrl, touch, setMode, finish, newRun, mowAt, update, updateCamera,
