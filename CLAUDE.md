@@ -14,6 +14,7 @@ Live at **https://grass-routes.pages.dev/** (Cloudflare Pages, deploys automatic
 | `lang/es.js` | Spanish text (`window.GR_LANG.es = { "English": "Español", … }`), loaded before the game script. |
 | `index.html` | Only a redirect to `index-3d.html` (keeps the link-preview tags). |
 | `fonts/` | Self-hosted fonts (woff2) + their OFL licences. No Google Fonts calls. |
+| `sw.js` | Offline helper (service worker): game files network-first, three.js cache-first. Bump `CACHE` only if something gets stuck. |
 | `manifest.json`, `icon-*.png`, `preview.jpg` | "Add to Home Screen" and the WhatsApp/social preview card. |
 | `old-2d.html` | The first 2D Phaser version. Kept for history; not used. |
 
@@ -39,6 +40,12 @@ Useful globals: `YARD` (current yard), `G` (current run: mower, cells, cut count
 - Palette: paper, ink, pencil grey, grass greens, red-pen red (`--paper`, `--ink`, `--pencil`, `--green`, `--red`). No neon, glow, purple gradients or glassmorphism.
 - The "ghost" replay only appears in a helper's second training run. John found it confusing anywhere else.
 - Credits say "Made by John Schafer" only.
+
+### Every device
+- Phones: `isPhone` = `(pointer: coarse)`. The "turn sideways" note is only for screens up to 700px wide (`UPRIGHT_PHONE`); tablets can play upright.
+- The top bar squeezes below 1300px wide (CSS `@media (max-width: 1300px)`). When adding a HUD button, check an iPhone SE sideways (667×375) and a 1280 laptop: FINISH must stay on screen.
+- Game controllers: `pollPad` / `padDrive` (RT go, LT reverse, stick steer, Start pause; D-pad + A/B work the menus). New keyboard shortcuts can be mapped with `pressKey`.
+- `es-module-shims` (top of the file) lets older iPhones (before iOS 16.4) load the game.
 
 ### Saves
 Progress lives in the browser's `localStorage` (keys start with `lmg3d_`), per web address. Don't rename keys without migrating old saves.

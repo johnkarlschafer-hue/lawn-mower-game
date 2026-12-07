@@ -32,7 +32,9 @@
 </style>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d8ff;
-    font-family: "Barlow Semi Condensed", "Arial Narrow", sans-serif; touch-action: none; user-select: none; }
+    font-family: "Barlow Semi Condensed", "Arial Narrow", sans-serif; touch-action: none; user-select: none;
+    -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;   /* iPhones: no text-select bubble, magnifier or grey flash when you hold GO */
+    overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
   #view { display: block; width: 100%; height: 100%; }
 
   /* ---- top bar ---- */
@@ -156,7 +158,7 @@
   button .ic { margin-right: 0.18em; } button .ic:only-child { margin: 0; }
   /* ---- phone held upright: ask to turn it sideways ---- */
   #rotateMsg { display: none; }
-  @media (orientation: portrait) and (pointer: coarse) {
+  @media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) {
     #rotateMsg { display: flex; position: fixed; inset: 0; z-index: 50; flex-direction: column; align-items: center;
       justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #e8f5e0; font-size: 20px;
       background: rgba(22, 33, 15, 0.97); }
@@ -391,6 +393,31 @@
   #title .credits { font-size: 18px; line-height: 1.5; }
   #title .credits small { color: var(--pencil); font-size: 15px; }
   #title .back { margin-top: 14px; }
+  .padfocus { outline: 3px dashed var(--red) !important; outline-offset: 3px; }
+  /* phones held sideways: a smaller logo and the menu in two columns, so every button fits on screen */
+  @media (max-height: 520px) {
+    #title { top: 50%; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); max-width: 92vw; padding: 10px 22px 12px; }
+    #title .gameTitle { font-size: clamp(34px, 11vh, 52px); }
+    #title .route { height: 16px; } #title .tag { font-size: 16px; margin-bottom: 0; }
+    #title .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 10px; margin-top: 8px; }
+    #title .menu button { min-width: 0; font-size: 17px; padding: 4px 10px; }
+    #title .menu button.big, #title .menu button.daily, #title .menu button[data-continue], #title .menu button[data-edplay] { grid-column: 1 / -1; justify-self: center; min-width: 60%; }
+    #title .menu button.big { font-size: 20px; }
+    #title .menu button small { font-size: 12px; }
+    #title .whoPick button { min-width: 120px; }
+    #title ol { font-size: 14px; line-height: 1.3; margin: 2px 0; } #title ol li { margin-bottom: 3px; }
+    #title h2 { font-size: 22px; margin: 0 0 4px; } #title .keys { font-size: 13px; margin-top: 4px; }
+    #title .set { margin: 6px 0; font-size: 16px; }
+    #title .menu button[data-tpage="myyards"] small { display: none; }
+    /* the "Back" / "Got it" button stays in sight at the bottom while the page scrolls */
+    #title .back { position: sticky; bottom: -12px; margin: 6px -22px -12px; padding: 6px 0 8px; background: var(--paper); }
+  }
+  @media (max-height: 400px) {
+    #title .gameTitle { font-size: 32px; } #title .route { display: none; } #title .tag { font-size: 14px; }
+    #title .menu { gap: 5px 10px; margin-top: 6px; }
+    #title .menu button { font-size: 15px; padding: 3px 8px; } #title .menu button.big { font-size: 18px; }
+    #title .menu button small { font-size: 11px; }
+  }
   /* ---- the yard editor ---- */
   #editor { position: fixed; inset: 0; z-index: 20; display: flex; gap: 12px; padding: 12px; box-sizing: border-box; font-family: var(--hand); color: var(--ink);
     background: #a07a46; }
@@ -470,6 +497,20 @@
   /* ---- iPhones: the game fills the whole screen, including round corners and the notch (viewport-fit=cover);
      these keep the buttons and the map clear of the notch and the home bar (env() is 0 on other screens) ---- */
   #hud { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  /* narrow screens (iPhone SE/mini sideways, tablets held upright): squeeze the top bar so Finish stays on screen */
+  #hud .bar, #hud button { flex-shrink: 0; }   /* the cut bar and the buttons never get squashed */
+  #camBtn .lbl { display: none; }   /* the camera button is just its icon (hover it for the name) */
+  #ghostDelta:empty, #combo:empty { display: none; }
+  @media (max-width: 1300px) {
+    #hud { gap: 6px; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+    #hud .bar { width: 62px; } #hud .fbar { width: 34px; } .fuel { gap: 3px; }
+    #timer { min-width: 0; } #medalNext { min-width: 0; font-size: 12px; } #style { min-width: 0; }
+    #hud button { padding: 2px 7px; font-size: 13px; }
+    #hud #finishBtn { letter-spacing: 0.5px; }
+    #stripe { display: none; }
+  }
+  @media (max-width: 600px) { #medalNext, #combo { display: none; } }
+  body.touch #help { display: none; }   /* the keyboard keys list is no use on a touch screen */
   #steerPad { left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); }
   #gasBtn { right: calc(18px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); }
   #revBtn { right: calc(140px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
@@ -524,7 +565,7 @@
     // a file that failed to load: only the game's own engine matters (an ad blocker stopping the visitor
     // counter, or a missing font, is harmless)
     var src = e.target && (e.target.src || e.target.href);
-    if (src && !/three|jsdelivr|lang\//.test(src)) return;
+    if (src && (!/three|jsdelivr|lang\//.test(src) || /es-module-shims/.test(src))) return;
     errs.push((e.message || (src ? 'could not load ' + src : e.target && e.target.tagName === 'SCRIPT' ? 'the game script could not load (old browser, or the 3D engine was blocked)' : 'error')) + (e.lineno ? ' (line ' + e.lineno + ')' : ''));
     if (!window.__grBooted) setTimeout(function () { note('error'); }, 1500);
   }, true);
@@ -535,6 +576,9 @@
   setTimeout(function () { note('timeout'); }, 20000);
 })();
 </script>
+<!-- older iPhones/iPads (before iOS 16.4) don't understand the import map below; this small helper fills the gap.
+     Newer browsers notice they don't need it and skip it. -->
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
 <script type="importmap">
   { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -3988,7 +4032,10 @@ function setWeather(w) {
 }
 
 // a little buzz on phones that support it (Android)
-const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+const buzz = (ms) => {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+  try { const a = PAD.gp && PAD.gp.vibrationActuator; if (a) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: 0.5, weakMagnitude: 0.7 }).catch(() => {}); } catch (e) {}
+};
 
 // White line showing your route (appears at the end)
 let routeLine = null;
@@ -4407,6 +4454,99 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
+
+// ---- game controllers: Xbox, PlayStation, Switch Pro, Steam Deck, Android TV boxes… ----
+//  Driving: RT (or A) = go, LT (or B) = reverse, left stick or D-pad = steer.
+//  Buttons: Start = pause · X = camera · Y = mower/trimmer · View/Select = clipboard · A = pull the cord.
+//  On the clipboard, title and other cards: stick / D-pad moves between buttons, A presses, B goes back.
+const PAD = { gp: null, prev: [], menuT: 0, focus: null, said: false };
+const PADB = { A: 0, B: 1, X: 2, Y: 3, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+window.addEventListener('gamepadconnected', () => {
+  if (PAD.said) return; PAD.said = true;
+  setTimeout(() => pop(G.mower.x, G.mower.y, txt`Controller ready: RT go · LT reverse · stick steer · Start pause`, '#fff3a0', 18), 300);
+});
+const pressKey = (code) => {   // a controller button does the same as its keyboard key
+  window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+};
+// which card (if any) is open and waiting for a choice
+function padCard() {
+  for (const id of ['bootFail', 'pauseCard', 'title', 'results', 'hub', 'editor', 'intro']) {
+    const el = $(id);
+    if (el && !el.classList.contains('hidden') && el.offsetParent !== null && el.querySelector('button')) return el;
+  }
+  return null;
+}
+function padMove(card, dx, dy) {
+  const btns = [...card.querySelectorAll('button:not([disabled]), a[href]')].filter(b => b.offsetParent !== null);
+  if (!btns.length) return;
+  const cur = btns.includes(PAD.focus) ? PAD.focus : null;
+  let next = btns[0];
+  if (cur) {
+    const r0 = cur.getBoundingClientRect(), cx = r0.x + r0.width / 2, cy = r0.y + r0.height / 2;
+    let best = Infinity; next = cur;
+    for (const b of btns) {
+      if (b === cur) continue;
+      const r = b.getBoundingClientRect(), vx = r.x + r.width / 2 - cx, vy = r.y + r.height / 2 - cy;
+      const along = vx * dx + vy * dy, side = Math.abs(vx * dy - vy * dx);
+      if (along <= 4) continue;                       // only buttons in that direction
+      const d = along + side * 2.5;                   // prefer the one straight ahead
+      if (d < best) { best = d; next = b; }
+    }
+  }
+  if (PAD.focus) PAD.focus.classList.remove('padfocus');
+  PAD.focus = next; next.classList.add('padfocus');
+  next.scrollIntoView({ block: 'nearest' });
+}
+function pollPad(dt) {
+  const list = navigator.getGamepads ? navigator.getGamepads() : [];
+  PAD.gp = null;
+  for (const g of list) if (g && g.connected) { PAD.gp = g; break; }
+  const gp = PAD.gp;
+  if (!gp) return;
+  const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+  const now = gp.buttons.map(x => x.pressed), was = PAD.prev;
+  const tap = (i) => now[i] && !was[i];
+  PAD.prev = now;
+  const card = padCard();
+  const driving = !card && !PAUSE.on && !G.inHub && !G.finished;
+  if (!card && PAD.focus) { PAD.focus.classList.remove('padfocus'); PAD.focus = null; }
+  if (card) {
+    // menus: move with the stick or D-pad (repeats while held), A presses, B = back
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    const dx = b(PADB.LEFT) || ax < -0.6 ? -1 : b(PADB.RIGHT) || ax > 0.6 ? 1 : 0;
+    const dy = b(PADB.UP) || ay < -0.6 ? -1 : b(PADB.DOWN) || ay > 0.6 ? 1 : 0;
+    PAD.menuT -= dt;
+    if (!dx && !dy) PAD.menuT = 0;
+    else if (PAD.menuT <= 0) { padMove(card, dx, dy); PAD.menuT = PAD.menuT < 0 ? 0.16 : 0.35; }
+    if (tap(PADB.A)) {
+      if (PAD.focus && card.contains(PAD.focus)) PAD.focus.click();
+      else padMove(card, 0, 1);
+    }
+    if (tap(PADB.B)) { const back = card.querySelector('[data-tpage="main"], .back button, #resumeBtn'); if (back) back.click(); else pressKey('Escape'); }
+    if (tap(PADB.START)) pressKey(PAUSE.on ? 'KeyP' : 'Enter');
+    return;
+  }
+  if (tap(PADB.START)) pressKey('KeyP');
+  if (!driving) return;
+  if (tap(PADB.X)) pressKey('KeyC');
+  if (tap(PADB.Y)) pressKey('KeyT');
+  if (tap(PADB.BACK)) pressKey('Escape');
+  if (tap(PADB.A) && G.stalled) pullCord();
+}
+// what the controller says about driving right now (null = not touching it)
+function padDrive() {
+  const gp = PAD.gp;
+  if (!gp || padCard()) return null;
+  const b = (i) => gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0;
+  const dead = (v) => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
+  let turn = dead(gp.axes[0] || 0);
+  if (b(PADB.LEFT)) turn = -1; else if (b(PADB.RIGHT)) turn = 1;
+  let drive = Math.max(b(PADB.RT), b(PADB.A) && !G.stalled ? 1 : 0, b(PADB.UP)) - Math.max(b(PADB.LT), b(PADB.B), b(PADB.DOWN));
+  if (Math.abs(drive) < 0.05) drive = 0;
+  if (!turn && !drive) return null;
+  return { turn: Math.sign(turn) * Math.pow(Math.abs(turn), 1.4), drive: clamp(drive, -1, 1) };
+}
 const down = (...codes) => codes.some(c => keys.has(c));
 
 // touch / mouse: hold on the lawn and the mower drives toward that spot
@@ -4424,7 +4564,9 @@ function toggleCamera() {
   pop(G.mower.x, G.mower.y, camMode === 'turning' ? txt`Camera: turns with you` : txt`Camera: always faces north`, '#e8f5e0');
 }
 function updateCamButton() {
-  document.getElementById('camBtn').innerHTML = ic('cam') + '<span class="lbl"> ' + (camMode === 'turning' ? txt`Turns with mower (C)` : txt`Fixed view (C)`) + '</span>';
+  const b = document.getElementById('camBtn');
+  b.innerHTML = ic('cam') + '<span class="lbl"> ' + (camMode === 'turning' ? txt`Turns with mower (C)` : txt`Fixed view (C)`) + '</span>';
+  b.title = camMode === 'turning' ? txt`Turns with mower (C)` : txt`Fixed view (C)`;
 }
 const clickBtn = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
 clickBtn('camBtn', toggleCamera);
@@ -4575,6 +4717,8 @@ function tiltProblem(msg) {
 }
 clickBtn('levelBtn', () => { lockSideways(); levelSoon(txt`Level set`); });
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
+// phones held upright get the "turn it sideways" note; tablets (wider than 700px) can be played either way
+const UPRIGHT_PHONE = '(orientation: portrait) and (pointer: coarse) and (max-width: 700px)';
 // ---- full screen: no browser bars around the game ----
 // Phones: it switches on by itself when you tap Play, and the button in the top bar turns it back on.
 // (iPhones don't allow this for web pages; there, "Add to Home screen" opens the game full screen.)
@@ -4778,6 +4922,7 @@ function perfFrame(gap, work) {
 }
 let lastT = performance.now();
 function frame(now) {
+  pollPad(Math.min(0.1, (now - (frame.padT || now)) / 1000)); frame.padT = now;
   if (PAUSE.on) {
     // paused: nothing moves; redraw a few times a second only (saves battery), e.g. after the screen turns
     lastT = now; frame.prev = now;
@@ -4844,7 +4989,7 @@ function pauseGame() {
 }
 function resumeGame() {
   if (!PAUSE.on) return;
-  if (window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches) return;   // still upright: wait
+  if (window.matchMedia(UPRIGHT_PHONE).matches) return;   // still upright: wait
   PAUSE.on = false;
   $('pauseCard').classList.add('hidden');
   document.body.classList.remove('paused');
@@ -4854,7 +4999,7 @@ clickBtn('pauseBtn', () => { if (PAUSE.on) resumeGame(); else pauseGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 window.addEventListener('pagehide', pauseGame);
 {
-  const upright = window.matchMedia('(orientation: portrait) and (pointer: coarse)');
+  const upright = window.matchMedia(UPRIGHT_PHONE);
   const check = () => { if (upright.matches) pauseGame(); };
   if (upright.addEventListener) upright.addEventListener('change', check); else upright.addListener(check);
 }
@@ -4870,8 +5015,9 @@ function update(dt) {
   if (down('ArrowUp', 'KeyW')) drive = 1;
   else if (down('ArrowDown', 'KeyS')) drive = -1;
 
-  const ph = phoneInput(dt);
-  if (ph) { turn = ph.turn; drive = ph.drive; }
+  const ph = phoneInput(dt), gp = padDrive();
+  if (gp) { turn = gp.turn; drive = gp.drive; }
+  else if (ph) { turn = ph.turn; drive = ph.drive; }
   else if (pointer.active && ctrl.mode === 'none') {
     const ndc = new THREE.Vector2(pointer.x / window.innerWidth * 2 - 1, -(pointer.y / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -6634,7 +6780,7 @@ function showTitle(page = 'main') {
         <li>Back at <b>your clipboard</b>: take jobs, earn money, buy bigger mowers and hire helpers.</li>
       </ol>
       <div class="keys">${isPhone ? txt`Phone: hold <b>GO</b> to drive (REV to back up) and drag the pad on the left to steer.`
-        : txt`Computer: <b>arrow keys</b> or <b>WASD</b> to drive · <b>T</b> trimmer · <b>P</b> pause · <b>C</b> camera · <b>Y</b> swap mowers at the trailer · <b>Esc</b> clipboard`}</div>
+        : txt`Computer: <b>arrow keys</b> or <b>WASD</b> to drive · <b>T</b> trimmer · <b>P</b> pause · <b>C</b> camera · <b>Y</b> swap mowers at the trailer · <b>Esc</b> clipboard<br>Game controller: <b>RT</b> go · <b>LT</b> reverse · <b>stick</b> steer · <b>Start</b> pause`}</div>
       ${TITLE.firstPlay ? txt`<div class="back"><button class="big" data-play>Got it — let's mow!</button></div>` : back}`;
   } else if (page === 'settings') {
     const opt = (key, val, label, on) => `<button data-set="${key}|${val}" class="${on ? 'on' : ''}">${label}</button>`;
@@ -7366,6 +7512,11 @@ showTitle();
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
 track('lang-' + LANG);
 updateFsBtn();
+// offline play: after the first visit the game opens without internet too (see sw.js)
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
+}
 try { if (sessionStorage.getItem('lmg3d_autoplay')) { sessionStorage.removeItem('lmg3d_autoplay'); playFromTitle(); } } catch (e) {}
 // back after the phone wiped the pictures (see GFX): carry straight on with the lawn you were mowing
 try {
