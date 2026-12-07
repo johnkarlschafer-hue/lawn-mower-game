@@ -328,6 +328,13 @@
     font-size: 30px; color: rgba(42,42,51,0.55); pointer-events: none; }
   #steerPad::before { content: '◀'; left: 12px; } #steerPad::after { content: '▶'; right: 12px; }
   #knob { background: var(--paper); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); color: var(--ink); font-family: var(--hand); }
+  /* once you know how to steer, the card disappears: only the knob stays (the whole area still works for steering).
+     While your thumb is on it, a faint outline shows how far you can drag. */
+  body.padKnown #steerPad { background: transparent; border-color: transparent; transition: background .2s, border-color .2s; }
+  body.padKnown #steerPad .hint, body.padKnown #steerPad::before, body.padKnown #steerPad::after { opacity: 0; transition: opacity .2s; }
+  body.padKnown #steerPad.active { background: rgba(246,238,214,0.18); border-color: rgba(42,42,51,0.25); }
+  body.padKnown #steerPad.active::before, body.padKnown #steerPad.active::after { opacity: 0.5; }
+  body.padKnown #knob { opacity: 0.8; }
   .pedal { font-family: var(--hand); font-weight: 400; background: var(--paper) !important; border: 4px solid; letter-spacing: 1px;
     box-shadow: 3px 3px 0 currentColor; }
   .pedal.on { transform: translate(2px, 2px); box-shadow: 1px 1px 0 currentColor; filter: none; background: #fff3d6 !important; }
@@ -4650,9 +4657,16 @@ clickBtn('ctrlBtn', () => setMode(ctrl.mode === 'auto' ? 'tilt' : ctrl.mode === 
   const pad = document.getElementById('steerPad'), knob = document.getElementById('knob');
   const RANGE = 70;   // pixels of drag for the sharpest turn
   const moveKnob = (dx) => { knob.style.transform = `translateX(${dx}px)`; };
+  // after you've steered a few times, the steering card turns see-through (see body.padKnown in the styles)
+  let padUses = 0; try { padUses = +localStorage.getItem('lmg3d_padUses') || 0; } catch (e) {}
+  const PAD_LEARNED = 15;
+  if (padUses >= PAD_LEARNED) document.body.classList.add('padKnown');
   pad.addEventListener('pointerdown', (e) => {
     touch.id = e.pointerId; touch.x0 = e.clientX; touch.steer = 0;
     pad.setPointerCapture(e.pointerId); moveKnob(0);
+    pad.classList.add('active');
+    if (padUses < PAD_LEARNED && ++padUses >= PAD_LEARNED) document.body.classList.add('padKnown');
+    try { localStorage.setItem('lmg3d_padUses', padUses); } catch (err) {}
   });
   pad.addEventListener('pointermove', (e) => {
     if (e.pointerId !== touch.id) return;
@@ -4660,7 +4674,7 @@ clickBtn('ctrlBtn', () => setMode(ctrl.mode === 'auto' ? 'tilt' : ctrl.mode === 
     touch.steer = dx / RANGE;
     moveKnob(dx);
   });
-  const release = (e) => { if (e.pointerId !== touch.id) return; touch.id = null; touch.steer = 0; moveKnob(0); };
+  const release = (e) => { if (e.pointerId !== touch.id) return; touch.id = null; touch.steer = 0; moveKnob(0); pad.classList.remove('active'); };
   pad.addEventListener('pointerup', release);
   pad.addEventListener('pointercancel', release);
   for (const [id, key] of [['gasBtn', 'gas'], ['revBtn', 'rev']]) {
