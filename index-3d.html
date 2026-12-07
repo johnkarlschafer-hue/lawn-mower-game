@@ -964,7 +964,7 @@ const YARDS = [
 const YARD_CHANGES = {
   peterson:  [ { summer: 2, props: [ { kind: 'garden', x: 440, y: 210, w: 128, h: 80 } ],
                  note: () => txt`Mrs. Peterson planted a vegetable patch over the winter. "Mind my tomatoes, dear!"` } ],
-  kowalski:  [ { summer: 2, props: [ { kind: 'swing', x: 395, y: 300, w: 128, h: 56 } ],
+  kowalski:  [ { summer: 2, props: [ { kind: 'swing', x: 370, y: 170, w: 128, h: 56 } ],
                  note: () => txt`The Kowalskis got the kids a swing set. You'll need a new route around it!` } ],
   daniels:   [ { summer: 2, trees: [ { x: 420, y: 250, r: 18 }, { x: 580, y: 470, r: 20 } ],
                  note: () => txt`Coach Daniels planted two new trees, a gift from his team.` } ],
@@ -1377,15 +1377,35 @@ function obstacleHit(x, y, rad) {
   const rectHit = (r) => rad === 0 ? inRect(x, y, r) : circleHitsRect(x, y, rad, r);
   if (rectHit(YARD.house)) return true;
   for (const b of YARD.beds) if (rectHit(b)) return true;
-  for (const p of YARD.props || []) if (rectHit(p)) return true;
+  for (const p of YARD.props || []) {
+    if (p.kind === 'swing') { for (const [lx, ly] of swingLegs(p)) if (Math.hypot(x - lx, y - ly) < 3 + rad) return true; continue; }
+    if (rectHit(p)) return true;
+  }
   for (const t of YARD.trees) if (Math.hypot(x - t.x, y - t.y) < t.r + rad) return true;
   return false;
 }
-function collides(x, y) {
+// A swing set: only its four feet are in the way on the ground; the grass underneath needs mowing too.
+// Like in real life, you push a walk-behind mower in under the top bar as far as your arms reach, then pull it back out.
+// Riding mowers don't fit under at all.
+const swingLegs = p => {
+  const cx = p.x + p.w / 2, cy = p.y + p.h / 2, dx = 58 * p.w / 128, dy = 24 * p.h / 56;
+  return [[cx - dx, cy - dy], [cx - dx, cy + dy], [cx + dx, cy - dy], [cx + dx, cy + dy]];
+};
+function swingBlocks(x, y, rot) {
+  const swings = (YARD.props || []).filter(p => p.kind === 'swing');
+  if (!swings.length || G.trimming) return false;                     // on foot with the trimmer you can duck under (slowly!)
+  const R = MOWER.bodyRadius;
+  if (activeMower().type !== 'walk') return swings.some(p => circleHitsRect(x, y, R, p));
+  if (rot === undefined) return false;
+  // walk-behind: you (behind the handle) can't go under the top bar, only the mower can
+  const back = MOWER.deckRadius + 10, ox = x - Math.cos(rot) * back, oy = y - Math.sin(rot) * back;
+  return swings.some(p => circleHitsRect(ox, oy, 4, { x: p.x + 4, y: p.y + 4, w: p.w - 8, h: p.h - 8 }));
+}
+function collides(x, y, rot) {
   const R = MOWER.bodyRadius;
   if (x - R < 0 || x + R > YARD_W || y - R < 0 || y + R > YARD_H) return true;
   for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < R + p.R) return true;    // don't run over the dog!
-  return obstacleHit(x, y, R);
+  return obstacleHit(x, y, R) || swingBlocks(x, y, rot);
 }
 // A "seeded" random generator: the same seed gives the same flowers and trees every time
 function seeded(seed) {
@@ -5119,7 +5139,8 @@ function update(dt) {
   // ...and like a car, backing up with the wheel turned right swings the BACK of the tractor to the right
   // (so the nose swings left). Steering follows your thumb in reverse too.
   if (activeMower().type === 'tractor' && !G.trimming) turn *= Math.min(1, Math.abs(G.throttle) * 3) * (G.throttle < 0 ? -1 : 1);
-  m.rot += turn * MOWER.turnSpeed * dt;
+  { const before = m.rot; m.rot += turn * MOWER.turnSpeed * dt;
+    if (swingBlocks(m.x, m.y, m.rot) && !swingBlocks(m.x, m.y, before)) m.rot = before; }   // can't swing round under a swing set
   // magnetic straight lines (phones): near straight and only steering lightly? get pulled into line.
   // The harder you steer, the weaker the pull — steer past assistHold and you're free to turn.
   let locked = false;
@@ -5146,7 +5167,7 @@ function update(dt) {
     }
     const want = Math.abs(sp * dt);
     let nx = m.x + Math.cos(m.rot) * sp * dt, ny = m.y + Math.sin(m.rot) * sp * dt;
-    if (collides(nx, ny) && G.trimming) {
+    if (collides(nx, ny, m.rot) && G.trimming) {
       // trimmer: glide along fences, walls and trees. Try steps a little to the side of where
       // you're heading (more and more), and take the first one that fits. No bonks.
       const dir = Math.sign(sp);
@@ -5161,9 +5182,9 @@ function update(dt) {
         if (found) break;
       }
       if (!found) { nx = m.x; ny = m.y; }
-    } else if (collides(nx, ny)) {
-      if (!collides(nx, m.y)) ny = m.y;
-      else if (!collides(m.x, ny)) nx = m.x;
+    } else if (collides(nx, ny, m.rot)) {
+      if (!collides(nx, m.y, m.rot)) ny = m.y;
+      else if (!collides(m.x, ny, m.rot)) nx = m.x;
       else { nx = m.x; ny = m.y; }
       // ran into something head-on? Bonk!
       if (Math.hypot(nx - m.x, ny - m.y) < want * 0.35 && Math.abs(th) > 0.5) bump(m, th);
