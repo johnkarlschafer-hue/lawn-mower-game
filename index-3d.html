@@ -7217,6 +7217,14 @@ dailyFromLink();
 const RAINBOW_LINK = rainbowFromLink();
 // #records at the end of the address: a list of your best times on every yard, with a Copy button
 // (so you can paste them somewhere, e.g. from a phone where there's no developer console)
+// #video at the end of the address: a clean screen for recording gameplay videos (for game sites and social media).
+// The top bar, map, messages and help disappear; the phone controls become invisible but still work.
+if (location.hash.toLowerCase() === '#video') {
+  const st = document.createElement('style');
+  st.textContent = '#hud,#miniWrap,#notes,#help,.pop,#pops,#perf{display:none!important}' +
+    '#steerPad,#gasBtn,#revBtn,#toolBtn,#knob{opacity:0!important}*{cursor:none!important}';
+  document.head.appendChild(st);
+}
 if (location.hash.toLowerCase() === '#records') {
   const rows = [];
   const line = (name, k) => {
