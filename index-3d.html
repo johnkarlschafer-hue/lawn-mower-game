@@ -377,6 +377,10 @@
   #title .menu button { min-width: 230px; font-size: 23px; }
   #title .menu button.big { font-size: 27px; }
   #title .menu button small { font-size: 15px; color: var(--pencil); }
+  /* the winter yard's button: a red and white candy-cane edge */
+  #title .menu button.santaBtn { border: 3px solid transparent; border-radius: 10px;
+    background: linear-gradient(var(--paper), var(--paper)) padding-box,
+                repeating-linear-gradient(45deg, #d4202a 0 8px, #ffffff 8px 16px) border-box; }
   /* the secret yard's button: a rainbow edge drawn like crayon */
   #title .menu button.rainbowBtn { border: 3px solid transparent; border-radius: 10px;
     background: linear-gradient(var(--paper), var(--paper)) padding-box,
@@ -1036,6 +1040,28 @@ const HILLS_YARD = { id: 'hills', name: txt`Hills test yard`, pay: 0, testHills:
   hills:    [ { x: 620, y: 300, r: 170, h: 30 } ],
   start:    { x: 330, y: 610, angle: -Math.PI / 2 } };
 const SPARKLE_RIDER = { id: 'sparkle', girl: true, hair: 0xf3d27a, shirt: 0xff9fcf, cap: 0xb89cf2 };
+// ---- the secret Winter Wonderland: Santa clears the snow off a yard on Christmas Eve (don't ask why) ----
+// Everything is white. The "mower" is Santa's sleigh with a snow plow on the front: where it goes, the snow is pushed
+// aside and the green grass underneath shows through, in stripes. The house has Christmas lights and a wreath, and the
+// yard has a decorated Christmas tree, pine trees, a snowman and a pile of presents to drive around.
+// The way in: hold your finger (or the mouse button) on the GRASS ROUTES title for 2 seconds, or open the game with
+// #santa at the end of the address. After that, a Winter Wonderland button stays on the title screen.
+const SANTA_YARD = { id: 'santa', name: txt`The Winter Wonderland`, pay: 0, snow: true, secret: true,
+  w: 1120, h: 760, ref: 'zt54',
+  house:    { x: 60, y: 40, w: 250, h: 160 },
+  look:     { wall: 0x9e3b32, roof: '#eef2f7', garage: 30, door: 170,
+              windows: [[45, 's'], [120, 's'], [60, 'n'], [150, 'n'], [50, 'e'], [110, 'e'], [50, 'w'], [110, 'w']] },
+  driveway: { x: 80, y: 200, w: 64, h: 560 },
+  beds:     [],
+  trees:    [ { x: 560, y: 330, r: 34, kind: 'xmas' },          // the big decorated tree in the middle
+              { x: 880, y: 590, r: 21, kind: 'snowman' },
+              { x: 380, y: 610, r: 19, kind: 'gifts' },
+              { x: 980, y: 140, r: 26, kind: 'pine' }, { x: 1050, y: 300, r: 20, kind: 'pine' },
+              { x: 720, y: 80, r: 22, kind: 'pine' }, { x: 1040, y: 690, r: 22, kind: 'pine' } ],
+  pets:     [['dog', 'Rudolph']],
+  birds:    { min: 4, max: 6 },
+  start:    { x: 112, y: 730, angle: -Math.PI / 2 } };
+const SANTA_RIDER = { id: 'santa', santa: true, hair: 0xf4f4f0, shirt: 0xc8102e, cap: 0xc8102e };
 let YARD = YARDS[0];
 const bestKeyOf = y => (y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id) + (y.v ? '_v' + y.v : '');
 const bestKey = () => bestKeyOf(YARD);   // a changed yard starts fresh records
@@ -1083,6 +1109,10 @@ const MOWERS = [
 MOWERS.push({ id: 'unicorn', type: 'zt', hidden: true, unicorn: true, name: txt`Sparkle · unicorn mower`, price: 0,
   like: txt`a unicorn with a rainbow mane and heart stickers`, trim: 0xff7eb6,
   deck: 54, speed: 175, reverse: 95, turn: 3.8, body: 40, tank: 20, burn: 0.03, wear: 0, color: 0xfaf3fa, cam: 1.26 });
+// Santa's sleigh (only on the Winter Wonderland): a red zero-turn with sleigh runners, a snow plow and a sack of presents
+MOWERS.push({ id: 'sleigh', type: 'zt', hidden: true, sleigh: true, name: txt`Santa's sleigh · snow plow`, price: 0,
+  like: txt`a red sleigh with golden runners, a snow plow and a sack of presents`, trim: 0xf3c64a,
+  deck: 54, speed: 175, reverse: 95, turn: 3.8, body: 40, tank: 20, burn: 0.03, wear: 0, color: 0xc8102e, cam: 1.26 });
 MOWERS.push({ id: 'push21', type: 'walk', hidden: true, name: txt`Tommy's family Sprigg 21 · 21" push mower`, price: 0,
   brand: 'sprigg', model: '21', trim: 0xffffff, old: true,
   like: txt`an old 21-inch push mower from the neighbors' shed`, deck: 21, speed: 110, reverse: 55, turn: 3.0, body: 15,
@@ -1190,7 +1220,7 @@ const SFX = {
   },
   setProfile(name) {
     this.profName = name;
-    this.prof = this.PROFILES[name] || (name === 'unicorn' ? this.PROFILES.zt54 : null) || this.PROFILES.walk30;
+    this.prof = this.PROFILES[name] || (name === 'unicorn' || name === 'sleigh' ? this.PROFILES.zt54 : null) || this.PROFILES.walk30;
     if (!this.ctx) return;
     const p = this.prof, t = this.ctx.currentTime;
     this.eng1.type = p.wave;
@@ -1224,6 +1254,15 @@ const SFX = {
   bonk()       { this.tone(110, 0.18, 'square', 0.1, 0, 55); this.noiseHit(0.12, 500, 0.35); },
   tick()       { this.tone(1400, 0.05, 'square', 0.05); },
   medalGone()  { this.tone(440, 0.25, 'triangle', 0.13, 0, 300); this.tone(300, 0.35, 'triangle', 0.12, 0.18, 200); },
+  // sleigh bells: a few bright little metal rings, slightly out of time
+  bells(vol = 0.028) {
+    if (!this.ctx) return;
+    for (let k = 0; k < 3; k++) {
+      const d = k * 0.05 + Math.random() * 0.025, f = [2637, 3136, 3520, 3951][Math.floor(Math.random() * 4)];
+      this.tone(f, 0.2, 'sine', vol, d); this.tone(f * 2.76, 0.07, 'sine', vol * 0.35, d);
+    }
+    this.noiseHit(0.03, 7000, vol * 0.5);
+  },
   chime(level) { [0, 4, 7].forEach((s, i) => this.tone(523 * Math.pow(2, (s + level * 2) / 12), 0.3, 'sine', 0.11, i * 0.07)); },
   pull()       { this.noiseHit(0.22, 900, 0.3); this.tone(70, 0.2, 'sawtooth', 0.08, 0.05, 140); },
   startUp()    { this.tone(55, 0.5, 'sawtooth', 0.14, 0, 110); this.noiseHit(0.3, 300, 0.2); },
@@ -1285,7 +1324,7 @@ const SFX = {
   // called every frame: fade the insects in/out and schedule their next calls
   ambientTick(audible) {
     if (!this.ctx || !this.bugBus) return;
-    const c = this.ctx, t = c.currentTime, on = audible && this.amb.insects;
+    const c = this.ctx, t = c.currentTime, on = audible && this.amb.insects && !YARD.snow;
     this.bugBus.gain.setTargetAtTime(on ? this.BUG_LEVEL : 0, t, on ? 1.5 : 0.3);
     if (!on) { for (const v of this.bugVoices) v.next = Math.max(v.next, t + Math.random()); return; }
     for (const v of this.bugVoices) {
@@ -1786,17 +1825,18 @@ function makeMask() {
 makeMask();
 const ghostOn = { value: 1 };
 const rainbowU = { value: 0 };     // 1 on the secret rainbow yard: cut grass comes out in rainbow colors
+const snowU = { value: 0 };        // 1 on the secret winter yard: the long grass is snow, and the plowed part is green
 
 const groundMat = new THREE.MeshStandardMaterial({ map: uncutTex, roughness: 1, metalness: 0, envMapIntensity: ENV });
 groundMat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, {
-    cutLight: { value: cutLightTex }, cutDark: { value: cutDarkTex }, mask: maskU, ghostOn, rainbow: rainbowU,
+    cutLight: { value: cutLightTex }, cutDark: { value: cutDarkTex }, mask: maskU, ghostOn, rainbow: rainbowU, snow: snowU,
     shadowOff: shadowOffU, yardSize: yardSizeU, tileRep: tileRepU, hillShade: hillShadeU
   });
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
       uniform sampler2D cutLight; uniform sampler2D cutDark; uniform sampler2D mask;
-      uniform sampler2D hillShade; uniform float ghostOn; uniform vec2 shadowOff; uniform vec2 yardSize; uniform vec2 tileRep; uniform float rainbow;
+      uniform sampler2D hillShade; uniform float ghostOn; uniform vec2 shadowOff; uniform vec2 yardSize; uniform vec2 tileRep; uniform float rainbow; uniform float snow;
       // rainbow bands running diagonally across the yard (pastel, so the stripes still show)
       vec3 rainbowAt(vec2 p) {
         vec3 c = 0.55 + 0.45 * cos(6.2831853 * (fract(dot(p, vec2(0.0022, 0.0013))) + vec3(0.0, 0.33, 0.67)));
@@ -1812,6 +1852,10 @@ groundMat.onBeforeCompile = (sh) => {
       float cut = smoothstep(0.42, 0.58, mk.r + (n - 0.45) * 0.3);
       vec3 cutCol = mix(cd, cl, smoothstep(0.35, 0.65, mk.g));
       if (rainbow > 0.5) cutCol = rainbowAt(vMapUv * yardSize) * mix(0.72, 1.0, smoothstep(0.35, 0.65, mk.g)) * (0.92 + 0.16 * n);
+      if (snow > 0.5) {
+        unc.rgb = mix(vec3(0.80, 0.84, 0.90), vec3(0.93, 0.95, 0.99), n) ;   // fresh snow, a little blue in the hollows
+        cutCol *= vec3(0.78, 0.9, 0.82);                                        // the grass under it: a bit frosty
+      }
       float upwind = texture2D(mask, vMapUv + shadowOff).r;      // long grass next to us casts a shadow
       float shade = 1.0 - smoothstep(0.42, 0.58, upwind + (n - 0.45) * 0.3);
       cutCol *= 1.0 - 0.38 * shade;
@@ -1826,6 +1870,7 @@ groundMat.onBeforeCompile = (sh) => {
       float bits = step(1.0 - pile * 0.8, h1);
       vec3 clipCol = mix(vec3(0.24, 0.40, 0.07), vec3(0.40, 0.44, 0.12), h2);   // fresh green to a bit straw-like
       if (rainbow > 0.5) clipCol = rainbowAt(vMapUv * yardSize + h2 * 300.0);
+      if (snow > 0.5) clipCol = mix(vec3(0.86, 0.89, 0.95), vec3(0.97, 0.98, 1.0), h2);   // lumps of plowed snow
       g = mix(g, g * vec3(0.8, 0.86, 0.66), pile * 0.6);                  // a soft darker band under the pile
       g = mix(g, clipCol, bits);
       g *= texture2D(hillShade, vMapUv).r * 1.5;                // the shape of the hills
@@ -2033,10 +2078,11 @@ function buildGrass(cells) {
     sh.uniforms.time = timeU;
     sh.uniforms.grassLen = grassLen;
     sh.uniforms.rainbow = rainbowU;
+    sh.uniforms.snow = snowU;
     sh.uniforms.hillShade = hillShadeU;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D grassMask; uniform sampler2D hillShade; uniform vec2 yardSize; uniform float time; uniform float grassLen; varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill;`)
+        uniform sampler2D grassMask; uniform sampler2D hillShade; uniform vec2 yardSize; uniform float time; uniform float grassLen; uniform float snow; varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 tuftW = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec4 mk = texture2D(grassMask, vec2(tuftW.x / yardSize.x, 1.0 - tuftW.z / yardSize.y));
@@ -2046,20 +2092,21 @@ function buildGrass(cells) {
         vLight = mk.g; vXZ = tuftW.xz;
         vHill = mix(1.0, texture2D(hillShade, vec2(yuv.x, 1.0 - yuv.y)).r * 1.5, inYard);
         float hgt = position.y / 8.0;
-        transformed.y *= mix(grassLen, 0.13, vCut);                  // mowed: short stubble
+        transformed.y *= mix(grassLen * (snow > 0.5 ? 0.45 : 1.0), 0.13, vCut);   // mowed: short stubble (snow: low, lumpy drifts)
         float sway = sin(time * 1.7 + tuftW.x * 0.045 + tuftW.z * 0.06) + 0.5 * sin(time * 3.1 + tuftW.z * 0.11);
-        transformed.x += sway * 0.6 * hgt * hgt * (1.0 - vCut);       // a gentle breeze
+        transformed.x += sway * 0.6 * hgt * hgt * (1.0 - vCut) * (1.0 - snow);   // a gentle breeze (snow doesn't sway)
       `);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; uniform float rainbow;`)
+        varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; uniform float rainbow; uniform float snow;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 stripe = mix(vec3(0.06, 0.2, 0.04), vec3(0.24, 0.4, 0.15), smoothstep(0.35, 0.65, vLight));
         if (rainbow > 0.5) {
           vec3 rb = 0.55 + 0.45 * cos(6.2831853 * (fract(dot(vXZ, vec2(0.0022, 0.0013))) + vec3(0.0, 0.33, 0.67)));
           stripe = mix(rb, vec3(1.0), 0.12) * mix(0.6, 0.85, smoothstep(0.35, 0.65, vLight));
         }
-        diffuseColor.rgb = mix(diffuseColor.rgb, stripe, vCut * (rainbow > 0.5 ? 0.95 : 0.7));
+        if (snow > 0.5) diffuseColor.rgb = mix(vec3(0.9, 0.93, 0.98), stripe * vec3(0.8, 0.92, 0.84), vCut);
+        else diffuseColor.rgb = mix(diffuseColor.rgb, stripe, vCut * (rainbow > 0.5 ? 0.95 : 0.7));
         diffuseColor.rgb *= vHill;`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // light blades like the ground`);
@@ -2527,7 +2574,7 @@ function buildHood() {
     if (z > H && z < H + 170) continue;   // not on the street
     spots.push([x, z, 34 + rnd() * 18]);
   }
-  for (const [x, z, r] of spots) buildTree(x, z, r, rnd, false, false, P);
+  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, false, P);   // (winter: snowy pines)
   const flat = (w, d, color, x, y, z) => {
     const p = new THREE.PlaneGeometry(w, d); p.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(p, mat(color)); m.position.set(x, y, z); m.receiveShadow = true; P.add(m); return m;
@@ -3328,6 +3375,35 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
       flatDecal(hearts, 14, 6, -30, 33.5, sd * 27.6, 0, sd > 0 ? 0 : Math.PI, 0);
     }
   }
+  if (mw && mw.sleigh && !ghost) {
+    // ---- Santa's sleigh: golden runners that curl up at the front, red side panels, a snow plow, bells and a sack of presents ----
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const gold = M(0xf3c64a, { roughness: 0.3, metalness: 0.7 }), sred = PAINT(0xc8102e), snowM = M(0xf4f6fa, { roughness: 0.7 });
+    for (const sd of [-1, 1]) {
+      const z = sd * 31;
+      const run = new THREE.CatmullRomCurve3([V3(-66, 3, z), V3(-20, 2, z), V3(30, 2, z), V3(50, 5, z), V3(58, 14, z), V3(54, 23, z), V3(47, 22, z)]);
+      add(new THREE.TubeGeometry(run, 40, 1.7, 8), gold, 0, 0, 0);
+      for (const x of [-50, -10, 28]) barC([x, 3, z], [x, 18, sd * 28], 1.1, gold, mg, sh);               // struts up to the body
+      add(new RoundedBoxGeometry(74, 15, 3, 2, 1.2), sred, -20, 23, sd * 29);                             // red side panel
+      barC([-57, 31, sd * 30], [17, 31, sd * 30], 1.2, gold, mg, sh);                                      // gold trim along the top
+      barC([17, 31, sd * 30], [26, 37, sd * 30], 1.2, gold, mg, sh);                                       // ...curling up at the front
+    }
+    // the snow plow: a curved golden blade in front of the deck, pushing a pile of snow
+    const blade = new THREE.CylinderGeometry(15, 15, 76, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.5);
+    const bl = add(blade, M(0xffd23a, { roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide }), 52, 15, 0);
+    bl.rotation.x = Math.PI / 2;
+    for (const z of [-16, 16]) barC([38, 9, z], [57, 10, z], 1.6, black, mg, sh);                        // plow arms
+    add(new THREE.SphereGeometry(13, 18, 12), snowM, 72, 1, 0).scale.set(0.55, 0.45, 2.6);                // the snow it's pushing
+    // sleigh bells on a red strap across the front
+    barC([24, 36, -22], [24, 36, 22], 0.9, sred, mg, sh);
+    for (const z of [-14, -5, 5, 14]) add(new THREE.SphereGeometry(2, 12, 10), gold, 25.5, 34, z);
+    // the sack of presents behind the seat
+    const sack = M(0x8a5a2f, { roughness: 0.95 });
+    add(new THREE.SphereGeometry(10, 20, 14), sack, -60, 50, 0).scale.set(1, 1, 1.25);
+    add(new THREE.CylinderGeometry(3.5, 5, 5, 14), sack, -60, 60, 0);
+    add(new RoundedBoxGeometry(6, 6, 6, 1, 1), M(0x1f7a3a), -59, 64, -4).rotation.y = 0.5;
+    add(new RoundedBoxGeometry(5, 7, 5, 1, 1), M(0xd4202a), -62, 65, 3).rotation.y = -0.4;
+  }
   g.userData.paint = [red, darkRed];
   g.userData.type = type;
   g.userData.mowerId = mw ? mw.id : null;
@@ -3336,9 +3412,11 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   part = wg;
   // dressed for a real summer job: a faded tee, khaki work shorts, socks and work boots, leather gloves,
   // ear protection, and a cap on backwards (soft, worn-in colors, not bright toy colors)
-  const skin = M(0xf2c294, { roughness: 0.62 }), shirt = M(look ? look.shirt : 0x8f9c86, { roughness: 0.95 }), jeans = M(0xb3a27a, { roughness: 0.95 });
-  const capM = M(look ? look.cap : 0x3a4560, { roughness: 0.8 }), shoeM = M(0x7a5634, { roughness: 0.75 }), sole = M(0x3a2c22, { roughness: 0.9 });
-  const sock = M(0xf1efe8, { roughness: 0.95 }), glove = M(0xb48752, { roughness: 0.85 }), muff = M(0x3b3f44, { roughness: 0.5 }), muffBand = M(0xd2a12b, { roughness: 0.5 });
+  const SANTA = !!(look && look.santa);      // Santa: red suit and trousers, white fur trim, black boots and gloves, a beard and a Santa hat
+  const skin = M(0xf2c294, { roughness: 0.62 }), shirt = M(look ? look.shirt : 0x8f9c86, { roughness: 0.95 }), jeans = M(SANTA ? 0xc8102e : 0xb3a27a, { roughness: 0.95 });
+  const capM = M(look ? look.cap : 0x3a4560, { roughness: 0.8 }), shoeM = M(SANTA ? 0x1d1d22 : 0x7a5634, { roughness: 0.75 }), sole = M(0x3a2c22, { roughness: 0.9 });
+  const fur = M(0xf6f6f2, { roughness: 1 }), legSkin = SANTA ? jeans : skin, armSkin = SANTA ? shirt : skin;
+  const sock = SANTA ? fur : M(0xf1efe8, { roughness: 0.95 }), glove = M(SANTA ? 0x1d1d22 : 0xb48752, { roughness: 0.85 }), muff = M(0x3b3f44, { roughness: 0.5 }), muffBand = M(0xd2a12b, { roughness: 0.5 });
   const hair = M(look && look.hair ? look.hair : 0x5a3a22, { roughness: 0.9 }), eyeW = M(0xffffff, { roughness: 0.3 }), iris = M(0x3b2a1a, { roughness: 0.3 }), lips = M(0xa4524a, { roughness: 0.6 });
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   // a smooth tapered limb from a (radius r1) to b (radius r2), with round joints
@@ -3361,11 +3439,11 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   const thigh = (a, b, parent) => {
     const m = a.map((v, i) => v + (b[i] - v) * 0.72);
     limb(a, m, 4.3, 4.0, jeans, parent);
-    limb(m, b, 3.1, 3.0, skin, parent);
+    limb(m, b, 3.1, 3.0, legSkin, parent);
   };
   const shin = (a, b, parent) => {
     const m = a.map((v, i) => v + (b[i] - v) * 0.78);
-    limb(a, m, 3.0, 2.5, skin, parent);
+    limb(a, m, 3.0, 2.5, legSkin, parent);
     limb(m, b, 2.6, 2.5, sock, parent);
   };
   const [hx, hy] = pose.hip, legs = [], knees = [];
@@ -3390,6 +3468,13 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   torso.scale.set(0.8, 1, 1.14); torso.rotation.z = pose.lean;
   add(new THREE.TorusGeometry(6.2, 0.75, 8, 28), M(0x2a2a30, { roughness: 0.6 }), hx + 1, hy + 2.6, 0).rotation.x = Math.PI / 2;   // belt
   add(new THREE.TorusGeometry(2.9, 0.6, 8, 20), shirt, hx + 1.6, hy + 25.6, 0).rotation.x = Math.PI / 2;                         // collar
+  if (SANTA) {
+    add(new THREE.SphereGeometry(7, 22, 16), shirt, hx + 4.2, hy + 9, 0).scale.set(0.85, 1, 1.05);                                  // a round belly
+    add(new THREE.TorusGeometry(6.3, 1.5, 8, 28), fur, hx + 1, hy + 1, 0).rotation.x = Math.PI / 2;                                  // fur hem
+    add(new RoundedBoxGeometry(1.6, 20, 3, 1, 0.7), fur, hx + 9.6, hy + 13, 0).rotation.z = 0.1;                                    // fur down the front
+    add(new RoundedBoxGeometry(1.4, 3.6, 4.4, 1, 0.5), M(0xf3c64a, { roughness: 0.3, metalness: 0.7 }), hx + 10.7, hy + 6, 0);        // belt buckle
+    add(new THREE.TorusGeometry(6.6, 0.9, 8, 28), M(0x1d1d22, { roughness: 0.5 }), hx + 1.8, hy + 6, 0).rotation.x = Math.PI / 2;    // wide black belt
+  }
   // head: neck, a slightly egg-shaped head with a chin, ears
   const hc = V(hx + 2, hy + 34.5, 0);
   add(new THREE.CylinderGeometry(2.3, 2.6, 6, 16), skin, hx + 1.8, hy + 27, 0);
@@ -3405,8 +3490,8 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   }
   add(new THREE.SphereGeometry(0.75, 14, 10), M(0xf0b98c, { roughness: 0.6 }), hc.x + 6.75, hc.y - 0.9, 0).scale.set(1, 1.05, 0.85);   // nose
   // freckles from working in the sun, and a little sunburn on the cheeks
-  const freck = M(0xd29a6e, { roughness: 0.7 }), blush = M(0xf2b08c, { roughness: 0.7 });
-  for (const z of [-1, 1]) {
+  const freck = M(0xd29a6e, { roughness: 0.7 }), blush = M(SANTA ? 0xf0907c : 0xf2b08c, { roughness: 0.7 });
+  for (const z of SANTA ? [] : [-1, 1]) {
     add(new THREE.SphereGeometry(1.5, 14, 10), blush, hc.x + 4.98, hc.y - 1.3, z * 3.1).scale.set(0.25, 0.55, 0.85);
     for (const [dy, dz] of [[-0.5, 2.4], [-1.2, 3.0], [-0.7, 3.5]])
       add(new THREE.SphereGeometry(0.17, 6, 4), freck, hc.x + 5.62 - (dz - 2.4) * 0.45, hc.y + dy, z * dz);
@@ -3423,6 +3508,19 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     for (const z of [-1, 1]) barC([hc.x + 3.6, hc.y + 4.6, z * 0.4], [hc.x + 5.4, hc.y + 3.4, z * 3.8], 0.8, hair, wg, sh);      // a light fringe, swept to the sides
     for (const z of [-2.3, 2.3]) barC([hc.x + 6.2, hc.y + 1.75, z], [hc.x + 6.35, hc.y + 2.05, z * 1.35], 0.22, iris, wg, sh);   // eyelashes
   }
+  if (SANTA) {
+    // rosy cheeks, little round glasses, a big white beard and moustache, and a red Santa hat with a white bobble
+    for (const z of [-1, 1]) add(new THREE.SphereGeometry(1.6, 14, 10), blush, hc.x + 5.2, hc.y - 0.9, z * 3.2).scale.set(0.3, 0.7, 0.9);
+    const rim = M(0xd8b04a, { roughness: 0.3, metalness: 0.7 });
+    for (const z of [-2.3, 2.3]) add(new THREE.TorusGeometry(1.55, 0.2, 6, 16), rim, hc.x + 6.5, hc.y + 0.7, z).rotation.y = Math.PI / 2;
+    add(new THREE.SphereGeometry(5.6, 24, 18), fur, hc.x + 3.4, hc.y - 5.2, 0).scale.set(0.75, 1.15, 1.05);                            // beard
+    for (const z of [-1, 1]) barC([hc.x + 6.9, hc.y - 1.9, z * 0.3], [hc.x + 6.2, hc.y - 2.8, z * 3.2], 1.0, fur, wg, sh);        // moustache
+    add(new THREE.SphereGeometry(6.75, 32, 16, -Math.PI * 0.63, Math.PI * 1.26, Math.PI * 0.28, Math.PI * 0.32), hair, hc.x - 0.3, hc.y, 0);
+    const th = 0.75, base = V(hc.x - 0.4, hc.y + 3.6, 0), dir = V(-Math.sin(th), Math.cos(th), 0);
+    const cone = add(new THREE.ConeGeometry(6.6, 15, 24), capM, base.x + dir.x * 7.5, base.y + dir.y * 7.5, 0); cone.rotation.z = th;
+    add(new THREE.TorusGeometry(6.7, 1.7, 10, 28), fur, base.x, base.y, 0).rotation.x = Math.PI / 2;                                // fur brim
+    add(new THREE.SphereGeometry(2.4, 14, 10), fur, base.x + dir.x * 15.5, base.y + dir.y * 15.5, 0);                                 // the bobble
+  } else {
   // hair under the cap (back and sides), then the cap - on backwards
   add(new THREE.SphereGeometry(6.75, 32, 16, -Math.PI * 0.63, Math.PI * 1.26, Math.PI * 0.28, Math.PI * 0.32), hair, hc.x - 0.3, hc.y, 0);
   add(new THREE.SphereGeometry(6.9, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), capM, hc.x - 0.5, hc.y + 3.1, 0).scale.set(1, 0.78, 1);
@@ -3436,6 +3534,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   }
   const band = add(new THREE.TorusGeometry(7.3, 0.75, 8, 28, Math.PI), muffBand, hc.x - 0.3, hc.y + 0.8, 0);
   band.rotation.y = Math.PI / 2;
+  }
   // arms: short sleeves, elbows, hands with a thumb
   const [ax, ay, az] = pose.hands;
   for (const s of [-1, 1]) {
@@ -3443,8 +3542,9 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     const E = [(S[0] + ax) / 2 - 1.5, (S[1] + ay) / 2 - 4.5, (S[2] + s * az) / 2 + s * 1.6];                 // elbow, a bit down and out
     const mid = S.map((v, i) => v + (E[i] - v) * 0.45);
     limb(S, mid, 3.0, 2.8, shirt);                                                                              // sleeve
-    limb(mid, E, 2.3, 2.05, skin);                                                                              // upper arm
-    limb(E, [ax, ay, s * az], 2.0, 1.6, skin);                                                                  // forearm
+    limb(mid, E, 2.3, 2.05, armSkin);                                                                           // upper arm
+    limb(E, [ax, ay, s * az], 2.0, 1.6, armSkin);                                                               // forearm
+    if (SANTA) add(new THREE.TorusGeometry(2.1, 0.9, 8, 16), fur, ...E.map((v, i) => [ax, ay, s * az][i] + (v - [ax, ay, s * az][i]) * 0.3)).lookAt(...E);   // fur cuffs
     add(new THREE.SphereGeometry(2.3, 16, 12), glove, ax + 0.4, ay - 0.3, s * az).scale.set(1.05, 0.82, 1);   // gloved hand
     barC([ax + 0.6, ay + 0.6, s * (az - 1.3)], [ax + 1.8, ay + 1.4, s * (az - 2.2)], 0.75, glove, wg, sh);     // thumb
     const cuff = E.map((v, i) => [ax, ay, s * az][i] + (v - [ax, ay, s * az][i]) * 0.22);
@@ -3905,6 +4005,7 @@ const clips = new THREE.InstancedMesh(clipGeo, new THREE.MeshStandardMaterial({ 
 clips.frustumCulled = false;
 scene.add(clips);
 let clipNext = 0;
+const snowClipColor = new THREE.Color(0xf2f5fa);
 const clipColors = [0x9ad873, 0x7cc257, 0xb8e892, 0x5e9e3e, 0x6fae48].map(c => new THREE.Color(c));
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -3922,7 +4023,7 @@ function emitClips(x, y, rot, count, power = 1) {
     clipSpin.set([(Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24], i * 3);
     clipRot.set([Math.random() * 6, Math.random() * 6, Math.random() * 6], i * 3);
     clipMax[i] = clipLife[i] = 1.2 + Math.random() * 1.2;
-    clips.setColorAt(i, clipColors[Math.floor(Math.random() * clipColors.length)]);
+    clips.setColorAt(i, YARD.snow ? snowClipColor : clipColors[Math.floor(Math.random() * clipColors.length)]);   // (winter: snow flies off the plow)
   }
   clips.instanceColor.needsUpdate = true;
 }
@@ -4036,9 +4137,214 @@ function updateRain(dt) {
   }
   rainGeo.attributes.position.needsUpdate = true;
 }
+
+// =====================================================================
+//  WINTER (the secret Winter Wonderland): falling snow, snowy land, Christmas decorations
+// =====================================================================
+// Falling snow: soft white flakes in a big box that follows the mower, drifting as they fall
+const SNOW_N = 1800, SNOW_BOX = 1500, SNOW_TOP = 650;
+const snowGeo = new THREE.BufferGeometry();
+{
+  const p = new Float32Array(SNOW_N * 3);
+  for (let i = 0; i < SNOW_N; i++) p.set([Math.random() * SNOW_BOX, Math.random() * SNOW_TOP, Math.random() * SNOW_BOX], i * 3);
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+}
+const flakeTex = (() => {
+  const c = canvas2d(32, 32), ctx = c.getContext('2d'), gr = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
+const snowFall = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: flakeTex, size: 5, sizeAttenuation: true, transparent: true,
+  depthWrite: false, opacity: 0.9, color: 0xffffff }));
+snowFall.frustumCulled = false; snowFall.visible = false;
+scene.add(snowFall);
+const XMAS = { bulbs: [], star: null, bellT: 0 };
+const BULB_COLORS = [0xff3030, 0x2fe05a, 0xffc83a, 0x3a8cff];
+function updateWinter(dt) {
+  if (!snowFall.visible) return;
+  const p = snowGeo.attributes.position.array, t = timeU.value;
+  for (let i = 0; i < p.length; i += 3) {
+    p[i + 1] -= (38 + (i % 7) * 4) * dt;
+    p[i] += Math.sin(t * 0.8 + i) * 9 * dt;
+    if (p[i + 1] < 0) { p[i + 1] += SNOW_TOP; p[i] = Math.random() * SNOW_BOX; p[i + 2] = Math.random() * SNOW_BOX; }
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+  snowFall.position.set(G.mower.x - SNOW_BOX / 2, 0, G.mower.y - SNOW_BOX / 2);
+  // the Christmas lights twinkle: each color fades in and out on its own beat
+  XMAS.bulbs.forEach((m, k) => {
+    const on = 0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.7);
+    m.color.setHex(BULB_COLORS[k % 4]).multiplyScalar(0.3 + 0.9 * on * on);
+  });
+  if (XMAS.star) XMAS.star.rotation.y = t * 0.8;
+}
+// the land past the fence turns white too (and back to green on every other yard)
+const snowLandTex = (() => {
+  const rnd = seeded(31), c = canvas2d(256, 256), ctx = c.getContext('2d');
+  ctx.fillStyle = '#e9eef5'; ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2200; i++) { ctx.fillStyle = rnd.pick(['#dfe6ef', '#f4f7fb', '#d6dfeb', '#ffffff']); ctx.fillRect(rnd() * 256, rnd() * 256, 3, 3); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 30);
+  return t;
+})();
+function winterLand(on) {
+  if (!outerLawnMat) return;
+  if (!outerLawnMat.userData.summer) outerLawnMat.userData.summer = { map: outerLawnMat.map, color: outerLawnMat.color.getHex() };
+  const su = outerLawnMat.userData.summer;
+  outerLawnMat.map = on ? snowLandTex : su.map;
+  outerLawnMat.color.setHex(on ? 0xffffff : su.color);
+  outerLawnMat.needsUpdate = true;
+}
+// a pine tree: stacked cones with snow on top of each layer. deco = a Christmas tree (lights, balls, tinsel, a star)
+function buildPine(x, z, r, parent, deco = false, inYard = true) {
+  const g = new THREE.Group(), rnd = seeded(Math.round(x * 3 + z * 7));
+  const needles = mat(deco ? 0x1d5a33 : 0x24553a, { roughness: 0.9 }), snowM = mat(0xf2f5fa, { roughness: 0.7 });
+  addMesh(new THREE.CylinderGeometry(r * 0.12, r * 0.16, r * 0.7, 12), mat(0x5a3b22, { roughness: 1 }), x, r * 0.35, z, g);
+  const tiers = 4, H = r * 1.05;
+  let top = 0;
+  for (let k = 0; k < tiers; k++) {
+    const R = r * (1 - k * 0.2), y0 = r * 0.45 + k * H * 0.62;
+    addMesh(new THREE.ConeGeometry(R, H, 18), needles, x, y0 + H / 2, z, g);
+    const s = 0.55;   // snow lying on the upper part of each layer (not on the decorated tree: it's been brushed off)
+    if (!deco) addMesh(new THREE.ConeGeometry(R * s * 1.05, H * s, 18), snowM, x, y0 + H - H * s / 2 + 0.6, z, g);
+    top = y0 + H;
+    if (deco) {
+      // shiny balls and little lights around the bottom edge of each layer
+      const n = Math.round(7 + R * 0.25);
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2 + k, rr = R * 0.82, yy = y0 + H * 0.16;
+        const bm = mat(rnd.pick([0xd4202a, 0xf3c64a, 0x2f6fd6, 0xe0e0e8]), { roughness: 0.2, metalness: 0.5 });
+        addMesh(new THREE.SphereGeometry(1.4 + r * 0.035, 12, 8), bm, x + Math.cos(a) * rr, yy, z + Math.sin(a) * rr, g);
+        const b2 = a + Math.PI / n;
+        addMesh(new THREE.SphereGeometry(1.1, 8, 6), XMAS.bulbs[(i + k) % 4], x + Math.cos(b2) * R * 0.6, y0 + H * 0.42, z + Math.sin(b2) * R * 0.6, g, false);
+      }
+    }
+  }
+  if (deco) {
+    // gold tinsel winding down the tree
+    const pts = [];
+    for (let i = 0; i <= 120; i++) {
+      const t = i / 120, y = top - 4 - t * (top - r * 0.6);
+      let rad = 0;           // hug the outside of whichever layer is widest at this height
+      for (let k = 0; k < tiers; k++) { const y0 = r * 0.45 + k * H * 0.62, f = (y - y0) / H; if (f >= 0 && f <= 1) rad = Math.max(rad, r * (1 - k * 0.2) * (1 - f)); }
+      rad = rad * 0.97 + 0.6;
+      pts.push(new THREE.Vector3(x + Math.cos(t * 22) * rad, y, z + Math.sin(t * 22) * rad));
+    }
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 300, 0.7, 5), mat(0xf3c64a, { roughness: 0.25, metalness: 0.8 })));
+    // a golden star on top, slowly turning
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 3.4 : 8; i ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false }).center(),
+      new THREE.MeshBasicMaterial({ color: 0xffe27a, toneMapped: false }));
+    star.position.set(x, top + 6, z); g.add(star); XMAS.star = star;
+  }
+  parent.add(g);
+  treeSpots.push({ x, z, r, top: top + 2, inYard });
+  return g;
+}
+// a snowman with a top hat, a carrot nose, a red scarf and stick arms
+function buildSnowman(x, z, r, parent) {
+  const g = new THREE.Group(), snowM = mat(0xf4f6fa, { roughness: 0.75 }), coal = mat(0x1d1d22, { roughness: 0.6 });
+  const balls = [[r * 0.95, r * 0.85], [r * 0.68, r * 2.2], [r * 0.48, r * 3.15]];
+  for (const [br, by] of balls) addMesh(new THREE.SphereGeometry(br, 28, 20), snowM, x, by, z, g);
+  const [hr, hy] = balls[2];
+  const nose = addMesh(new THREE.ConeGeometry(1.6, 9, 12), mat(0xf07a1a, { roughness: 0.6 }), x, hy, z + hr + 3.5, g);
+  nose.rotation.x = Math.PI / 2;                                            // (the snowman looks toward the street)
+  for (const s of [-1, 1]) addMesh(new THREE.SphereGeometry(1.3, 10, 8), coal, x + s * hr * 0.38, hy + hr * 0.3, z + hr * 0.88, g);
+  for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.32; addMesh(new THREE.SphereGeometry(0.9, 8, 6), coal, x + Math.sin(a) * hr * 0.6, hy - hr * 0.45 - Math.cos(a) * 1.5 + 1.5, z + hr * 0.82, g); }   // a smile
+  for (let i = 0; i < 3; i++) addMesh(new THREE.SphereGeometry(1.5, 10, 8), coal, x, balls[1][1] + r * 0.35 - i * r * 0.32, z + balls[1][0] * 0.97 - Math.abs(i - 1) * 0.8, g);   // buttons
+  const hat = mat(0x18181c, { roughness: 0.5 });
+  addMesh(new THREE.CylinderGeometry(hr * 1.05, hr * 1.05, 1.6, 24), hat, x, hy + hr * 0.8, z, g);
+  addMesh(new THREE.CylinderGeometry(hr * 0.65, hr * 0.68, hr * 1.1, 24), hat, x, hy + hr * 0.8 + hr * 0.55, z, g);
+  addMesh(new THREE.CylinderGeometry(hr * 0.69, hr * 0.69, 2, 24), mat(0xc8102e), x, hy + hr * 0.8 + 2, z, g);
+  const scarf = mat(0xd42630, { roughness: 0.9 });
+  addMesh(new THREE.TorusGeometry(hr * 0.85, 2.2, 10, 24), scarf, x, hy - hr * 0.8, z, g).rotation.x = Math.PI / 2;
+  barC([x + hr * 0.5, hy - hr * 0.9, z + hr * 0.6], [x + hr * 0.7, hy - hr * 2.0, z + hr * 0.9], 1.8, scarf, g);
+  const stick = mat(0x5a3b22, { roughness: 1 });
+  for (const s of [-1, 1]) {
+    const sx = x + s * balls[1][0] * 0.85, sy = balls[1][1] + r * 0.2;
+    barC([sx, sy, z], [sx + s * r * 0.9, sy + r * 0.55, z], 0.8, stick, g);
+    barC([sx + s * r * 0.7, sy + r * 0.43, z], [sx + s * r * 0.85, sy + r * 0.75, z + 1], 0.5, stick, g);   // twig fingers
+  }
+  parent.add(g);
+  return g;
+}
+// a pile of wrapped presents with ribbons and bows
+function buildGifts(x, z, r, parent) {
+  const g = new THREE.Group(), rnd = seeded(41);
+  const boxes = [[-0.35, -0.3, 15, 12, 15], [0.4, -0.2, 12, 16, 12], [0.05, 0.42, 18, 9, 13], [-0.2, -0.3, 9, 8, 9], [0.45, 0.45, 8, 7, 8]];
+  const wraps = [0xd4202a, 0x1f7a3a, 0x2f6fd6, 0xf3c64a, 0xb04ad6], ribbons = [0xf3c64a, 0xf4f4f4, 0xd4202a, 0xd4202a, 0xf3c64a];
+  boxes.forEach(([dx, dz, w, h, d], i) => {
+    const bx = x + dx * r, bz = z + dz * r, by = i === 3 ? 12 + h / 2 : h / 2;     // the 4th one sits on top of the first
+    const wrap = mat(wraps[i], { roughness: 0.55 }), rib = mat(ribbons[i], { roughness: 0.3, metalness: 0.3 });
+    const rot = rnd() * 1.2;
+    const sub = new THREE.Group(); sub.position.set(bx, by, bz); sub.rotation.y = rot; g.add(sub);
+    addMesh(new THREE.BoxGeometry(w, h, d), wrap, 0, 0, 0, sub);
+    addMesh(new THREE.BoxGeometry(w + 0.4, h + 0.4, 2), rib, 0, 0, 0, sub);
+    addMesh(new THREE.BoxGeometry(2, h + 0.4, d + 0.4), rib, 0, 0, 0, sub);
+    for (const s of [-1, 1]) addMesh(new THREE.TorusGeometry(2.2, 0.8, 8, 14), rib, s * 2, h / 2 + 1.6, 0, sub).rotation.y = s * 0.5;
+  });
+  parent.add(g);
+  return g;
+}
+// Christmas lights along the edge of the roof, a wreath on the front door, and candy canes by the front wall
+function decorateHouse(r, look, parent) {
+  const g = new THREE.Group(), wallH = look.wallH || (look.storeys === 2 ? 190 : 100), y = wallH - 2;
+  const ov = 10, x0 = r.x - ov + 1, x1 = r.x + r.w + ov - 1, z0 = r.y - ov + 1, z1 = r.y + r.h + ov - 1;
+  const wire = mat(0x1e2a1e, { roughness: 0.8 });
+  const run = (ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 9);
+    barC([ax, y + 0.5, az], [bx, y + 0.5, bz], 0.25, wire, g, false);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, sag = Math.abs(Math.sin(t * n * Math.PI / 2)) * 2.2;
+      const b = addMesh(new THREE.SphereGeometry(2.1, 10, 8), XMAS.bulbs[i % 4], ax + (bx - ax) * t, y - 1.5 - sag, az + (bz - az) * t, g, false);
+      b.scale.set(1, 1.4, 1);
+    }
+  };
+  run(x0, z1, x1, z1); run(x1, z1, x1, z0); run(x1, z0, x0, z0); run(x0, z0, x0, z1);
+  // the wreath, on the front door
+  const zf = r.y + r.h + 1.6, dx = r.x + look.door;
+  const leaves = mat(0x1d5a33, { roughness: 0.9 });
+  addMesh(new THREE.TorusGeometry(6.5, 2.4, 10, 24), leaves, dx, 58, zf + 1, g);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; addMesh(new THREE.SphereGeometry(0.95, 8, 6), mat(0xd4202a, { roughness: 0.3 }), dx + Math.cos(a) * 6.5, 58 + Math.sin(a) * 6.5, zf + 3.3, g); }
+  const bow = mat(0xd4202a, { roughness: 0.5 });
+  for (const s of [-1, 1]) addMesh(new THREE.TorusGeometry(2.2, 0.9, 8, 14), bow, dx + s * 2.2, 51.5, zf + 3.2, g).scale.set(1, 0.7, 0.6);
+  // candy canes along the front of the house
+  const cc = canvas2d(32, 32), cx2 = cc.getContext('2d');
+  cx2.fillStyle = '#ffffff'; cx2.fillRect(0, 0, 32, 32); cx2.fillStyle = '#d4202a';
+  for (let k = -32; k < 64; k += 16) { cx2.beginPath(); cx2.moveTo(k, 0); cx2.lineTo(k + 7, 0); cx2.lineTo(k + 7 + 32, 32); cx2.lineTo(k + 32, 32); cx2.fill(); }
+  const caneTex = texFrom(cc, [1, 3]);
+  const cane = mat(0xffffff, { map: caneTex, roughness: 0.35 });
+  for (const cx of [r.x + 20, r.x + r.w - 20, dx - 22, dx + 22]) {
+    addMesh(new THREE.CylinderGeometry(1.3, 1.3, 20, 10), cane, cx, 10, zf + 4, g);
+    const hook = addMesh(new THREE.TorusGeometry(3.2, 1.3, 8, 14, Math.PI), cane, cx + 3.2, 20, zf + 4, g);
+  }
+  parent.add(g);
+}
+// the obstacles in the Winter Wonderland (kind on the tree entry)
+function buildWinterThing(t, parent) {
+  if (t.kind === 'xmas') return buildPine(t.x, t.y, t.r, parent, true);
+  if (t.kind === 'pine') return buildPine(t.x, t.y, t.r, parent);
+  if (t.kind === 'snowman') return buildSnowman(t.x, t.y, t.r, parent);
+  if (t.kind === 'gifts') return buildGifts(t.x, t.y, t.r, parent);
+}
 function setWeather(w) {
   const wet = w === 'rain';
   rain.visible = wet;
+  snowFall.visible = w === 'snow';
+  scene.fog.near = 900; scene.fog.far = 2600;
+  if (w === 'snow') {
+    // a crisp winter afternoon: cool white light, a soft blue-white haze
+    sun.intensity = 2.3; sun.color.set(0xfff0dc);
+    hemi.color.set(0xe2ecff); hemi.intensity = 0.5;
+    renderer.toneMappingExposure = 0.86;
+    scene.fog.color.set(0xdfe7f1); scene.fog.near = 700; scene.fog.far = 2300;
+    grade.uniforms.warmth.value = -0.02;
+    grade.uniforms.saturation.value = 1.06;
+    grade.uniforms.contrast.value = 1.05;
+    grade.uniforms.vignette.value = 0.35;
+    return;
+  }
   // sunny days: warm golden late-afternoon light and haze. Rainy days: flat and grey.
   sun.intensity = wet ? 0.9 : 3.4;
   sun.color.set(wet ? 0xdfe6ee : 0xffc489);
@@ -4076,7 +4382,7 @@ function sizeMini() {
 }
 // paint the minimap lawn as all-uncut grass (the picture repeats like on the 3D lawn)
 function paintMiniUncut() {
-  mlctx.fillStyle = mlctx.createPattern(uncutMini, 'repeat');
+  mlctx.fillStyle = YARD.snow ? '#eef2f8' : mlctx.createPattern(uncutMini, 'repeat');   // (winter: snow)
   mlctx.fillRect(0, 0, YARD_W, YARD_H);
 }
 // make a color lighter (f > 1) or darker (f < 1), for the roof on the minimap
@@ -4188,6 +4494,8 @@ const medalT = { gold: 0, silver: 0, bronze: 0 };
 function loadYard(id) {
   YARD = typeof id === 'object' ? id : (YARDS.find(y => y.id === id) || YARDS[0]);   // (an object = a yard from the editor)
   rainbowU.value = YARD.rainbow ? 1 : 0;
+  snowU.value = YARD.snow ? 1 : 0;
+  winterLand(!!YARD.snow);
   clearTraffic();
   document.title = txt`Grass Routes — ${YARD.name}`;
   // 0. the yard's size: everything that depends on it gets resized
@@ -4208,9 +4516,12 @@ function loadYard(id) {
   fadeables.length = 0;
   treeSpots.length = 0;
   // 2. build the new ones
+  XMAS.bulbs = YARD.snow ? BULB_COLORS.map(c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false })) : [];
+  XMAS.star = null;
   fadeables.push(buildHouse(YARD.house, { ...YARD.look, parent: yardGroup }));
+  if (YARD.snow) decorateHouse(YARD.house, YARD.look, yardGroup);
   const rnd = seeded(5 + YARDS.indexOf(YARD));
-  for (const t of YARD.trees) buildTree(t.x, t.y, t.r, rnd, true, true, yardGroup);
+  for (const t of YARD.trees) t.kind ? buildWinterThing(t, yardGroup) : buildTree(t.x, t.y, t.r, rnd, true, true, yardGroup);
   buildBeds(); buildDriveway(); buildFence(); buildProps(); buildHood(); drawMiniStatic();
   if (HG.on) drapeScenery();
   buildHillLand();
@@ -4310,7 +4621,7 @@ function newRun() {
     deckRadius: mw.deck * 0.8,                         // 20 inches = 16 units of half-width
     bodyRadius: mw.body
   });
-  setMowerModel(mw, RUN.watch ? HELPERS.find(h => h.id === RUN.watch.hid) : RUN.secret ? SPARKLE_RIDER : null);   // watching a helper: it's them on the mower
+  setMowerModel(mw, RUN.watch ? HELPERS.find(h => h.id === RUN.watch.hid) : RUN.secret ? (YARD.snow ? SANTA_RIDER : SPARKLE_RIDER) : null);   // watching a helper: it's them on the mower
   SFX.setProfile(mw.id);
   grassLen.value = RUN.tall ? 1.5 : 1;
   fuelMax = mw.tank / mw.burn;                      // gas measured in "seconds of full-throttle mowing"
@@ -5017,6 +5328,7 @@ function frame(now) {
   updateClips(dt);
   updateRings(dt);
   updateRain(dt);
+  updateWinter(dt);
   updateCamera(dt, false);
   if (TITLE.on) titleCamera(dt);
   updateFading(dt);
@@ -5106,7 +5418,7 @@ function update(dt) {
     }
   }
 
-  if ((turn !== 0 || drive !== 0) && !G.started) { G.started = true; hideIntro(); SFX.startUp(); }
+  if ((turn !== 0 || drive !== 0) && !G.started) { G.started = true; hideIntro(); SFX.startUp(); if (YARD.snow) pop(G.mower.x, G.mower.y, txt`Ho ho ho!`, '#ffffff', 28); }
   if (G.started) {
     G.elapsed += dt;
     if (RUN.testDrive && G.elapsed >= TEST_SECS) { G.elapsed = TEST_SECS; finish('test'); return; }
@@ -5207,6 +5519,7 @@ function update(dt) {
   }
   const running = G.started && !G.stalled;
   SFX.engine(running, Math.min(1, Math.abs(th)), newlyCut, G.fuel / fuelMax < 0.2);
+  if (YARD.snow && running && Math.abs(th) > 0.1 && (XMAS.bellT -= dt) < 0) { XMAS.bellT = 0.28 + Math.random() * 0.14; SFX.bells(); }   // jingle while the sleigh moves
 
   // move the 3D model, swing the worker's legs as he walks, bob him up and down,
   // and make the mower shake from the engine (more when it's chewing through grass)
@@ -5708,7 +6021,7 @@ function showIntro() {
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
       ? txt`Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
-      : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : RUN.secret ? txt`A secret yard · rainbow grass` : RUN.testHills ? txt`Hills test yard · try going up, down and across` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
+      : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : RUN.secret ? (YARD.snow ? txt`A secret yard · clear the snow, Santa!` : txt`A secret yard · rainbow grass`) : RUN.testHills ? txt`Hills test yard · try going up, down and across` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
     ${RUN.testDrive ? `<p style="margin:8px 0 0">${txt`You have ${TEST_SECS} seconds. Cut as much grass as you can, then compare it with your own mower.`}</p>`
     : `<p class="small sub" style="color:#c9dcbf;margin:6px 0 0">${txt`Finish the lawn fast for a medal:`}</p>
     <div class="medals">
@@ -6895,6 +7208,10 @@ function showTitle(page = 'main') {
   el.classList.remove('hidden');
   el.scrollTop = 0;
   el.querySelectorAll('[data-tpage]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); showTitle(b.dataset.tpage); }));
+  const myYards = el.querySelector('[data-tpage="myyards"]');
+  if (myYards && santaFound()) myYards.insertAdjacentHTML('beforebegin',
+    `<button class="santaBtn${SANTA_LINK ? ' big' : ''}" data-santa>${txt`The Winter Wonderland`}<br><small>${txt`Santa's secret yard`}</small></button>`);
+  el.querySelectorAll('[data-santa]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playSanta(); }));
   el.querySelectorAll('[data-daily]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playDaily(+b.dataset.daily); }));
   el.querySelectorAll('[data-rainbow]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playRainbow(); }));
   el.querySelectorAll('[data-hills]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playHills(b.dataset.hills); }));
@@ -6907,6 +7224,17 @@ function showTitle(page = 'main') {
     gt.style.transform = `scale(${1 + TITLE.taps * 0.03})`;
     if (TITLE.taps >= 5) { TITLE.taps = 0; gt.style.transform = ''; playRainbow(); }
   });
+  // the other secret: hold the title down for 2 seconds (it slowly turns icy blue while you hold it)
+  if (gt) {
+    const stop = () => { clearTimeout(TITLE.holdT); TITLE.holdT = 0; gt.style.color = ''; gt.style.transition = ''; };
+    gt.addEventListener('pointerdown', () => {
+      stop();
+      gt.style.transition = 'color 2s, transform 0.15s'; gt.style.color = '#9fd4ff';
+      TITLE.holdT = setTimeout(() => { stop(); TITLE.taps = 0; gt.style.transform = ''; playSanta(); }, 2000);
+    });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) gt.addEventListener(ev, stop);
+    gt.addEventListener('contextmenu', (e) => e.preventDefault());    // (phones: no "copy text" menu on a long press)
+  }
   el.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation();
     const girl = b.dataset.who === 'girl';
@@ -7275,6 +7603,27 @@ function edFromLink() {
 edFromLink();
 dailyFromLink();
 const RAINBOW_LINK = rainbowFromLink();
+// ---- the Winter Wonderland (Santa clears the snow) ----
+function santaFound() { try { return localStorage.getItem('lmg3d_santa') === '1'; } catch (e) { return false; } }
+function playSanta() {
+  if (!santaFound()) track('santa-found');
+  try { localStorage.setItem('lmg3d_santa', '1'); } catch (e) {}
+  if (isPhone) goFullscreen();
+  $('editor').classList.add('hidden');
+  TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle');
+  loadYard(SANTA_YARD);
+  RUN = { paid: false, tall: false, payFactor: 1, secret: true, mowerOverride: 'sleigh' };
+  setWeather('snow');
+  newRun();
+  track('santa-play');
+}
+// the address ends in #santa: the Winter Wonderland button shows up on the title screen
+const SANTA_LINK = (() => {
+  if (location.hash.toLowerCase() !== '#santa') return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  try { localStorage.setItem('lmg3d_santa', '1'); } catch (e) {}
+  return true;
+})();
 // #records at the end of the address: a list of your best times on every yard, with a Copy button
 // (so you can paste them somewhere, e.g. from a phone where there's no developer console)
 // #video at the end of the address: a clean screen for recording gameplay videos (for game sites and social media).
