@@ -383,6 +383,14 @@
   #results .helperPoor b { text-decoration: none; }
   #results .helperPoor ul { margin: 6px 0 0; padding-left: 20px; }
   #results .helperPoor li { margin: 4px 0; }
+  /* "Secrets found" under the title, and snow falling on the title screen in December */
+  #title .secrets { font-size: 14px; opacity: 0.75; margin: -2px 0 8px; }
+  #title .secrets span { font-family: 'Gochi Hand', cursive; font-size: 16px; opacity: 1; }
+  .titleSnow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+  body:not(.intitle) .titleSnow { display: none; }
+  .titleSnow i { position: absolute; top: -10px; border-radius: 50%; background: #fff; opacity: 0.85;
+    box-shadow: 0 0 3px rgba(150,170,200,0.6); animation: titleFlake linear infinite; }
+  @keyframes titleFlake { to { transform: translate(30px, 110vh); } }
   /* the winter yard's button: a red and white candy-cane edge */
   #title .menu button.santaBtn { border: 3px solid transparent; border-radius: 10px;
     background: linear-gradient(var(--paper), var(--paper)) padding-box,
@@ -6152,7 +6160,7 @@ function finish(reason) {
     career.money += total;
     career.earned += total;
     career.wk.jobs++; career.wk.earned += total; career.sum.jobs++; career.sum.earned += total;
-    if (medal === 'gold') { career.wk.golds++; career.sum.golds++; }
+    if (medal === 'gold') { career.wk.golds++; career.sum.golds++; career.goldsEver = (career.goldsEver || 0) + 1; }
     if (cut >= 0.95) career.wk.clean++;
     career.lastMowed[YARD.id] = career.day;
     career.slot++;
@@ -7260,8 +7268,26 @@ function showTitle(page = 'main') {
   el.scrollTop = 0;
   el.querySelectorAll('[data-tpage]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); showTitle(b.dataset.tpage); }));
   const myYards = el.querySelector('[data-tpage="myyards"]');
-  if (myYards && santaFound()) myYards.insertAdjacentHTML('beforebegin',
-    `<button class="santaBtn${SANTA_LINK ? ' big' : ''}" data-santa>${txt`The Winter Wonderland`}<br><small>${txt`Santa's secret yard`}</small></button>`);
+  // the Winter Wonderland: in December it's a Christmas event everyone sees (and it snows on the title);
+  // the rest of the year it's a secret again, until you find it
+  const dec = isDecember();
+  if (myYards && (santaFound() || dec)) myYards.insertAdjacentHTML('beforebegin',
+    `<button class="santaBtn${SANTA_LINK || (dec && !santaFound()) ? ' big' : ''}" data-santa>${txt`The Winter Wonderland`}<br><small>${dec
+      ? txt`Christmas special · Santa clears the snow` : txt`Santa's secret yard`}</small></button>`);
+  if (dec) {
+    let f = '';
+    for (let i = 0; i < 70; i++) f += `<i style="left:${(i * 37) % 100}%;animation-duration:${6 + (i * 13) % 7}s;animation-delay:-${(i * 7) % 11}s;width:${4 + i % 5}px;height:${4 + i % 5}px"></i>`;
+    if (!document.querySelector('.titleSnow')) document.body.insertAdjacentHTML('beforeend', `<div class="titleSnow" aria-hidden="true">${f}</div>`);
+  }
+  // secrets found, and a hint for the next one once you've won a gold medal
+  const SECRETS = [
+    { found: rainbowFound(), hint: txt`Psst... try tapping the title. A lot.` },
+    { found: santaFound(), hint: txt`Psst... try holding the title down for a while.` } ];
+  const nFound = SECRETS.filter(v => v.found).length, earned = (career.goldsEver || 0) + (career.sum.golds || 0) > 0 || (career.summer || 1) > 1;
+  const next = SECRETS.find(v => !v.found && !(dec && v === SECRETS[1]));    // (in December, the winter one isn't hidden)
+  const tagEl = el.querySelector('.tag');
+  if (tagEl) tagEl.insertAdjacentHTML('afterend', `<div class="secrets">${txt`Secrets found: ${nFound} / ${SECRETS.length}`}${
+    next && earned ? ` · <span>${next.hint}</span>` : ''}</div>`);
   el.querySelectorAll('[data-santa]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playSanta(); }));
   el.querySelectorAll('[data-daily]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playDaily(+b.dataset.daily); }));
   el.querySelectorAll('[data-rainbow]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playRainbow(); }));
@@ -7654,6 +7680,7 @@ function edFromLink() {
 edFromLink();
 dailyFromLink();
 const RAINBOW_LINK = rainbowFromLink();
+const isDecember = () => new Date().getMonth() === 11;
 // ---- the Winter Wonderland (Santa clears the snow) ----
 function santaFound() { try { return localStorage.getItem('lmg3d_santa') === '1'; } catch (e) { return false; } }
 function playSanta() {
