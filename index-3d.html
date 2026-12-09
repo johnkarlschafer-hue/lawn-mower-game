@@ -377,6 +377,12 @@
   #title .menu button { min-width: 230px; font-size: 23px; }
   #title .menu button.big { font-size: 27px; }
   #title .menu button small { font-size: 15px; color: var(--pencil); }
+  /* a helper's bad job: a box that's hard to miss */
+  #results .helperPoor { background: #fde4da; color: #4a1a10; border: 2px solid #c8402a; border-radius: 10px; padding: 10px 14px; margin: 16px 0 10px; text-align: left; }
+  #results .helperPoor .t { font-size: 1.1em; font-weight: 700; text-decoration: none; }
+  #results .helperPoor b { text-decoration: none; }
+  #results .helperPoor ul { margin: 6px 0 0; padding-left: 20px; }
+  #results .helperPoor li { margin: 4px 0; }
   /* the winter yard's button: a red and white candy-cane edge */
   #title .menu button.santaBtn { border: 3px solid transparent; border-radius: 10px;
     background: linear-gradient(var(--paper), var(--paper)) padding-box,
@@ -6513,6 +6519,15 @@ function helperError(hid, yid) {
   const h = career.helpers[hid], extra = Math.max(0, lessonsFor(hid, yid) - HELP.lessonsNeeded), jobs = h.jobs[yid] || 0;
   return clamp(0.32 - 0.05 * extra - 0.045 * jobs, 0.06, 0.32);
 }
+// about how much gas a helper needs for a yard (a little extra, in case the mower stalls)
+function helperGasNeed(hid, yid) {
+  const L = career.helpers[hid].lessons[yid], mw = mowerById(helperMower(hid));
+  if (!L || !mw) return 0;
+  const lessonM = mowerById(L.mower || mw.id);
+  return L.time * (lessonM.speed / mw.speed) * (1 + helperError(hid, yid) * 0.6) * mw.burn * 0.75 * 1.15;
+}
+// a helper's job counts as poor when they bring in 70% or less of what the yard could have paid
+const HELP_POOR = 0.7;
 function runHelperJob(hid, yid) {
   const hd = HELPERS.find(v => v.id === hid), h = career.helpers[hid], L = h.lessons[yid], y = YARDS.find(v => v.id === yid);
   if (YARD.id !== yid || !yardGroup.children.length) loadYard(yid);        // (shows that yard behind the clipboard)
@@ -6571,6 +6586,7 @@ function runHelperJob(hid, yid) {
   // 4. money, reputation, experience
   const days = grassDays(y), tier = cut >= BIZ.fullPayCut ? 1 : cut >= BIZ.okPayCut ? 0.85 : 0.5;
   const pay = y.pay * payFactor(days) * cut * tier, tip = cut >= 0.95 ? 2 : 0;
+  const maxPay = y.pay * payFactor(days) + 2;                 // what a perfect job would have brought in
   const share = h.plan === 'share' ? (pay + tip) * HELP.share : 0;
   career.money += pay + tip - share;
   h.earned += pay + tip; h.cost += share;
@@ -6592,8 +6608,23 @@ function runHelperJob(hid, yid) {
   if (ranOut) notes.push(txt`<span class="warn">ran out of gas before finishing — fill up your gas can!</span>`);
   if (lessonM.deck > mw.deck + 1) notes.push(txt`you taught with a wider mower than ${hd.name} has, so the stripes didn't quite meet`);
   if (promoted) notes.push(txt`<span class="good">${hd.name} has enough experience to use mowers up to ${promoted}" now!</span>`);
+  // a poor job (70% or less of the possible pay): say clearly why, and what you can do about it
+  const poor = (pay + tip) <= maxPay * HELP_POOR, fixes = [];
+  if (poor) {
+    if (ranOut) fixes.push(txt`<b>Fill up your gas can before you send ${hd.name}.</b> This yard needs about ${need.toFixed(1)} L and the can only had ${have.toFixed(1)} L, so ${hd.name} stopped partway.`);
+    if (!ranOut) {                 // (out of gas explains it all: fix that first)
+      fixes.push(txt`<b>Give ${hd.name} another lesson on this yard:</b> press <b>Teach again</b> next to this yard on the clipboard and mow it while ${hd.name} watches. Every extra lesson means fewer mistakes, and ${hd.name} copies your best lesson's route.${L.cut < 0.95 ? txt` (Your best lesson here only cut ${Math.round(L.cut * 100)}%.)` : ''}`);
+      fixes.push(txt`Practicing on your own doesn't teach ${hd.name} — only lessons do.`);
+    }
+    if (!ranOut && lessonM.deck > mw.deck + 1) fixes.push(txt`Teach this yard again with ${mw.name}, the mower ${hd.name} uses now, so the stripes meet.`);
+    if (stalled) fixes.push(txt`Give ${mw.name} a tune-up so it doesn't stall.`);
+  }
+  h.poor = h.poor || {};
+  if (poor) h.poor[yid] = { got: pay + tip, max: maxPay, gas: ranOut }; else delete h.poor[yid];
+  if (poor) (career.notes = career.notes || []).push(txt`<span class="warn"><b>${hd.name} had a bad day at ${y.name}'s:</b> only $${(pay + tip).toFixed(2)} of a possible $${maxPay.toFixed(2)}.</span> ${ranOut ? txt`Fill up your gas can first.` : txt`Teach ${hd.name} that yard again.`}`);
+  saveCareer();
   lastHelperRun = { hid, yid, path: path.map(([x, y]) => [Math.round(x), Math.round(y)]), mower: mw.id,
-    report: { hd, y, cut, pay, tip, share, plan: h.plan, notes, repChange, err, jobs: h.jobs[yid], mower: mw } };
+    report: { hd, y, cut, pay, tip, share, plan: h.plan, notes, repChange, err, jobs: h.jobs[yid], mower: mw, maxPay, poor, fixes } };
   showHelperReport(lastHelperRun.report);
 }
 function showHelperReport(r) {
@@ -6613,6 +6644,13 @@ function showHelperReport(r) {
       ${r.repChange > 0 ? txt`<span style="color:#ffe9a3">+1 ★ — the customer was impressed</span>` : r.repChange < 0 ? txt`<span class="warn">−1 ★ — the customer complained</span>` : ''}<br>
       <span style="color:#c9dcbf">Jobs on this yard: ${r.jobs} · fewer mistakes each time</span></p>
     <div class="btns"><button id="watchBtn">▶ Watch ${r.hd.name}'s run</button><button id="hubBtn2" class="quiet">${ic('board')} Back to the clipboard</button></div>`;
+  if (r.poor) {
+    // a bad job gets a big box at the top, so it can't be missed
+    el.querySelector('.head').insertAdjacentHTML('afterend', '<div class="helperPoor"></div>');
+    const box = el.querySelector('.helperPoor');
+    box.innerHTML = `<div class="t">${txt`${r.hd.name} only brought in ${money(r.pay + r.tip)} — this yard could pay ${money(r.maxPay)}.`}</div>` +
+      `<ul>${r.fixes.map(f => `<li>${f}</li>`).join('')}</ul>`;
+  }
   el.classList.remove('hidden');
   clickBtn('watchBtn', startWatch);
   clickBtn('hubBtn2', showHub);
@@ -6891,8 +6929,13 @@ function showHub() {
       if (!helperMower(hd.id)) continue;
       if (trained(hd.id, y.id)) {
         const free = ready && !wet && (h.today || 0) < HELP.jobsPerDay;
-        helperBtns += txt`<button data-send="${hd.id}|${y.id}" ${free ? '' : 'disabled'}>Send ${hd.name}</button>`;
+        const gasNeed = helperGasNeed(hd.id, y.id), lowGas = c.gasCan < gasNeed;   // not enough gas: don't let them start
+        helperBtns += txt`<button data-send="${hd.id}|${y.id}" ${free && !lowGas ? '' : 'disabled'}>Send ${hd.name}</button>`;
+        helperBtns += `<button class="quiet" data-teach="${hd.id}|${y.id}" ${can ? '' : 'disabled'}>${txt`Teach again`}</button>`;
         helperInfo += txt` · ${hd.name} knows this yard (${h.jobs[y.id] || 0} jobs)`;
+        if (free && lowGas) helperInfo += ` · <span class="warn">${txt`${hd.name} needs about ${gasNeed.toFixed(1)} L of gas here — fill up your gas can first`}</span>`;
+        const bad = h.poor && h.poor[y.id];
+        if (bad) helperInfo += ` · <span class="warn">${txt`${hd.name}'s last job here only brought in $${bad.got.toFixed(2)} of $${bad.max.toFixed(2)}`} — ${bad.gas ? txt`fill up the gas can` : txt`teach this yard again`}</span>`;
       } else {
         helperBtns += txt`<button class="quiet" data-teach="${hd.id}|${y.id}" ${can ? '' : 'disabled'} title="Mow it with ${hd.name}'s mower while they watch">Teach ${hd.name} ${n}/${HELP.lessonsNeeded}</button>`;
       }
