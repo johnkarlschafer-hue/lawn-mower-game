@@ -6848,7 +6848,20 @@ const mowerPic = (id) => { const u = makeMowerPics()[id]; return u ? `<img class
 
 // ---- the clipboard: pick a job, buy gas, fix or buy mowers, go to bed ----
 let resetArmed = false, titleTaps = 0, lastTitleTap = 0;
+// the practice tools (cheats) only work on a device that has been put in "dev mode": open the game once with
+// #dev at the end of the address (and #nodev to switch it off). Players can't stumble onto them by tapping.
+const DEV_ON = (() => {
+  try {
+    const h = location.hash.toLowerCase();
+    if (h === '#dev' || h === '#nodev') {
+      localStorage.setItem('lmg3d_dev', h === '#dev' ? '1' : '0');
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    return localStorage.getItem('lmg3d_dev') === '1';
+  } catch (e) { return false; }
+})();
 function toggleCheats() {
+  if (!DEV_ON) return;
   career.seen.cheats = !career.seen.cheats;
   saveCareer();
   showHub();
@@ -7028,7 +7041,7 @@ function showHub() {
       <div class="sub2">Mower tank ${meter(c.tank / mw.tank)} ${c.tank.toFixed(2)} L &nbsp; Gas can ${meter(c.gasCan / can)} ${c.gasCan.toFixed(1)} of ${can} L · $${BIZ.gasPrice.toFixed(2)}/L</div></div>
       <button data-gas ${fillL > 0.05 && c.money >= 0.5 ? '' : 'disabled'}>Fill can · ${money(fillCost)}</button></div>
     <h2>Mower shop</h2>${shopRows}
-    ${c.seen.cheats ? `<h2>Practice tools</h2>
+    ${c.seen.cheats && DEV_ON ? `<h2>Practice tools</h2>
     <div class="sub2" style="font-size:12px;color:#c9dcbf;margin-bottom:4px">For testing. Tap the title 5 times (or type "cheat") to hide these.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">
       <button data-cheat="money100">+ $100</button><button data-cheat="money1000">+ $1,000</button>
