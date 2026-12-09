@@ -4690,7 +4690,8 @@ function newRun() {
 // with a trimmer and do the edges (next to trees, beds, the house and the fence), so you don't have to.
 // =====================================================================
 const CREW = {
-  from: 2,         // the summer it starts
+  from: 2,         // the summer it's there from the start
+  week1: 4,        // ...but in the first summer it already starts in this week
   speed: 50,       // how fast the helper walks (units a second)
   reach: 11,       // how far their trimmer cuts
   share: 0.2       // on "pay per job", a helper who comes along gets 20% of that job (on a daily wage: nothing extra)
@@ -4709,6 +4710,8 @@ function crewStart() {
 // fits there without touching the house, a tree, a bed or a prop. From where they stand, spread out square by square
 // (a "flood fill") until reaching a square with untrimmed edge grass within reach; that gives the shortest walk around things.
 const CREW_BODY = 6;
+// can a helper come along and trim yet?
+const crewOpen = () => (career.summer || 1) >= CREW.from || weekNow() >= CREW.week1;
 function crewWalkable() {
   const w = new Uint8Array(COLS * ROWS);
   for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
@@ -6468,7 +6471,7 @@ function startJob(id, paid, lesson = null) {
   RUN = paid ? { paid: true, tall: days > BIZ.overdueDays, payFactor: payFactor(days) } : { paid: false, tall: false, payFactor: 1 };
   if (lesson) { RUN.lesson = lesson; RUN.mowerOverride = helperMower(lesson); }
   const ch = career.crew && career.helpers[career.crew];
-  if (paid && !lesson && ch && (career.summer || 1) >= CREW.from && (ch.today || 0) < HELP.jobsPerDay) {
+  if (paid && !lesson && ch && crewOpen() && (ch.today || 0) < HELP.jobsPerDay) {
     RUN.crew = career.crew;
     ch.today = (ch.today || 0) + 1;            // it uses up one of their jobs today
   }
@@ -6898,6 +6901,11 @@ function showHub() {
     notes.push(txt`Mom put a liter of gas in your can. "Pay me back when you're rich!"`);
   }
   for (const y of checkUnlocks()) notes.push(txt`<b>New customer: ${y.name}!</b> ${y.story}`);
+  // trimming helpers: announced once, when it opens up (week 4 of the first summer)
+  if (crewOpen() && hired().length && !c.seen.crew) {
+    c.seen.crew = true;
+    notes.push(txt`<b>New: a helper can trim for you!</b> Tap <b>Bring along to trim</b> under a helper (down in your helpers list). They come along on your jobs and do the trimming around trees, beds and fences while you mow. It uses up one of their jobs for the day.`);
+  }
   if (wet) notes.push(txt`<b>It's raining.</b> Nobody wants their lawn mowed in the rain. The grass keeps growing, though! Go shopping, practice, or skip to tomorrow.`);
   else if (left <= 0 && helperCan > 0) notes.push(txt`You've done your ${BIZ.jobsPerDay} jobs for today, but your helpers can still mow ${helperCan} more yard${helperCan > 1 ? 's' : ''}. Tap <b>Send</b> next to a yard they know.`);
   else if (left <= 0) notes.push(txt`That's enough work for today. Tap <b>Next day</b> to rest — the grass will keep growing overnight.`);
@@ -7028,7 +7036,7 @@ function showHub() {
       <button data-next>${left > 0 && !wet ? txt`Skip to tomorrow ➜` : txt`Next day ➜`}</button></div>`;
   if (wb) el.querySelector('.top').insertAdjacentHTML('afterend', wb);
   // summer 2 on: "bring along to trim" buttons on the helpers' rows
-  if ((c.summer || 1) >= CREW.from) for (const hd of hired()) {
+  if (crewOpen()) for (const hd of hired()) {
     const b = el.querySelector(`[data-plan="${hd.id}"]`);
     if (!b) continue;
     b.insertAdjacentHTML('afterend', `<button class="${c.crew === hd.id ? '' : 'quiet'}" data-crew="${hd.id}">${c.crew === hd.id
