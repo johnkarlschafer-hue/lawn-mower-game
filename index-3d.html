@@ -4708,7 +4708,17 @@ let crewMesh = null;
 function crewStart() {
   if (crewMesh) { scene.remove(crewMesh); disposeModel(crewMesh); crewMesh = null; }
   G.crew = null;
+  // remember how many edge spots this yard has with this mower (shown on the clipboard next time)
+  if (RUN.paid && YARD && !YARD.secret) (career.edges = career.edges || {})[YARD.id + '|' + (RUN.mowerOverride || career.mower)] = G.trimTotal;
   if (!RUN.crew) return;
+  if (!G.trimTotal) {
+    // your mower reaches every bit of grass here: nothing for a trimmer to do, so they stay home (free, job given back)
+    const h = career.helpers[RUN.crew];
+    if (h) h.today = Math.max(0, (h.today || 1) - 1);
+    RUN.crewHome = RUN.crew; RUN.crew = null;
+    saveCareer();
+    return;
+  }
   const s = YARD.start, sx = s.x - Math.sin(s.angle) * 26, sy = s.y + Math.cos(s.angle) * 26;   // standing beside you
   G.crew = { x: sx, y: sy, rot: s.angle, path: null, walk: null, cut: 0, done: false };
   crewMesh = buildMower(false, 'trimmer', scene);
@@ -4735,8 +4745,22 @@ function edgeNear(col, row) {              // is there untrimmed edge grass with
       if (G.cells[r * COLS + c] === 3 && ((c - col) ** 2 + (r - row) ** 2) * CELL * CELL <= CREW.reach * CREW.reach) return true;
   return false;
 }
+function nearestWalkable(W, col, row) {
+  for (let rad = 0; rad < 40; rad++)
+    for (let r = row - rad; r <= row + rad; r++) for (let c = col - rad; c <= col + rad; c++) {
+      if (Math.max(Math.abs(r - row), Math.abs(c - col)) !== rad || c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+      if (W[r * COLS + c]) return r * COLS + c;
+    }
+  return -1;
+}
 function crewPlan(k) {
-  const W = k.walk, start = Math.floor(k.y / CELL) * COLS + Math.floor(k.x / CELL);
+  const W = k.walk, col0 = clamp(Math.floor(k.x / CELL), 0, COLS - 1), row0 = clamp(Math.floor(k.y / CELL), 0, ROWS - 1);
+  let start = row0 * COLS + col0;
+  if (!W[start]) {                             // standing somewhere boxed in (or on a prop): step out to the nearest free square
+    const j = nearestWalkable(W, col0, row0);
+    if (j < 0) return null;
+    k.x = (j % COLS) * CELL + CELL / 2; k.y = Math.floor(j / COLS) * CELL + CELL / 2; start = j;
+  }
   const from = new Int32Array(COLS * ROWS).fill(-2), q = [start];
   from[start] = -1;
   for (let h = 0; h < q.length; h++) {
@@ -4769,7 +4793,12 @@ function crewTick(dt) {
   if (!k.walk) k.walk = crewWalkable();
   if (!k.path || !k.path.length) {
     k.path = crewPlan(k);
-    if (!k.path) { k.done = true; pop(k.x, k.y, txt`${HELPERS.find(h => h.id === RUN.crew).name}: "Edges done!"`, '#ffd08a', 18); return; }
+    if (!k.path) {
+      k.done = true;
+      const name = HELPERS.find(h => h.id === RUN.crew).name;
+      pop(k.x, k.y, G.trimCount >= G.trimTotal ? txt`${name}: "Edges done!"` : txt`${name}: "I can't get to the rest — over to you!"`, '#ffd08a', 18);
+      return;
+    }
   }
   while (k.path.length > 1 && crewClear(k.x, k.y, k.path[1][0], k.path[1][1])) k.path.shift();   // cut corners when nothing's in the way
   const [tx, ty] = k.path[0];
@@ -5313,7 +5342,16 @@ let lastT = performance.now();
 const PORTAL = window.__PORTAL || null;
 const CG = { ok: false, playing: false };
 if (PORTAL === 'crazygames' && window.CrazyGames && window.CrazyGames.SDK)
-  window.CrazyGames.SDK.init().then(() => { CG.ok = true; }).catch(() => {});
+  window.CrazyGames.SDK.init().then(() => {
+    CG.ok = true;
+    // tell CrazyGames when loading starts and ends, so their "loading time" measures the real thing
+    try { if (!window.__grBooted) { window.CrazyGames.SDK.game.loadingStart(); CG.loading = true; } } catch (e) {}
+  }).catch(() => {});
+function portalLoaded() {
+  if (!CG.loading) return;
+  CG.loading = false;
+  try { window.CrazyGames.SDK.game.loadingStop(); } catch (e) {}
+}
 function portalTick() {
   if (!CG.ok) return;
   const on = !!(G.started && !G.finished && !PAUSE.on && !G.inHub && !TITLE.on);
@@ -6166,10 +6204,17 @@ function finish(reason) {
     career.slot++;
     if (RUN.crew && career.helpers[RUN.crew]) {
       const h = career.helpers[RUN.crew], hd = HELPERS.find(v => v.id === RUN.crew);
-      const fee = h.plan === 'share' ? Math.round(total * CREW.share * 100) / 100 : 0;
+      // on "pay per job" they get their share for the part of the edges they actually did
+      const did = G.crew ? G.crew.cut : 0, part = Math.min(1, did / Math.max(1, G.trimTotal));
+      const fee = h.plan === 'share' ? Math.round(total * CREW.share * part * 100) / 100 : 0;
       career.money -= fee; h.cost += fee; career.wk.earned -= fee; career.sum.earned -= fee;
-      bizLines.push(fee ? txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (you paid them $${fee.toFixed(2)}).`
+      if (!did) bizLines.push(txt`${hd.name} didn't get to trim anything this time, so there's no charge.`);
+      else bizLines.push(fee ? txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (you paid them $${fee.toFixed(2)}).`
                         : txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (part of their daily wage).`);
+    }
+    if (RUN.crewHome) {
+      const hd = HELPERS.find(v => v.id === RUN.crewHome);
+      bizLines.push(txt`${hd.name} stayed home: your mower can reach all the grass here, so there was nothing to trim (no charge, and ${hd.name} can still work today).`);
     }
     career.jobsDone++;
     if (RUN.lesson) career.gasCan = Math.max(0, career.gasCan - (fuelMax - G.fuel) * mw.burn);
@@ -6531,6 +6576,14 @@ function helperError(hid, yid) {
   return clamp(0.32 - 0.05 * extra - 0.045 * jobs, 0.06, 0.32);
 }
 // about how much gas a helper needs for a yard (a little extra, in case the mower stalls)
+// next to each yard on the clipboard, when a helper is set to come along and trim: how many edge spots it has
+// with the mower you're using (known once you've mowed it with that mower)
+function trimInfo(c, y) {
+  if (!c.crew || !c.helpers[c.crew] || !crewOpen()) return '';
+  const n = c.edges && c.edges[y.id + '|' + c.mower], name = HELPERS.find(v => v.id === c.crew).name;
+  if (n === undefined) return '';
+  return ' · ' + (n ? txt`${n} edge spots for ${name} to trim` : `<span class="warn">${txt`nothing for ${name} to trim here with this mower`}</span>`);
+}
 function helperGasNeed(hid, yid) {
   const L = career.helpers[hid].lessons[yid], mw = mowerById(helperMower(hid));
   if (!L || !mw) return 0;
@@ -6952,7 +7005,7 @@ function showHub() {
       : txt`<span class="good">Grass is ready</span> (${d} days)`;
     const can = ready && !wet && left > 0;
     // helpers: teach them this yard (it uses one of your jobs), or send them once they've learned it
-    let helperBtns = '', helperInfo = '';
+    let helperBtns = '', helperInfo = trimInfo(c, y);
     for (const hd of hired()) {
       const h = c.helpers[hd.id], n = lessonsFor(hd.id, y.id);
       if (!helperMower(hd.id)) continue;
@@ -7159,6 +7212,7 @@ function saveRun() {
                 'mowDoneAt', 'stallAt', 'milestone', 'medalStage', 'rec'];
   const g = {}; for (const k of keep) g[k] = G[k];
   g.mower = { x: m.x, y: m.y, rot: m.rot };
+  if (G.crew) g.crew = { x: G.crew.x, y: G.crew.y, rot: G.crew.rot, cut: G.crew.cut, done: G.crew.done };
   const sv = { v: 1, yard: YARD.id, mowerId: currentMower().id, run: { ...RUN }, weather: RUN.paid ? 'sun' : career.weather, when: Date.now(), g,
     cells: rle(G.cells), mask: [0, 1, 2, 3].map(ch => rle(maskData, 4, ch)), cut: G.cutCount / grassTotal };
   try { localStorage.setItem(RUN_KEY, JSON.stringify(sv)); } catch (e) {}
@@ -7181,7 +7235,9 @@ function resumeRun(sv) {
   unrle(sv.cells, G.cells);                     // ...then put back everything you'd done
   for (let ch = 0; ch < 4; ch++) unrle(sv.mask[ch], maskData, 4, ch);
   maskTex.needsUpdate = true;
-  Object.assign(G, sv.g, { started: true });
+  const crewSaved = sv.g.crew;
+  Object.assign(G, { ...sv.g, crew: G.crew }, { started: true });
+  if (G.crew && crewSaved) { Object.assign(G.crew, crewSaved, { path: null }); placeModel(crewMesh, G.crew.x, G.crew.y, G.crew.rot); }
   placeModel(mowerMesh, G.mower.x, G.mower.y, G.mower.rot);
   // the mini-map: paint the cut cells
   mlctx.fillStyle = '#82c25d';
@@ -7371,6 +7427,17 @@ function playFromTitle() {
   // the very first time, show how to play before starting
   let seen = false;
   try { seen = localStorage.getItem('lmg_seenHowTo') === '1'; } catch (e) {}
+  if (!seen && FIRST_VISIT) {
+    // the very first time: straight into the first paid job (the clipboard and the rules come after it)
+    try { localStorage.setItem('lmg_seenHowTo', '1'); } catch (e) {}
+    TITLE.on = false;
+    $('title').classList.add('hidden');
+    document.body.classList.remove('intitle');
+    SFX.init();
+    track('first-straight-in');
+    startJob(YARDS[0].id, true);
+    return;
+  }
   if (!seen && !TITLE.firstPlay) { TITLE.firstPlay = true; return showTitle('howto'); }
   try { localStorage.setItem('lmg_seenHowTo', '1'); } catch (e) {}
   TITLE.firstPlay = false;
@@ -8031,8 +8098,14 @@ loadYard(career.lastYard || 'peterson');
 placeModel(mowerMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
 G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
-showTitle();
+// a brand-new player (nothing saved, not following a shared link): skip the title menu and the rules page.
+// One question (boy or girl?) and they're straight into Mrs. Peterson's yard; the intro card shows the controls.
+const FIRST_VISIT = (() => {
+  try { return !localStorage.getItem('lmg_seenHowTo') && !localStorage.getItem(CAREER_KEY) && !savedRun(); } catch (e) { return false; }
+})() && !edFromLink() && !dailyFromLink() && !SANTA_LINK && !RAINBOW_LINK;
+showTitle(FIRST_VISIT ? 'who' : 'main');
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
+portalLoaded();
 track('lang-' + LANG);
 updateFsBtn();
 // offline play: after the first visit the game opens without internet too (see sw.js)

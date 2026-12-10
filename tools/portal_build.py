@@ -12,7 +12,7 @@ import os, re, shutil, subprocess, sys, tarfile, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, 'dist')
 CACHE = os.path.join(DIST, '.cache')
-THREE, SHIMS = '0.160.0', '1.10.0'
+THREE, SHIMS, ESBUILD = '0.160.0', '1.10.0', '0.24.2'
 # the parts of the 3D engine's extras the game uses (and the ones they need themselves)
 JSM = ['geometries', 'environments', 'utils', 'objects', 'postprocessing', 'shaders', 'math']
 
@@ -28,26 +28,85 @@ def fetch(pkg):
         with tarfile.open(tgz) as t: t.extractall(d, filter='data')
     return os.path.join(d, 'package')
 
+def clear(path):
+    """Get rid of last time's build. Where deleting isn't allowed, move it into dist/_old instead."""
+    if not os.path.exists(path): return
+    try:
+        shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    except OSError:
+        import time
+        old = os.path.join(DIST, '_old'); os.makedirs(old, exist_ok=True)
+        os.rename(path, os.path.join(old, time.strftime('%Y%m%d-%H%M%S-') + os.path.basename(path)))
+
 def zipdir(src, dst):
-    if os.path.exists(dst): os.remove(dst)
+    clear(dst)
     with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as z:
         for base, _, files in os.walk(src):
             for f in files:
                 p = os.path.join(base, f)
                 z.write(p, os.path.relpath(p, src))
 
+def esbuild_bin():
+    """The esbuild tool (it packs the game and the 3D engine into one small file). Fetched once, like the engine."""
+    import platform
+    osname = {'Linux': 'linux', 'Darwin': 'darwin', 'Windows': 'win32'}.get(platform.system())
+    arch = {'x86_64': 'x64', 'AMD64': 'x64', 'arm64': 'arm64', 'aarch64': 'arm64'}.get(platform.machine())
+    if not osname or not arch: return None
+    pkg = fetch('@esbuild/%s-%s@%s' % (osname, arch, ESBUILD))
+    exe = os.path.join(pkg, 'esbuild.exe' if osname == 'win32' else os.path.join('bin', 'esbuild'))
+    if osname != 'win32': os.chmod(exe, 0o755)
+    return exe
+
+def bundle(html, three, out):
+    """Pack the game's code and the parts of the 3D engine it uses into one minified file, game.min.js.
+    One download instead of ~45, and about half the size: the game starts faster."""
+    exe = esbuild_bin()
+    if not exe: return None
+    work = os.path.join(CACHE, 'bundle')
+    os.makedirs(work, exist_ok=True)
+    if not os.path.isdir(os.path.join(work, 'node_modules', 'three')):
+        shutil.copytree(three, os.path.join(work, 'node_modules', 'three'))
+    a = html.index('<script type="module">'); b = html.index('</script>', a)
+    js = html[a + len('<script type="module">'):b]
+    open(os.path.join(work, 'game.js'), 'w', encoding='utf-8').write(js)
+    subprocess.check_call([exe, 'game.js', '--bundle', '--minify', '--keep-names', '--format=esm', '--target=es2020',
+                           '--outfile=' + os.path.join(out, 'game.min.js'), '--log-level=warning'], cwd=work)
+    html = html[:a] + '<script type="module" src="game.min.js"></script>' + html[b + len('</script>'):]
+    html = re.sub(r'<!--[^>]*older iPhones[^>]*-->\s*', '', html, flags=re.S)
+    html = re.sub(r'<script async src="[^"]*es-module-shims[^"]*"></script>\s*', '', html)
+    html = re.sub(r'<script type="importmap">.*?</script>\s*', '', html, flags=re.S)
+    return html
+
 def crazygames():
     out = os.path.join(DIST, 'crazygames')
-    shutil.rmtree(out, ignore_errors=True)
-    os.makedirs(os.path.join(out, 'lib'))
+    clear(out)
+    os.makedirs(out)
     three, shims = fetch('three@' + THREE), fetch('es-module-shims@' + SHIMS)
+    html = open(os.path.join(ROOT, 'index-3d.html'), encoding='utf-8').read()
+    try:
+        packed = bundle(html, three, out)
+    except Exception as e:
+        print('Packing into one file did not work (%s), so using the separate files instead.' % e)
+        packed = None
+    if packed:
+        sdk = ('<script>window.__PORTAL = "crazygames";</script>\n'
+               '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n')
+        packed = packed.replace('<script src="lang/es.js">', sdk + '<script src="lang/es.js">', 1)
+        packed = re.sub(r'<link rel="manifest"[^>]*>\s*', '', packed)
+        if 'cdn.jsdelivr.net' in packed: sys.exit('A jsdelivr link is left in index-3d.html: update this script.')
+        for d in ('lang', 'fonts'):
+            shutil.copytree(os.path.join(ROOT, d), os.path.join(out, d))
+        open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(packed)
+        zipdir(out, os.path.join(DIST, 'grass-routes-crazygames.zip'))
+        print('Packed into one file: game.min.js', os.path.getsize(os.path.join(out, 'game.min.js')) // 1024, 'KB')
+        return
+    os.makedirs(os.path.join(out, 'lib'), exist_ok=True)
     shutil.copy(os.path.join(three, 'build', 'three.module.js'), os.path.join(out, 'lib', 'three.module.js'))
     for d in JSM:
         shutil.copytree(os.path.join(three, 'examples', 'jsm', d), os.path.join(out, 'lib', 'jsm', d))
     shutil.copy(os.path.join(shims, 'dist', 'es-module-shims.js'), os.path.join(out, 'lib', 'es-module-shims.js'))
     for d in ('lang', 'fonts'):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(out, d))
-    html = open(os.path.join(ROOT, 'index-3d.html'), encoding='utf-8').read()
     html = html.replace('https://cdn.jsdelivr.net/npm/three@%s/build/three.module.js' % THREE, './lib/three.module.js')
     html = html.replace('https://cdn.jsdelivr.net/npm/three@%s/examples/jsm/' % THREE, './lib/jsm/')
     html = html.replace('https://cdn.jsdelivr.net/npm/es-module-shims@%s/dist/es-module-shims.js' % SHIMS, './lib/es-module-shims.js')
@@ -73,7 +132,7 @@ iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }</sty
 
 def newgrounds():
     out = os.path.join(DIST, 'newgrounds')
-    shutil.rmtree(out, ignore_errors=True)
+    clear(out)
     os.makedirs(out)
     open(os.path.join(out, 'index.html'), 'w').write(WRAPPER)
     zipdir(out, os.path.join(DIST, 'grass-routes-newgrounds.zip'))
