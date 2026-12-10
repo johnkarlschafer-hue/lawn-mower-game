@@ -974,7 +974,42 @@ const YARDS = [
                 { kind: 'swing', x: 900, y: 690, w: 128, h: 56 } ],
     slope:    [36, 24, 0, 0],
     hills:    [ { x: 520, y: 380, r: 160, h: 18 }, { x: 1000, y: 300, r: 140, h: 14 } ],
-    start:    { x: 130, y: 767, angle: -Math.PI / 2 } }
+    start:    { x: 130, y: 767, angle: -Math.PI / 2 } },
+  // ---- customers who only call from summer 3 on (summer: 3): you've graduated, and the business is your real job ----
+  // a quiet old cemetery: rows and rows of headstones to mow between, and a lot of trimming (bring a helper!)
+  { id: 'maplehill', name: txt`Maple Hill Cemetery`, pay: 220, stars: 22, summer: 3, w: 1120, h: 720, ref: 'standon48', medalEase: 0.8,
+    story: txt`Mr. Abernathy, the caretaker at Maple Hill Cemetery, is retiring. "It has to look perfect, and there's a lot of trimming between the stones. Bring a helper."`,
+    house:    { x: 40,  y: 30,  w: 200, h: 120 },
+    look:     { wall: 0xd8d2c4, roof: '#4a4f5a', door: 100, wallH: 80, doorColor: 0x5a3a24,
+                windows: [[40, 's'], [160, 's'], [40, 'e'], [80, 'e'], [40, 'w'], [80, 'w']] },
+    driveway: { x: 105, y: 150, w: 70,  h: 570 },
+    beds:     [ { x: 270, y: 40, w: 120, h: 30 } ],
+    trees:    [ { x: 1060, y: 80, r: 34 }, { x: 260, y: 640, r: 30 }, { x: 1050, y: 640, r: 28 }, { x: 640, y: 660, r: 20 } ],
+    props:    [ { kind: 'steeple', x: 244, y: 72, w: 24, h: 24 }, { kind: 'hedge', x: 440, y: 30, w: 540, h: 24 },
+                { kind: 'bench', x: 300, y: 300, w: 14, h: 50 }, { kind: 'bench', x: 860, y: 610, w: 50, h: 14 },
+                // the headstones: five rows of eight, each a little different
+                ...Array.from({ length: 40 }, (_, i) => ({ kind: 'grave', x: 380 + (i % 8) * 82, y: 110 + Math.floor(i / 8) * 96, w: 20, h: 10, v: i })) ],
+    slope:    [30, 20, 0, 0],
+    start:    { x: 140, y: 687, angle: -Math.PI / 2 } },
+  // the biggest yard in town: a hilltop estate with a pool, a fountain and a very long driveway. Zero-turn country.
+  { id: 'grandview', name: txt`Grandview Estate`, pay: 320, stars: 30, summer: 3, pet: { kind: 'dog', name: 'Duke' }, w: 1440, h: 900, ref: 'zt61', medalEase: 1.05,
+    story: txt`The Grandview Estate sits on top of the hill with a view of the whole town. The owners want "the best crew in town" — and they've heard that's yours.`,
+    house:    { x: 540, y: 30,  w: 360, h: 170 },
+    look:     { wall: 0xefe7d8, roof: '#3a3f47', storeys: 2, garages: [[70, 58], [136, 58], [202, 58]], door: 290, chimney: [320, 40],
+                porch: [262, 318, 22], lanterns: true, doorColor: 0x2c3e5a, shutter: 0x34495e,
+                windows: [[60, 'n'], [180, 'n'], [300, 'n'], [50, 'e'], [120, 'e'], [50, 'w'], [120, 'w']],
+                windows2: [[70, 's'], [136, 's'], [202, 's'], [290, 's']] },
+    driveway: { x: 630, y: 200, w: 96, h: 700 },
+    beds:     [ { x: 940, y: 220, w: 200, h: 36 }, { x: 300, y: 220, w: 200, h: 36 } ],
+    trees:    [ { x: 120, y: 120, r: 34 }, { x: 420, y: 120, r: 26 }, { x: 1340, y: 300, r: 32 }, { x: 200, y: 760, r: 30 },
+                { x: 1250, y: 780, r: 30 }, { x: 980, y: 520, r: 24 }, { x: 420, y: 520, r: 22 }, { x: 860, y: 780, r: 20 } ],
+    props:    [ { kind: 'pool', x: 1040, y: 40, w: 260, h: 150 },
+                { kind: 'fountain', x: 400, y: 330, w: 110, h: 110 },
+                { kind: 'hedge', x: 40, y: 400, w: 26, h: 200 }, { kind: 'hedge', x: 1374, y: 420, w: 26, h: 200 },
+                { kind: 'sedan', x: 643, y: 208, w: 62, h: 146, color: 0x24324a } ],
+    slope:    [110, 80, 0, 0],
+    hills:    [ { x: 300, y: 640, r: 180, h: 30 }, { x: 1120, y: 600, r: 170, h: 26 } ],
+    start:    { x: 678, y: 867, angle: -Math.PI / 2 } }
 ];
 
 // ---- Some customers change their yards between summers: a vegetable patch, a swing set, new trees…
@@ -987,7 +1022,13 @@ const YARD_CHANGES = {
   daniels:   [ { summer: 2, trees: [ { x: 420, y: 250, r: 18 }, { x: 580, y: 470, r: 20 } ],
                  note: () => txt`Coach Daniels planted two new trees, a gift from his team.` } ],
   henderson: [ { summer: 2, props: [ { kind: 'bbq', x: 690, y: 300, w: 128, h: 96 } ],
-                 note: () => txt`The Hendersons built a barbecue patio this spring.` } ]
+                 note: () => txt`The Hendersons built a barbecue patio this spring.` } ],
+  alvarez:   [ { summer: 3, props: [ { kind: 'slide', x: 230, y: 320, w: 48, h: 112 } ],
+                 note: () => txt`Mr. Alvarez's grandkids come every weekend now, so he put a slide in the yard.` } ],
+  brennan:   [ { summer: 3, props: [ { kind: 'treehouse', x: 560, y: 390, w: 112, h: 112 } ],
+                 note: () => txt`The Brennan kids built a treehouse halfway down the hill.` } ],
+  whitmore:  [ { summer: 3, props: [ { kind: 'dogrun', x: 100, y: 110, w: 128, h: 96 } ],
+                 note: () => txt`The Whitmores fenced in a dog run for Biscuit.` } ]
 };
 for (const y of YARDS) y.base = { trees: y.trees || [], beds: y.beds || [], props: y.props || [], v: y.v };
 let yardsChanged = false;
@@ -1116,7 +1157,11 @@ const MOWERS = [
   { id: 'zt54', type: 'zt', name: txt`Kestrel Z54 · 54" zero-turn`, price: 5500,
     brand: 'kestrel', model: 'Z54', trim: 0xf2b632,
     like: txt`the pro's machine: each lever drives one back wheel, so it spins on the spot`,
-    deck: 54, speed: 200, reverse: 100, turn: 4.2, body: 40, tank: 8, burn: 0.04, wear: 5, color: 0x3d3a9e, cam: 1.26 }
+    deck: 54, speed: 200, reverse: 100, turn: 4.2, body: 40, tank: 8, burn: 0.04, wear: 5, color: 0x3d3a9e, cam: 1.26 },
+  { id: 'zt61', type: 'zt', summer: 3, name: txt`Kestrel Z61 · 61" zero-turn`, price: 8400,
+    brand: 'kestrel', model: 'Z61', trim: 0xf2b632,
+    like: txt`the biggest Kestrel: a 61-inch deck for parks and estates — only sold to real businesses`,
+    deck: 61, speed: 210, reverse: 100, turn: 4.0, body: 44, tank: 10, burn: 0.05, wear: 5, color: 0x24245e, cam: 1.32 }
 ];
 // a helper's own mower (not in the shop)
 // the secret unicorn mower (only on the rainbow yard): a zero-turn that turns on the spot, so it's easy to drive
@@ -1148,7 +1193,9 @@ const HELPERS = [
     story: txt`Diego (16) heard from Tommy and Maya that you're a good teacher. "I've got my uncle's old push mower. Show me a couple of yards and I'll do them as well as you!"` },
   // from summer 2: an experienced helper who can already drive a riding mower (exp = jobs' worth of experience she brings)
   { id: 'priya', name: txt`Priya`, girl: true, stars: 10, summer: 2, exp: 12, shirt: 0xa0523a, cap: 0x2f4f6f,
-    story: txt`Priya (16) saw your notice at the hardware store. "I mowed for half my street last summer, and I can drive a riding mower. Try me on a big yard!"` }
+    story: txt`Priya (16) saw your notice at the hardware store. "I mowed for half my street last summer, and I can drive a riding mower. Try me on a big yard!"` },
+  { id: 'marcus', name: txt`Marcus`, stars: 22, summer: 3, exp: 40, shirt: 0x3d5a3a, cap: 0x1f2a36,
+    story: txt`Marcus (19) worked two summers on a landscaping crew. "I can run a zero-turn with my eyes closed. I'd rather keep them open, though."` }
 ];
 const HELP = {
   share: 0.4,          // "pay per job": the helper gets 40% of what the customer pays
@@ -1158,7 +1205,7 @@ const HELP = {
   jobsPerDay: 2,       // jobs a helper can do each day (on top of yours)
   watchSpeed: 3,       // how fast you watch a helper's run (3 = triple speed)
   // helpers earn their way up to bigger machines: [jobs done on their own, widest deck in inches they may use]
-  licence: [[0, 30], [5, 36], [12, 42], [20, 48], [30, 54]]
+  licence: [[0, 30], [5, 36], [12, 42], [20, 48], [30, 54], [40, 61]]
 };
 
 // ---- The string trimmer (weed eater) ----
@@ -2964,6 +3011,25 @@ const FUN_BUILD = {
     const dog = buildPet('dog'); dog.g.position.set(-10, 0, 8); dog.g.rotation.y = 0.6; dog.g.scale.set(1 / g.scale.x, 1, 1 / g.scale.z); g.add(dog.g);      // the family dog, lying in the sun
   },
   // a barbecue area: a stone patio, a picnic table with benches, a kettle grill and a big umbrella
+  // a headstone: grey or sandy stone, each one a little different (rounded top, square, a cross, a small flat marker)
+  grave(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 20, 10), v = p.v || 0;
+    const stone = mat([0x9a9a96, 0xb7b1a5, 0x86888c, 0xc2baa8, 0x7d7f7a][v % 5], { roughness: 0.85 });
+    const kind = [0, 0, 1, 2, 0, 1, 3, 0][v % 8], h = 18 + (v * 7) % 9;
+    addMesh(new RoundedBoxGeometry(20, 2, 10, 1, 0.6), stone, 0, 1, 0, g);                                   // the base
+    if (kind === 0) {                                                                                          // rounded top
+      addMesh(new RoundedBoxGeometry(16, h - 6, 4, 1, 0.8), stone, 0, (h - 6) / 2 + 2, 0, g);
+      addMesh(new THREE.CylinderGeometry(8, 8, 4, 20, 1, false, 0, Math.PI), stone, 0, h - 4, 0, g).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    } else if (kind === 1) {                                                                                   // square slab
+      addMesh(new RoundedBoxGeometry(17, h, 4, 1, 0.8), stone, 0, h / 2 + 2, 0, g);
+    } else if (kind === 2) {                                                                                   // a cross
+      addMesh(new RoundedBoxGeometry(4, h + 6, 4, 1, 0.6), stone, 0, (h + 6) / 2 + 2, 0, g);
+      addMesh(new RoundedBoxGeometry(14, 4, 4, 1, 0.6), stone, 0, h - 2, 0, g);
+    } else {                                                                                                   // a low flat marker
+      addMesh(new RoundedBoxGeometry(18, 4, 8, 1, 0.8), stone, 0, 4, 0, g).rotation.x = -0.25;
+    }
+    if (v % 3 === 0) addMesh(new THREE.SphereGeometry(2.2, 10, 8), mat([0xd94a5a, 0xf2d24a, 0xf4f4f0][v % 3 === 0 ? (v / 3) % 3 : 0]), 6, 3, 6, g);   // a few flowers
+  },
   bbq(p, P, cx, cz) {
     const g = funGroup(p, P, cx, cz, 128, 96), wood = woodM(), black = mat(0x1d1f22, { roughness: 0.4, metalness: 0.5 });
     addMesh(new RoundedBoxGeometry(128, 2.5, 96, 2, 1), mat(0xc4b8a4, { roughness: 0.9 }), 0, 1.25, 0, g).receiveShadow = true;
@@ -6819,6 +6885,7 @@ function summerOverCard() {
     <h2 style="text-align:center;margin-top:0">${txt`Summer ${c.summer} is over!`}</h2>
     <div class="note">${c.summer === 1
       ? txt`The leaves are starting to turn, and it's back to school on Monday. What a summer!`
+      : c.summer === 2 ? txt`You graduated from high school this spring! From now on, the mowing business is your real job.`
       : txt`Another summer done. The business is really growing!`}</div>
     <p>${txt`Jobs done: <b>${s.jobs}</b>`}<br>${txt`Money earned: <b>${money(s.earned)}</b>`}<br>
       ${txt`Gold medals: <b>${s.golds}</b>`}<br>${txt`Reputation: <b>${s.startRep} ★ → ${c.rep} ★</b>`}<br>
@@ -6841,6 +6908,8 @@ function startNextSummer() {
   applyYardChanges();
   (c.notes = c.notes || []).push(c.summer === 2
     ? txt`<b>School's out — summer ${c.summer}!</b> Your old customers are glad you're back, and this summer is ${summerWeeks()} weeks long. Time to get serious about the business.`
+    : c.summer === 3
+    ? txt`<b>Summer 3: no more school — this is your real job now!</b> Word has spread: bigger customers are calling, an experienced helper is looking for work, and the dealer has a 61-inch zero-turn for businesses like yours.`
     : txt`<b>Summer ${c.summer} begins!</b> ${summerWeeks()} weeks of work ahead.`);
   for (const [id, list] of Object.entries(YARD_CHANGES))
     for (const ch of list) if (ch.summer === c.summer && c.unlocked.includes(id)) c.notes.push(ch.note());
@@ -7033,7 +7102,7 @@ function showHub() {
   const cond = wear < 25 ? txt`<span class="good">Runs well</span>` : wear < 50 ? txt`A bit worn` : txt`<span class="warn">Needs a tune-up — it may stall!</span>`;
   const meter = (f) => `<span class="meter"><i style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></i></span>`;
   const can = canSize(), fillL = can - c.gasCan, fillCost = Math.min(fillL * BIZ.gasPrice, c.money);
-  const shopRows = MOWERS.filter(m => m.id !== mw.id && !m.hidden).map(m => {
+  const shopRows = MOWERS.filter(m => m.id !== mw.id && !m.hidden && (m.summer || 1) <= (c.summer || 1)).map(m => {
     const own = c.owned.includes(m.id);
     return txt`<div class="row">${mowerPic(m.id)}<div class="info"><div class="name">${m.name}</div>
       <div class="sub2"><i>${BRANDS[m.brand] ? '“' + BRANDS[m.brand].tagline + '” — ' : ''}</i>${m.like} · ${m.deck}" cut · tank ${m.tank} L</div></div>
