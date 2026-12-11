@@ -132,6 +132,17 @@
     .pop { font-size: 15px !important; }
   }
 
+  /* ---- the 95% banner, and the Finish button glowing once you can stop ---- */
+  #doneBanner { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -20px); z-index: 40; pointer-events: none;
+    padding: 10px 22px 12px; border-radius: 14px; text-align: center; color: #1f3a1a; opacity: 0;
+    background: rgba(255, 246, 214, 0.96); border: 2px solid #c9a227; box-shadow: 0 6px 22px rgba(0,0,0,.35);
+    transition: opacity 0.35s, transform 0.35s; }
+  #doneBanner.show { opacity: 1; transform: translate(-50%, 0); }
+  #doneBanner b { display: block; font-size: 24px; font-weight: 800; }
+  #doneBanner small { display: block; font-family: 'Gochi Hand', cursive; font-size: 19px; margin-top: 2px; }
+  @media (max-height: 500px) { #doneBanner { top: 46px; } #doneBanner b { font-size: 19px; } #doneBanner small { font-size: 16px; } }
+  #hud #finishBtn.ready { animation: finishGlow 1.4s ease-in-out infinite; }
+  @keyframes finishGlow { 50% { box-shadow: 0 0 0 4px rgba(201, 162, 39, 0.75), 2px 2px 0 var(--red); } }
   /* ---- intro & results cards ---- */
   .card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 360px; max-width: 90vw;
     padding: 18px 28px 20px; text-align: center; color: #e8f5e0; border-radius: 18px;
@@ -4689,6 +4700,8 @@ function styleMower(mw, model = mowerMesh) {
 }
 
 function newRun() {
+  $('finishBtn').classList.remove('ready');
+  G.said95 = false;
   $('notes').innerHTML = '';
   if (TITLE.on) { TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle'); }
   G.inHub = false;
@@ -5031,13 +5044,31 @@ function padDrive() {
 }
 const down = (...codes) => codes.some(c => keys.has(c));
 
-// touch / mouse: hold on the lawn and the mower drives toward that spot
-const pointer = { active: false, x: 0, y: 0 };
+// touch / mouse: hold on the lawn and the mower drives toward that spot.
+// The spot is fixed on the GROUND when you click (and only moves when you move the mouse). It used to be read from
+// the screen every frame, so as the camera turned with the mower the spot ran away and the mower spun in circles.
+const pointer = { active: false, x: 0, y: 0, has: false, wx: 0, wz: 0 };
 const view = document.getElementById('view');
-view.addEventListener('pointerdown', (e) => { pointer.active = true; pointer.x = e.clientX; pointer.y = e.clientY; });
-window.addEventListener('pointermove', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; });
-window.addEventListener('pointerup', () => { pointer.active = false; });
 const raycaster = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function pointerToGround() {
+  const ndc = new THREE.Vector2(pointer.x / window.innerWidth * 2 - 1, -(pointer.y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = new THREE.Vector3();
+  pointer.has = !!raycaster.ray.intersectPlane(groundPlane, hit);
+  if (pointer.has) { pointer.wx = hit.x; pointer.wz = hit.z; }
+}
+view.addEventListener('pointerdown', (e) => { pointer.active = true; pointer.x = e.clientX; pointer.y = e.clientY; pointerToGround(); });
+window.addEventListener('pointermove', (e) => {
+  const moved = Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) > 2;
+  pointer.x = e.clientX; pointer.y = e.clientY;
+  if (pointer.active && moved) pointerToGround();
+});
+window.addEventListener('pointerup', () => { pointer.active = false; });
+// how fast the mower turns when you steer with the mouse (Settings): gentle is the default
+const MOUSE_TURN = { gentle: 0.45, normal: 0.7, fast: 1 };
+let mouseTurn = 'gentle';
+try { mouseTurn = localStorage.getItem('lmg3d_mouseTurn') || 'gentle'; } catch (e) {}
+if (!MOUSE_TURN[mouseTurn]) mouseTurn = 'gentle';
 
 function toggleCamera() {
   camMode = camMode === 'turning' ? 'fixed' : 'turning';
@@ -5525,17 +5556,13 @@ function update(dt) {
   const ph = phoneInput(dt), gp = padDrive();
   if (gp) { turn = gp.turn; drive = gp.drive; }
   else if (ph) { turn = ph.turn; drive = ph.drive; }
-  else if (pointer.active && ctrl.mode === 'none') {
-    const ndc = new THREE.Vector2(pointer.x / window.innerWidth * 2 - 1, -(pointer.y / window.innerHeight) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
-    const hit = new THREE.Vector3();
-    if (raycaster.ray.intersectPlane(groundPlane, hit)) {
-      const dx = hit.x - m.x, dy = hit.z - m.y;
-      if (Math.hypot(dx, dy) > 12) {
-        const diff = wrapAngle(Math.atan2(dy, dx) - m.rot);
-        turn = clamp(diff / (MOWER.turnSpeed * dt), -1, 1);
-        if (Math.abs(diff) < 1.0) drive = 1;
-      }
+  else if (pointer.active && pointer.has && ctrl.mode === 'none') {
+    const dx = pointer.wx - m.x, dy = pointer.wz - m.y;
+    if (Math.hypot(dx, dy) > 14) {
+      const diff = wrapAngle(Math.atan2(dy, dx) - m.rot);
+      // turn smoothly: hard only when the spot is far to the side, easing off as the mower lines up
+      turn = clamp(diff / 0.6, -1, 1) * MOUSE_TURN[mouseTurn];
+      if (Math.abs(diff) < 1.0) drive = 1;
     }
   }
 
@@ -5678,6 +5705,12 @@ function update(dt) {
   updateGhost();
   crewTick(dt);
   updateHud();
+  // 95% cut: that's full pay, so say so clearly (players weren't sure when they could stop)
+  if (!G.said95 && G.cutCount >= grassTotal * BIZ.fullPayCut && G.cutCount < grassTotal && !RUN.testDrive) {
+    G.said95 = true;
+    SFX.chime(2);
+    doneBanner();
+  }
   // all done? (if there are edges left, tell the player about the trimmer instead of ending)
   const edgesLeft = G.trimTotal - G.trimCount;
   if (G.cutCount >= grassTotal && !G.mowDoneAt) {
@@ -5690,6 +5723,15 @@ function update(dt) {
   if (G.cutCount >= grassTotal && edgesLeft <= 0) finish();
 }
 
+// the "you can stop now" announcement: a banner across the top for 3 seconds, and the Finish button starts to glow
+function doneBanner() {
+  let b = document.getElementById('doneBanner');
+  if (!b) { b = document.createElement('div'); b.id = 'doneBanner'; document.body.appendChild(b); }
+  b.innerHTML = `<b>${txt`95% mowed — that's full pay!`}</b><small>${txt`Tap Finish ✓ whenever you like… or keep going for 100%.`}</small>`;
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+  clearTimeout(doneBanner.t); doneBanner.t = setTimeout(() => b.classList.remove('show'), 3200);
+  $('finishBtn').classList.add('ready');
+}
 // ---- swapping between the mower and the trimmer (at the end of the driveway) ----
 function nearSwap() {
   const m = G.mower, z = G.trimming ? G.parked : G.zone;
@@ -7381,6 +7423,9 @@ function showTitle(page = 'main') {
     const AMB = [['insects', txt`Insects`], ['birds', txt`Birds`], ['cars', txt`Cars`], ['pets', txt`Pets`]];
     el.querySelector('.keys').insertAdjacentHTML('beforebegin', `<div class="set"><span>${txt`Background sounds`}</span><span class="opts">` +
       AMB.map(([k, label]) => opt('amb', k, label, SFX.amb[k])).join('') + `</span></div>`);
+    // steering with the mouse (hold the button on the lawn): how fast the mower turns
+    if (window.matchMedia('(any-pointer: fine)').matches) el.querySelector('.keys').insertAdjacentHTML('beforebegin', `<div class="set"><span>${txt`Mouse steering`}</span><span class="opts">` +
+      [['gentle', txt`Gentle`], ['normal', txt`Normal`], ['fast', txt`Fast`]].map(([k, label]) => opt('mouse', k, label, mouseTurn === k)).join('') + `</span></div>`);
   } else if (page === 'myyards') {
     el.innerHTML = edListPage();
   } else if (page === 'share') {
@@ -7479,6 +7524,7 @@ function showTitle(page = 'main') {
     }
     if (k === 'cam' && camMode !== v) toggleCamera();
     if (k === 'amb') SFX.setAmb(v, !SFX.amb[v]);
+    if (k === 'mouse') { mouseTurn = v; try { localStorage.setItem('lmg3d_mouseTurn', v); } catch (err) {} }
     if (k === 'player' && (v === 'girl') !== PLAYER.girl) {      // the character changes: start again with the new one
       try { localStorage.setItem('lmg3d_player', v); } catch (err) {}
       location.reload(); return;
