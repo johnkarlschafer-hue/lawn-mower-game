@@ -4,8 +4,8 @@
   dist/grass-routes-crazygames.zip  a full copy of the game for CrazyGames: the 3D engine is included
                                     (no outside downloads) and it talks to the CrazyGames SDK.
                                     Upload a new one whenever there's an update worth sharing.
-  dist/grass-routes-newgrounds.zip  a small "window" onto grass-routes.pages.dev: it updates by itself
-                                    every time you git push.
+  dist/grass-routes-newgrounds.zip  the same complete copy for Newgrounds (without the CrazyGames SDK).
+                                    Upload a new one when there's an update worth sharing.
 Needs npm (to fetch the 3D engine the first time)."""
 import os, re, shutil, subprocess, sys, tarfile, zipfile
 
@@ -77,8 +77,13 @@ def bundle(html, three, out):
     html = re.sub(r'<script type="importmap">.*?</script>\s*', '', html, flags=re.S)
     return html
 
-def crazygames():
-    out = os.path.join(DIST, 'crazygames')
+def crazygames(site='crazygames', sdk=None):
+    """A complete copy of the game for a game site (dist/<site>): the 3D engine is packed in, nothing is downloaded
+    from elsewhere. CrazyGames also gets their SDK; other sites just get told which site they are."""
+    if sdk is None:
+        sdk = ('<script>window.__PORTAL = "crazygames";</script>\n'
+               '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n')
+    out = os.path.join(DIST, site)
     clear(out)
     os.makedirs(out)
     three, shims = fetch('three@' + THREE), fetch('es-module-shims@' + SHIMS)
@@ -89,16 +94,14 @@ def crazygames():
         print('Packing into one file did not work (%s), so using the separate files instead.' % e)
         packed = None
     if packed:
-        sdk = ('<script>window.__PORTAL = "crazygames";</script>\n'
-               '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n')
         packed = packed.replace('<script src="lang/es.js">', sdk + '<script src="lang/es.js">', 1)
         packed = re.sub(r'<link rel="manifest"[^>]*>\s*', '', packed)
         if 'cdn.jsdelivr.net' in packed: sys.exit('A jsdelivr link is left in index-3d.html: update this script.')
         for d in ('lang', 'fonts'):
             shutil.copytree(os.path.join(ROOT, d), os.path.join(out, d))
         open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(packed)
-        zipdir(out, os.path.join(DIST, 'grass-routes-crazygames.zip'))
-        print('Packed into one file: game.min.js', os.path.getsize(os.path.join(out, 'game.min.js')) // 1024, 'KB')
+        zipdir(out, os.path.join(DIST, 'grass-routes-%s.zip' % site))
+        print(site + ': packed into one file, game.min.js', os.path.getsize(os.path.join(out, 'game.min.js')) // 1024, 'KB')
         return
     os.makedirs(os.path.join(out, 'lib'), exist_ok=True)
     shutil.copy(os.path.join(three, 'build', 'three.module.js'), os.path.join(out, 'lib', 'three.module.js'))
@@ -111,12 +114,10 @@ def crazygames():
     html = html.replace('https://cdn.jsdelivr.net/npm/three@%s/examples/jsm/' % THREE, './lib/jsm/')
     html = html.replace('https://cdn.jsdelivr.net/npm/es-module-shims@%s/dist/es-module-shims.js' % SHIMS, './lib/es-module-shims.js')
     if 'cdn.jsdelivr.net' in html: sys.exit('A jsdelivr link is left in index-3d.html: update this script.')
-    sdk = ('<script>window.__PORTAL = "crazygames";</script>\n'
-           '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n')
     html = html.replace('<script type="importmap">', sdk + '<script type="importmap">', 1)
     html = re.sub(r'<link rel="manifest"[^>]*>\s*', '', html)
     open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(html)
-    zipdir(out, os.path.join(DIST, 'grass-routes-crazygames.zip'))
+    zipdir(out, os.path.join(DIST, 'grass-routes-%s.zip' % site))
 
 WRAPPER = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -131,6 +132,12 @@ iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }</sty
 """
 
 def newgrounds():
+    """Newgrounds wants the whole game uploaded (a "window" onto another website isn't accepted), so it gets the
+    same complete copy as CrazyGames, without the CrazyGames SDK."""
+    crazygames('newgrounds', '<script>window.__PORTAL = "newgrounds";</script>\n')
+
+def newgrounds_window():
+    """(old) A small "window" onto grass-routes.pages.dev. Not used any more."""
     out = os.path.join(DIST, 'newgrounds')
     clear(out)
     os.makedirs(out)
