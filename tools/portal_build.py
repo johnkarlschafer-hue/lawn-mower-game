@@ -77,12 +77,57 @@ def bundle(html, three, out):
     html = re.sub(r'<script type="importmap">.*?</script>\s*', '', html, flags=re.S)
     return html
 
+# CrazyGames wants saves to go through their "Data module" (so progress follows a player who signs in, on any device,
+# and isn't lost when the browser clears its storage). The game itself keeps using the browser's storage as before;
+# this little helper, put in front of it, copies everything into the Data module and brings it back on the next visit.
+CG_SAVE = """<script>window.__PORTAL = "crazygames";</script>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script>
+(function () {
+  var SDK = window.CrazyGames && window.CrazyGames.SDK, KEY = 'grassRoutesSave', mine = function (k) { return /^lmg/.test(k); };
+  if (!SDK) { window.__cgReady = Promise.resolve(); return; }
+  window.__cgInit = SDK.init();
+  var ready = window.__cgInit.then(function () {
+    try {
+      var blob = JSON.parse(SDK.data.getItem(KEY) || 'null'), here = +localStorage.getItem('lmg_syncT') || 0;
+      if (blob && blob.t > here) {                       // the saved copy is newer (another device, or cleared storage)
+        for (var k in blob.v) localStorage.setItem(k, blob.v[k]);
+        localStorage.setItem('lmg_syncT', blob.t);
+      }
+    } catch (e) {}
+    var timer = 0, save = function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        try {
+          var v = {}, size = 0, t = Date.now();
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (!mine(k) || k === 'lmg_syncT') continue;
+            var val = localStorage.getItem(k);
+            if (val.length > 40000) continue;            // long ghost recordings stay on this device only
+            if (size + val.length > 800000) break;      // keep well under CrazyGames' 1 MB
+            v[k] = val; size += val.length + k.length;
+          }
+          SDK.data.setItem(KEY, JSON.stringify({ t: t, v: v }));
+          Storage.prototype.setItem.call(localStorage, 'lmg_syncT', t);
+        } catch (e) {}
+      }, 1500);
+    };
+    var set = Storage.prototype.setItem, rem = Storage.prototype.removeItem;
+    Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (this === localStorage && mine(k) && k !== 'lmg_syncT') save(); };
+    Storage.prototype.removeItem = function (k) { rem.call(this, k); if (this === localStorage && mine(k)) save(); };
+  });
+  // start the game once the saves are back (or after 5 seconds, whatever happens)
+  window.__cgReady = Promise.race([ready.catch(function () {}), new Promise(function (r) { setTimeout(r, 5000); })]);
+})();
+</script>
+"""
+
 def crazygames(site='crazygames', sdk=None):
     """A complete copy of the game for a game site (dist/<site>): the 3D engine is packed in, nothing is downloaded
     from elsewhere. CrazyGames also gets their SDK; other sites just get told which site they are."""
     if sdk is None:
-        sdk = ('<script>window.__PORTAL = "crazygames";</script>\n'
-               '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n')
+        sdk = CG_SAVE
     out = os.path.join(DIST, site)
     clear(out)
     os.makedirs(out)
@@ -95,6 +140,9 @@ def crazygames(site='crazygames', sdk=None):
         packed = None
     if packed:
         packed = packed.replace('<script src="lang/es.js">', sdk + '<script src="lang/es.js">', 1)
+        if '__cgReady' in sdk:     # wait for the saves to come back before the game starts
+            packed = packed.replace('<script type="module" src="game.min.js"></script>',
+                                    '<script type="module">await window.__cgReady; await import("./game.min.js");</script>', 1)
         packed = re.sub(r'<link rel="manifest"[^>]*>\s*', '', packed)
         if 'cdn.jsdelivr.net' in packed: sys.exit('A jsdelivr link is left in index-3d.html: update this script.')
         for d in ('lang', 'fonts'):

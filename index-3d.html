@@ -361,6 +361,12 @@
     margin: 4px 0 0; text-transform: uppercase; color: #3f7d2c;
     background: repeating-linear-gradient(100deg, #3c7a2a 0 9px, #5f9c42 9px 18px); -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px #234d18; }
+  /* what's next (results card, first jobs) */
+  .goalBox { margin: 10px 0 4px; padding: 8px 12px; border-radius: 6px; background: #fff3c4; border: 2px dashed #c9a74a; text-align: left; }
+  .goalNext { font-size: 20px; margin-bottom: 4px; }
+  .goalSave { font-size: 15px; }
+  .goalBar { height: 10px; border-radius: 5px; background: #e6dcc0; margin-top: 4px; overflow: hidden; border: 1px solid #b9a77a; }
+  .goalBar i { display: block; height: 100%; background: linear-gradient(90deg, #6fb04b, #9bd26f); }
   /* the lawn score on the results card */
   .lawnScore { display: flex; gap: 14px; align-items: center; margin: 6px 0 8px; text-align: left; }
   .lawnScore .grade { font-family: var(--print); font-weight: 800; font-size: 46px; line-height: 1; width: 62px; height: 62px; flex: none;
@@ -820,8 +826,19 @@ const STEERING = {
 //  bottom edge (that's where the street is). house.look = colors, door/garage/window spots.
 //  pay = what they pay for a full mow. stars = reputation (★) you need before they ask you.
 const YARDS = [
+  // the very first job: a small lawn, done in about a minute, so a new player gets paid (and hooked) quickly
+  { id: 'grandpa', name: txt`Grandpa`, pay: 15, stars: 0, w: 480, h: 340,
+    story: txt`Dad gave you his old push mower. Your first customer is Grandpa: his little front lawn. Show him what you can do!`,
+    house:    { x: 30, y: 20, w: 180, h: 110 },
+    look:     { wall: 0xe9dcc4, roof: '#7a5a48', garage: 75, door: 150, chimney: [140, 30],
+                windows: [[30, 's'], [40, 'n'], [120, 'n'], [35, 'e'], [75, 'e'], [35, 'w'], [75, 'w']] },
+    driveway: { x: 75, y: 130, w: 60, h: 178 },
+    fence: 'chain',
+    beds:     [ { x: 330, y: 24, w: 120, h: 36 } ],
+    trees:    [ { x: 360, y: 200, r: 22 } ],
+    start:    { x: 105, y: 290, angle: -Math.PI / 2 } },
   { id: 'peterson', name: txt`Mrs. Peterson`, pay: 25, stars: 0, pet: { kind: 'cat', name: 'Whiskers' },
-    story: txt`Mrs. Peterson next door needs her lawn mowed every few days. Dad gave you his old push mower. Time to start a business!`,
+    story: txt`Mrs. Peterson next door saw you mowing Grandpa's lawn. "Could you do mine every few days, dear?" Time to start a business!`,
     house:    { x: 30,  y: 20,  w: 220, h: 150 },
     // Mrs. Peterson's house is the oldest on the street: faded paint, a mossy roof, a chain-link fence
     look:     { wall: 0xf3e6c9, roof: '#c4603a', garage: 100, door: 185, chimney: [158, 34], old: true,
@@ -2588,7 +2605,14 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
     barC([x, trunkH * 0.68, z], [x + (cx - x) * 0.8, cy - cs * 0.35, z + (cz - z) * 0.8], 1.1 + r * 0.03, bark, g);
   }
   // inside each clump: a darker leafy blob, so you can't see straight through the tree
-  const base = rnd.pick([0x3f8a2e, 0x4a9334, 0x377d28, 0x45902f]);
+  let base = rnd.pick([0x3f8a2e, 0x4a9334, 0x377d28, 0x45902f]);
+  if (AUTUMN > 0) {
+    // each tree turns at its own pace, to its own colour (the same tree, the same colour, every day)
+    const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+    const fall = [0xd9a521, 0xe0782a, 0xc8452a, 0xb8862e][Math.floor(h * 4)];
+    const k = Math.max(0, Math.min(0.92, AUTUMN * (0.85 + h * 0.6)));
+    base = new THREE.Color(base).lerp(new THREE.Color(fall), k).getHex();
+  }
   const inner = new THREE.Color(base).multiplyScalar(0.42).getHex();
   const leaf = mat(0xffffff, { vertexColors: true, roughness: 0.9 });
   for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner), leaf, cx, cy, cz, g);
@@ -2627,6 +2651,62 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   treeSpots.push({ x, z, r, top: trunkH + r * 1.6, inYard: !!mulch });   // birds can perch up here
 }
 const treeSpots = [];
+// Fallen leaves: little flat leaves on the lawn, thickest under the yard's trees. The mower chops up the ones it
+// passes over (they just disappear: mulched into the lawn).
+const LEAVES = { mesh: null, byCell: null };
+function buildFallenLeaves() {
+  if (LEAVES.mesh) { LEAVES.mesh.parent && LEAVES.mesh.parent.remove(LEAVES.mesh); LEAVES.mesh.geometry.dispose(); LEAVES.mesh = null; }
+  LEAVES.byCell = null;
+  if (AUTUMN <= 0) return;
+  const trees = YARD.trees.filter(t => !t.kind), rnd = seeded(31 + Math.round(AUTUMN * 10)), spots = [];
+  for (const t of trees) {
+    const n = Math.round(AUTUMN * (40 + t.r * 3));
+    for (let k = 0; k < n; k++) {
+      const a = rnd() * Math.PI * 2, d = t.r + 4 + Math.pow(rnd(), 1.6) * t.r * 2.6;      // most land close to the tree
+      const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
+      if (x < 4 || y < 4 || x > YARD_W - 4 || y > YARD_H - 4 || obstacleHit(x, y, 1)) continue;
+      spots.push([x, y]);
+    }
+  }
+  for (let k = 0; k < AUTUMN * YARD_W * YARD_H / 2500; k++) {                               // and a few blown about the lawn
+    const x = 6 + rnd() * (YARD_W - 12), y = 6 + rnd() * (YARD_H - 12);
+    if (!obstacleHit(x, y, 1)) spots.push([x, y]);
+  }
+  if (!spots.length) return;
+  if (!LEAVES.tex) {
+    // one fallen leaf, white (each gets its own colour): a pointed oval with a stem and a vein
+    const c = canvas2d(64, 64), g = c.getContext('2d');
+    g.translate(32, 32); g.rotate(-0.6);
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -26); g.bezierCurveTo(20, -16, 18, 14, 0, 24); g.bezierCurveTo(-18, 14, -20, -16, 0, -26); g.fill();
+    g.strokeStyle = 'rgba(120,90,60,0.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -22); g.lineTo(0, 30); g.stroke();
+    LEAVES.tex = new THREE.CanvasTexture(c); LEAVES.tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: LEAVES.tex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), spots.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  const cols = [0xd9a521, 0xe0782a, 0xc8452a, 0xb8862e, 0x9a6a2a];
+  LEAVES.byCell = new Map();
+  spots.forEach(([x, y], i) => {
+    e.set((rnd() - 0.5) * 0.4, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.4); q.setFromEuler(e);
+    const s = 8 + rnd() * 5;
+    m4.compose(v.set(x, hAt(x, y) + 3.2 + rnd() * 1.2, y), q, sc.set(s, 1, s)); m.setMatrixAt(i, m4);
+    m.setColorAt(i, col.setHex(rnd.pick(cols)).multiplyScalar(0.85 + rnd() * 0.3));
+    const c = Math.floor(y / CELL) * COLS + Math.floor(x / CELL);
+    if (!LEAVES.byCell.has(c)) LEAVES.byCell.set(c, []);
+    LEAVES.byCell.get(c).push(i);
+  });
+  m.receiveShadow = true; m.userData.noAO = true;
+  yardGroup.add(m); LEAVES.mesh = m;
+}
+// the mower passes over a cell: its leaves are chopped up
+const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
+function mulchLeaves(i) {
+  const list = LEAVES.byCell && LEAVES.byCell.get(i);
+  if (!list) return;
+  for (const k of list) LEAVES.mesh.setMatrixAt(k, _zero);
+  LEAVES.byCell.delete(i);
+  LEAVES.mesh.instanceMatrix.needsUpdate = true;
+}
 // The neighborhood around the yard (street, sidewalk, neighbors' houses, trees) is rebuilt
 // for each yard, because yards come in different sizes.
 const hoodGroup = new THREE.Group();
@@ -4582,8 +4662,19 @@ let grassTotal = 0, perfectT = 0, fuelMax = 0;
 const medalT = { gold: 0, silver: 0, bronze: 0 };
 
 // Throw away the old customer's yard and build a new one
+// The last week of a summer: the trees slowly turn (yellow, orange, red) and leaves start falling on the lawns.
+// 0 the rest of the summer; from 0.35 on the first day of the last week up to 1 on its last day.
+let AUTUMN = 0;
+function autumnNow(y = YARD) {
+  try {
+    if (!y || typeof y !== 'object' || y.custom || y.secret || y.snow || !YARDS.includes(y)) return 0;
+    if (weekNow() !== summerWeeks()) return 0;
+    return 0.35 + 0.65 * (dayOfWeek() - 1) / (SUMMER.daysPerWeek - 1);
+  } catch (e) { return 0; }
+}
 function loadYard(id) {
   YARD = typeof id === 'object' ? id : (YARDS.find(y => y.id === id) || YARDS[0]);   // (an object = a yard from the editor)
+  AUTUMN = autumnNow();
   rainbowU.value = YARD.rainbow ? 1 : 0;
   snowU.value = YARD.snow ? 1 : 0;
   winterLand(!!YARD.snow);
@@ -4611,9 +4702,10 @@ function loadYard(id) {
   XMAS.star = null;
   fadeables.push(buildHouse(YARD.house, { ...YARD.look, parent: yardGroup }));
   if (YARD.snow) decorateHouse(YARD.house, YARD.look, yardGroup);
-  const rnd = seeded(5 + YARDS.indexOf(YARD));
+  const yi = YARDS.indexOf(YARD), rnd = seeded(yi === 0 ? 99 : 5 + yi - 1);   // (Grandpa came first later: the others keep their old trees)
   for (const t of YARD.trees) t.kind ? buildWinterThing(t, yardGroup) : buildTree(t.x, t.y, t.r, rnd, true, true, yardGroup);
   buildBeds(); buildDriveway(); buildFence(); buildProps(); buildHood(); drawMiniStatic();
+  buildFallenLeaves();
   if (HG.on) drapeScenery();
   buildHillLand();
   spawnBirds();
@@ -4700,6 +4792,7 @@ function styleMower(mw, model = mowerMesh) {
 }
 
 function newRun() {
+  if (LEAVES.mesh || AUTUMN > 0) buildFallenLeaves();     // a fresh go: the fallen leaves are back
   $('finishBtn').classList.remove('ready');
   G.said95 = false;
   $('notes').innerHTML = '';
@@ -4799,7 +4892,7 @@ function crewStart() {
     return;
   }
   const s = YARD.start, sx = s.x - Math.sin(s.angle) * 26, sy = s.y + Math.cos(s.angle) * 26;   // standing beside you
-  G.crew = { x: sx, y: sy, rot: s.angle, path: null, walk: null, cut: 0, done: false };
+  G.crew = { x: sx, y: sy, rot: s.angle, path: null, walk: null, cut: 0, tidy: 0, mode: 'edges', done: false };
   crewMesh = buildMower(false, 'trimmer', scene);
   placeModel(crewMesh, sx, sy, s.angle);
 }
@@ -4832,7 +4925,7 @@ function nearestWalkable(W, col, row) {
     }
   return -1;
 }
-function crewPlan(k) {
+function crewPlan(k, test = edgeNear) {
   const W = k.walk, col0 = clamp(Math.floor(k.x / CELL), 0, COLS - 1), row0 = clamp(Math.floor(k.y / CELL), 0, ROWS - 1);
   let start = row0 * COLS + col0;
   if (!W[start]) {                             // standing somewhere boxed in (or on a prop): step out to the nearest free square
@@ -4844,7 +4937,7 @@ function crewPlan(k) {
   from[start] = -1;
   for (let h = 0; h < q.length; h++) {
     const i = q[h], col = i % COLS, row = (i - col) / COLS;
-    if (edgeNear(col, row)) {               // found the nearest one: walk back to make the path
+    if (test(col, row)) {                   // found the nearest one: walk back to make the path
       const path = [];
       for (let j = i; j !== -1 && j !== start; j = from[j]) path.unshift([(j % COLS) * CELL + CELL / 2, Math.floor(j / COLS) * CELL + CELL / 2]);
       return path.length ? path : [[k.x, k.y]];
@@ -4866,22 +4959,71 @@ function crewClear(ax, ay, bx, by) {
   for (let s = 1; s <= n; s++) if (obstacleHit(ax + (bx - ax) * s / n, ay + (by - ay) * s / n, CREW_BODY)) return false;
   return true;
 }
+// After the edges, a good helper doesn't stand around: first they tidy the awkward bits of lawn the mower struggles
+// with (grass right up against the house, beds, trees, props and the fence), for free; then they keep walking slow
+// rounds of the trees and the yard, checking for anything missed.
+function crewHard(k) {
+  const hard = new Uint8Array(COLS * ROWS), N = 9;
+  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+    const i = row * COLS + col;
+    if (G.cells[i] !== 1) continue;
+    const x = col * CELL + CELL / 2, y = row * CELL + CELL / 2;
+    if (x < 10 || y < 10 || x > YARD_W - 10 || y > YARD_H - 10 || obstacleHit(x, y, N)) hard[i] = 1;
+  }
+  return hard;
+}
+function hardNear(col, row) {
+  const k = G.crew, n = Math.ceil(CREW.reach / CELL);
+  for (let r = Math.max(0, row - n); r <= Math.min(ROWS - 1, row + n); r++)
+    for (let c = Math.max(0, col - n); c <= Math.min(COLS - 1, col + n); c++) {
+      const i = r * COLS + c;
+      if (k.hard[i] && G.cells[i] === 1 && ((c - col) ** 2 + (r - row) ** 2) * CELL * CELL <= CREW.reach * CREW.reach) return true;
+    }
+  return false;
+}
+// a slow lap: round a tree (or, with no trees, along the inside of the fence), using only squares they can walk on
+function crewLap(k) {
+  const pts = [], trees = YARD.trees.filter(t => t.r > 4);
+  if (trees.length) {
+    k.lapN = ((k.lapN || 0) + 1) % trees.length;
+    const t = trees[k.lapN], R = t.r + CREW_BODY + 12;
+    for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2; pts.push([t.x + Math.cos(ang) * R, t.y + Math.sin(ang) * R]); }
+  } else {
+    const m = 30; pts.push([m, m], [YARD_W - m, m], [YARD_W - m, YARD_H - m], [m, YARD_H - m]);
+  }
+  const ok = pts.filter(([x, y]) => { const c = Math.floor(x / CELL), r = Math.floor(y / CELL); return c >= 0 && r >= 0 && c < COLS && r < ROWS && k.walk[r * COLS + c]; });
+  if (ok.length < 3) return null;
+  const [fx, fy] = ok[0], fc = Math.floor(fx / CELL), fr = Math.floor(fy / CELL);
+  const lead = crewPlan(k, (c, r) => Math.abs(c - fc) <= 1 && Math.abs(r - fr) <= 1);
+  if (!lead) return null;
+  return lead.concat(ok, [ok[0]]);
+}
 function crewTick(dt) {
   const k = G.crew;
   if (!k || k.done || G.elapsed <= 0 || G.finished) return;
   if (!k.walk) k.walk = crewWalkable();
+  if (k.mode && k.mode !== 'edges' && !k.hard) k.hard = crewHard(k);   // (after a resumed game)
   if (!k.path || !k.path.length) {
-    k.path = crewPlan(k);
-    if (!k.path) {
-      k.done = true;
-      const name = HELPERS.find(h => h.id === RUN.crew).name;
-      pop(k.x, k.y, G.trimCount >= G.trimTotal ? txt`${name}: "Edges done!"` : txt`${name}: "I can't get to the rest — over to you!"`, '#ffd08a', 18);
-      return;
+    const name = HELPERS.find(h => h.id === RUN.crew).name;
+    if (k.mode === 'edges') {
+      k.path = crewPlan(k);
+      if (!k.path) {
+        k.mode = 'tidy'; k.hard = crewHard(k);
+        pop(k.x, k.y, G.trimCount >= G.trimTotal ? txt`${name}: "Edges done! I'll tidy the corners."` : txt`${name}: "I can't get to the rest of the edges. I'll tidy the corners."`, '#ffd08a', 18);
+      }
+    }
+    if (k.mode === 'tidy' && (!k.path || !k.path.length)) {
+      k.path = crewPlan(k, hardNear);
+      if (!k.path) { k.mode = 'laps'; if (k.tidy) pop(k.x, k.y, txt`${name}: "All tidy!"`, '#ffd08a', 16); }
+    }
+    if (k.mode === 'laps' && (!k.path || !k.path.length)) {
+      k.path = crewLap(k);
+      if (!k.path) { k.done = true; return; }
     }
   }
   while (k.path.length > 1 && crewClear(k.x, k.y, k.path[1][0], k.path[1][1])) k.path.shift();   // cut corners when nothing's in the way
   const [tx, ty] = k.path[0];
-  const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy), step = CREW.speed * dt;
+  const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy), step = CREW.speed * dt * (k.mode === 'laps' ? 0.55 : 1);   // laps: a slow, careful walk
   if (d > 0.5) {
     const want = Math.atan2(dy, dx);
     let diff = want - k.rot; while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
@@ -4894,10 +5036,12 @@ function crewTick(dt) {
   const r0 = Math.max(0, Math.floor((k.y - r) / CELL)), r1 = Math.min(ROWS - 1, Math.floor((k.y + r) / CELL));
   for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
     const i = row * COLS + col;
-    if (G.cells[i] !== 3) continue;
+    const v = G.cells[i];
+    if (v !== 3 && !(v === 1 && k.hard && k.hard[i])) continue;      // edges, and (after them) the awkward bits of lawn
     const cx = col * CELL + CELL / 2, cy = row * CELL + CELL / 2;
     if ((cx - k.x) ** 2 + (cy - k.y) ** 2 > r * r) continue;
-    G.cells[i] = 2; G.trimCount++; k.cut++;
+    G.cells[i] = 2;
+    if (v === 3) { G.trimCount++; k.cut++; } else { G.cutCount++; k.tidy++; }
     trimCell(col, row);
   }
   placeModel(crewMesh, k.x, k.y, k.rot);
@@ -5439,7 +5583,7 @@ let lastT = performance.now();
 const PORTAL = window.__PORTAL || null;
 const CG = { ok: false, playing: false };
 if (PORTAL === 'crazygames' && window.CrazyGames && window.CrazyGames.SDK)
-  window.CrazyGames.SDK.init().then(() => {
+  (window.__cgInit || window.CrazyGames.SDK.init()).then(() => {     // (the CrazyGames page may have started it already, to bring back saves)
     CG.ok = true;
     // tell CrazyGames when loading starts and ends, so their "loading time" measures the real thing
     try { if (!window.__grBooted) { window.CrazyGames.SDK.game.loadingStart(); CG.loading = true; } } catch (e) {}
@@ -5923,6 +6067,7 @@ function mowAt(x, y, rot) {
   for (let row = r0; row <= r1; row++) {
     for (let col = c0; col <= c1; col++) {
       const i = row * COLS + col, v = G.cells[i];
+      if (LEAVES.byCell && ((col * CELL + CELL / 2 - x) ** 2 + (row * CELL + CELL / 2 - y) ** 2 <= r * r)) mulchLeaves(i);
       if (v !== 1 && !(v === 3 && G.trimming)) continue;     // edges (3) can only be cut with the trimmer
       const ccx = col * CELL + CELL / 2, ccy = row * CELL + CELL / 2;
       if ((ccx - x) ** 2 + (ccy - y) ** 2 <= r * r) {
@@ -6319,6 +6464,7 @@ function finish(reason) {
       if (!did) bizLines.push(txt`${hd.name} didn't get to trim anything this time, so there's no charge.`);
       else bizLines.push(fee ? txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (you paid them $${fee.toFixed(2)}).`
                         : txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (part of their daily wage).`);
+      if (G.crew && G.crew.tidy) bizLines.push(txt`…and tidied ${G.crew.tidy} awkward spots by the fence, beds and trees, for free.`);
     }
     if (RUN.crewHome) {
       const hd = HELPERS.find(v => v.id === RUN.crewHome);
@@ -6364,12 +6510,15 @@ function finish(reason) {
       <div><div class="big">${txt`Lawn score <b>${LS.score}</b>/100`}${LS.perfect ? `<span class="perfect">${txt`Perfect lawn`}</span>` : ''}</div>
       <div class="small">${txt`Cut ${LS.parts.cut}/60 · Straight lines ${LS.parts.lines}/20 · Little overlap ${LS.parts.overlap}/10 · Speed ${LS.parts.speed}/10`}</div>
       <div class="small">${newBestScore ? txt`★ Your best score on this yard!` : txt`Your best score here: ${bestScore}`}</div></div></div>`;
+  const goal = RUN.paid && !RUN.lesson && !RUN.daily ? nextGoal() : null;
   el.innerHTML = txt`
     <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
     ${scoreBox}
-    <p>${lines.join('<br>')}</p>${news}
+    <p>${lines.join('<br>')}</p>${news}${goal ? goal.html : ''}
     <div class="btns">${RUN.daily
       ? txt`<button id="shareDaily">${ic('share')} Share my result</button><button id="againBtn">Mow again</button><button id="titleBtn2" class="quiet">← Title</button>`
+      : RUN.paid && goal && goal.next
+      ? txt`<button id="nextJobBtn" class="big">Mow ${goal.next.name}'s lawn →</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`
       : RUN.paid
       ? txt`<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`
       : YARD.custom ? txt`<button id="againBtn">Mow again</button><button id="editBtn2">${ic('pencil')} Edit this yard</button><button id="shareBtn2">${ic('link')} Share</button>`
@@ -6384,6 +6533,11 @@ function finish(reason) {
     clickBtn('editBtn2', () => { $('results').classList.add('hidden'); edOpen(YARD.slotId); });
     clickBtn('shareBtn2', () => { $('results').classList.add('hidden'); TITLE.shareId = YARD.slotId; showTitle('share'); });
   } else clickBtn('hubBtn2', showHub);
+  if (goal && goal.next) clickBtn('nextJobBtn', () => {
+    track('next-job-button');
+    el.classList.add('hidden'); clearPets(); clearTrailer();
+    startJob(goal.next.id, true);
+  });
   clickBtn('routeBtn', () => el.classList.add('hidden'));
   clickBtn('fbBtn', () => openFeedback(`after ${YARD.custom ? txt`a designed yard` : YARD.name} · ${Math.round(cut * 100)}% cut · ${t.toFixed(0)}s`));
   $('finishBtn').textContent = txt`Results`;
@@ -6404,12 +6558,33 @@ function finish(reason) {
 //  THE BUSINESS: money, days, gas, wear and tear, customers
 //  Everything is saved in the browser (localStorage), so you can come back tomorrow.
 // =====================================================================
+// After a paid job early in the first summer: what to aim for next. The next customer whose grass is ready
+// (one tap to go and mow it), and how close you are to the next mower in the shop.
+function nextGoal() {
+  const c = career;
+  if ((c.summer || 1) > 1 || c.jobsDone > 8) return null;
+  const left = BIZ.jobsPerDay - c.slot;
+  const next = c.weather === 'rain' || left <= 0 ? null
+    : YARDS.find(y => y !== YARD && c.unlocked.includes(y.id) && grassDays(y) >= BIZ.readyDays && c.rep >= y.stars);
+  const mw = MOWERS.filter(m => !m.hidden && m.price > 0 && !c.owned.includes(m.id) && (m.summer || 1) <= (c.summer || 1))
+    .sort((a, b) => a.price - b.price)[0];
+  let html = '<div class="goalBox">';
+  if (next) html += txt`<div class="goalNext">Next up: <b>${next.name}</b>. The grass is ready!</div>`;
+  else if (left <= 0) html += txt`<div class="goalNext">That's your ${BIZ.jobsPerDay} jobs for today. Tomorrow the grass grows back and new customers call.</div>`;
+  if (mw) {
+    const f = Math.min(1, c.money / mw.price), short = Math.max(0, mw.price - c.money);
+    html += txt`<div class="goalSave">Saving for a <b>${mw.name.split(' · ')[0]}</b>: $${Math.floor(c.money)} of $${mw.price}${short ? txt` · $${Math.ceil(short)} to go` : txt` · you can buy it now!`}</div>
+      <div class="goalBar"><i style="width:${(f * 100).toFixed(1)}%"></i></div>`;
+  }
+  html += '</div>';
+  return { next, html };
+}
 function newCareer() {
   return {
     v: 2, day: 1, slot: 0, weather: 'sun', money: BIZ.startMoney, earned: 0, rep: 0, jobsDone: 0,
     gasCan: BIZ.startGas, tank: MOWERS[0].tank,          // liters of gas in the can and in the mower
     owned: ['walk30'], mower: 'walk30', wearOf: { walk30: 15 },
-    unlocked: ['peterson'], lastMowed: { peterson: -3 },
+    unlocked: ['grandpa', 'peterson'], lastMowed: { grandpa: -3, peterson: -3 },
     seen: {}, notes: [], helpers: {}, summer: 1, summerStart: 1,
     wk: { jobs: 0, earned: 0, golds: 0, clean: 0, helperJobs: 0 }, sum: { jobs: 0, earned: 0, golds: 0, startRep: 0 }
   };
@@ -6626,7 +6801,7 @@ function testDriveCard(cut) {
 }
 function startJob(id, paid, lesson = null) {
   const y = YARDS.find(v => v.id === id);
-  if (YARD !== y || !yardGroup.children.length || yardsChanged) { yardsChanged = false; loadYard(id); }
+  if (YARD !== y || !yardGroup.children.length || yardsChanged || autumnNow(y) !== AUTUMN) { yardsChanged = false; loadYard(id); }
   career.lastYard = id;
   const days = grassDays(y);
   RUN = paid ? { paid: true, tall: days > BIZ.overdueDays, payFactor: payFactor(days) } : { paid: false, tall: false, payFactor: 1 };
@@ -7323,7 +7498,7 @@ function saveRun() {
                 'mowDoneAt', 'stallAt', 'milestone', 'medalStage', 'rec'];
   const g = {}; for (const k of keep) g[k] = G[k];
   g.mower = { x: m.x, y: m.y, rot: m.rot };
-  if (G.crew) g.crew = { x: G.crew.x, y: G.crew.y, rot: G.crew.rot, cut: G.crew.cut, done: G.crew.done };
+  if (G.crew) g.crew = { x: G.crew.x, y: G.crew.y, rot: G.crew.rot, cut: G.crew.cut, tidy: G.crew.tidy, mode: G.crew.mode, done: G.crew.done };
   const sv = { v: 1, yard: YARD.id, mowerId: currentMower().id, run: { ...RUN }, weather: RUN.paid ? 'sun' : career.weather, when: Date.now(), g,
     cells: rle(G.cells), mask: [0, 1, 2, 3].map(ch => rle(maskData, 4, ch)), cut: G.cutCount / grassTotal };
   try { localStorage.setItem(RUN_KEY, JSON.stringify(sv)); } catch (e) {}
