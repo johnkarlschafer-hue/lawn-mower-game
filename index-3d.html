@@ -167,14 +167,31 @@
   .ic { width: 1.05em; height: 1.05em; vertical-align: -0.17em; fill: none; stroke: currentColor; stroke-width: 2.1;
         stroke-linecap: round; stroke-linejoin: round; display: inline-block; flex: none; }
   button .ic { margin-right: 0.18em; } button .ic:only-child { margin: 0; }
-  /* ---- phone held upright: ask to turn it sideways ---- */
+  /* ---- phone held upright: it can be played like that too (sideways is roomier: a tip says so once) ---- */
   #rotateMsg { display: none; }
+  #rotateMsg.show { display: flex; position: fixed; left: 50%; top: 46px; transform: translateX(-50%); z-index: 50; align-items: center;
+    gap: 10px; padding: 8px 14px; border-radius: 12px; text-align: left; color: #e8f5e0; font-size: 15px; line-height: 1.2;
+    background: rgba(22, 33, 15, 0.88); width: max-content; max-width: 86vw; pointer-events: none; }
+  #rotateMsg .phone { font-size: 28px; animation: turnme 1.6s ease-in-out infinite; }
+  #rotateMsg small { display: block; font-size: 12px; color: #ffe9a3; }
   @media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) {
-    #rotateMsg { display: flex; position: fixed; inset: 0; z-index: 50; flex-direction: column; align-items: center;
-      justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #e8f5e0; font-size: 20px;
-      background: rgba(22, 33, 15, 0.97); }
-  #rotateMsg .phone { font-size: 64px; animation: turnme 1.6s ease-in-out infinite; }
-    #rotateMsg small { font-size: 14px; color: #ffe9a3; }
+    #hud { height: 40px; gap: 6px; padding: 0 6px; font-size: 12px; }
+    .bar { width: 62px; height: 16px; }
+    #cutTxt { line-height: 16px; font-size: 11px; }
+    .fbar { width: 30px; }
+    #timer { min-width: 0; }
+    #medalNext, #style, #combo, #stripe, #ghostDelta, #camBtn, #fsBtn, #help { display: none !important; }
+    #hud button { padding: 4px 8px; font-size: 12px; }
+    #hud #toolBtn, #hud #altBtn { font-size: 0; padding: 4px 7px; } #hud #toolBtn .ic { width: 16px; height: 16px; margin: 0; }
+    #miniWrap { width: 30vw; min-width: 0; left: 6px; right: auto; top: 46px; bottom: auto; border-width: 2px; }
+    .card { min-width: 0; max-width: 94vw; width: 94vw; padding: 10px 14px 12px; box-sizing: border-box;
+            max-height: calc(100vh - 56px); overflow-y: auto; }
+    .card h1 { font-size: 20px; }
+    .card p { font-size: 13px; line-height: 1.35; }
+    .card .btns { flex-wrap: wrap; gap: 8px; }
+    #steerPad { transform: scale(0.82); transform-origin: left bottom; }
+    #gasBtn { width: 96px; height: 96px; font-size: 20px; }
+    #revBtn { right: 124px; width: 64px; height: 64px; font-size: 13px; }
   }
   @keyframes turnme { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
   body.inhub #hud, body.inhub #miniWrap, body.inhub #touchUI, body.inhub #help, body.inhub #tiltDbg { display: none !important; }
@@ -660,7 +677,7 @@
 <div id="results" class="card hidden"></div>
 <div id="pauseCard" class="card hidden"></div>
 <div id="notes"></div>
-<div id="rotateMsg"><div class="phone"><i data-ic="phone"></i></div>Turn your phone sideways to mow<small>The game pauses until you do</small></div>
+<div id="rotateMsg"><div class="phone"><i data-ic="phone"></i></div><div>Tip: sideways gives you a wider view<small>…but you can mow like this too</small></div></div>
 <div id="hub" class="card hidden"></div>
 <div id="title" class="card hidden"></div>
 <div id="editor" class="hidden">
@@ -4795,6 +4812,7 @@ function styleMower(mw, model = mowerMesh) {
 }
 
 function newRun() {
+  if (typeof TITLE !== 'undefined' && !TITLE.on) setTimeout(() => { if (!TITLE.on && !G.inHub) uprightTip(); }, 1500);
   if (LEAVES.mesh || AUTUMN > 0) buildFallenLeaves();     // a fresh go: the fallen leaves are back
   $('finishBtn').classList.remove('ready');
   G.said95 = false;
@@ -5502,8 +5520,15 @@ const QUALITY = [
 ];
 let qLevel = 0, qAuto = true;
 try { const q = localStorage.getItem('lmg3d_quality'); if (q !== null) { qLevel = +q; qAuto = false; } } catch (e) {}
+// "Auto" on phones and tablets: start on Medium (no glow effect, normal sharpness), and on Low for phones with
+// few processor cores or little memory. It still drops a level by itself if the game runs slowly.
+if (qAuto && window.matchMedia('(pointer: coarse)').matches) {
+  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+  qLevel = cores <= 4 || mem <= 3 ? 2 : 1;
+}
 function applyQuality() {
   const q = QUALITY[qLevel];
+  try { perfMark('quality-' + qLevel); } catch (e) {}
   renderer.setPixelRatio(q.pr);
   resize();
   if (grassMesh) grassMesh.count = Math.floor(tuftCount * q.grass);
@@ -5592,6 +5617,7 @@ if (PORTAL === 'crazygames' && window.CrazyGames && window.CrazyGames.SDK)
     try { if (!window.__grBooted) { window.CrazyGames.SDK.game.loadingStart(); CG.loading = true; } } catch (e) {}
   }).catch(() => {});
 function portalLoaded() {
+  if (window.__cgLoading) { window.__cgLoading = false; CG.loading = true; }     // (the CrazyGames page started the clock)
   if (!CG.loading) return;
   CG.loading = false;
   try { window.CrazyGames.SDK.game.loadingStop(); } catch (e) {}
@@ -5674,7 +5700,6 @@ function pauseGame() {
 }
 function resumeGame() {
   if (!PAUSE.on) return;
-  if (window.matchMedia(UPRIGHT_PHONE).matches) return;   // still upright: wait
   PAUSE.on = false;
   $('pauseCard').classList.add('hidden');
   document.body.classList.remove('paused');
@@ -5683,10 +5708,13 @@ function resumeGame() {
 clickBtn('pauseBtn', () => { if (PAUSE.on) resumeGame(); else pauseGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 window.addEventListener('pagehide', pauseGame);
-{
-  const upright = window.matchMedia(UPRIGHT_PHONE);
-  const check = () => { if (upright.matches) pauseGame(); };
-  if (upright.addEventListener) upright.addEventListener('change', check); else upright.addListener(check);
+// upright phones: a wider camera, and once per visit (when a yard starts) a small tip that sideways is roomier
+const UPRIGHT = { mq: window.matchMedia(UPRIGHT_PHONE), told: false };
+function uprightTip() {
+  if (UPRIGHT.told || !UPRIGHT.mq.matches) return;
+  UPRIGHT.told = true; track('played-upright');
+  const m = $('rotateMsg'); m.classList.add('show');
+  setTimeout(() => m.classList.remove('show'), 4500);
 }
 
 function update(dt) {
@@ -6231,7 +6259,7 @@ function updateCamera(dt, snap) {
   if (G.shake > 0.01) camera.position.add(tmpV.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(G.shake * 7));
   camera.lookAt(camLook);
   // the view widens a touch when you go full speed, which makes it feel faster
-  const fov = CAMERA.fov + (G.finished || G.inHub ? 0 : 4 * Math.max(0, G.throttle || 0));
+  const fov = CAMERA.fov + (UPRIGHT.mq.matches ? 24 : 0) + (G.finished || G.inHub ? 0 : 4 * Math.max(0, G.throttle || 0));
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
@@ -8399,7 +8427,6 @@ const FIRST_VISIT = (() => {
 })() && !edFromLink() && !dailyFromLink() && !SANTA_LINK && !RAINBOW_LINK;
 showTitle(FIRST_VISIT ? 'who' : 'main');
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
-portalLoaded();
 track('lang-' + LANG);
 updateFsBtn();
 // offline play: after the first visit the game opens without internet too (see sw.js)
@@ -8434,7 +8461,17 @@ document.addEventListener('visibilitychange', () => {
   }, 300);
 });
 updateCamera(0, true);
-requestAnimationFrame(frame);
+// Prepare (compile) the 3D shaders before the first picture, in the background where the browser can do it on
+// other processor cores. Without this, the first frame freezes the phone for a few seconds while it compiles them.
+// (If it takes too long, or the browser can't, the game simply starts anyway.)
+{
+  let started = false;
+  const start = () => { if (started) return; started = true; portalLoaded(); requestAnimationFrame(frame); };
+  try {
+    if (renderer.compileAsync) { renderer.compileAsync(scene, camera).then(start, start); setTimeout(start, 6000); }
+    else start();
+  } catch (e) { start(); }
+}
 window.__game = { G, keys, CAMERA, tilt, readTilt, ctrl, touch, setMode, finish, newRun, mowAt, update, updateCamera,
   get camMode() { return camMode; }, toggleCamera, get career() { return career; }, startJob, showHub, nextDay, loadYard, pullCord, MOWERS, YARDS, guide, toggleTool, birds, get pet() { return pets[0] || null; }, pets, get YARD() { return YARD; }, scareBirds, spawnPet, updatePet, updateBirds,
   scene, THREE,

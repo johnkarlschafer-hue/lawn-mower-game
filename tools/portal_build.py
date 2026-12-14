@@ -88,6 +88,7 @@ CG_SAVE = """<script>window.__PORTAL = "crazygames";</script>
   if (!SDK) { window.__cgReady = Promise.resolve(); return; }
   window.__cgInit = SDK.init();
   var ready = window.__cgInit.then(function () {
+    try { SDK.game.loadingStart(); window.__cgLoading = true; } catch (e) {}   // the loading clock: the game stops it when its first picture is ready
     try {
       var blob = JSON.parse(SDK.data.getItem(KEY) || 'null'), here = +localStorage.getItem('lmg_syncT') || 0;
       if (blob && blob.t > here) {                       // the saved copy is newer (another device, or cleared storage)

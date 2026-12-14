@@ -504,8 +504,6 @@ window.GR_LANG.es = {
   "REV": "REV",
   "GO": "GO",
   "Arrows / WASD drive · P pause · C camera · M sound · Q graphics · R restart · Esc clipboard": "Flechas / WASD conducir · P pausa · C cámara · M sonido · Q gráficos · R reiniciar · Esc carpeta",
-  "Turn your phone sideways to mow": "Pon el móvil en horizontal para cortar",
-  "The game pauses until you do": "El juego se pausa hasta que lo hagas",
   "▶ Mow it!": "▶ ¡A cortar!",
   "Share": "Compartir",
   "← My yards": "← Mis jardines",
