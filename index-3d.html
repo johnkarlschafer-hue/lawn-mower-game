@@ -2019,6 +2019,9 @@ function buildHeights() {
   const pads = [YARD.house, ...hoodHouses(W)].filter(Boolean).map(q => ({ ...q, L: 160, k: 0.6 }))
     .concat((YARD.beds || []).map(q => ({ ...q, L: 100, k: 1 })))
     .concat((YARD.props || []).filter(p => ['fountain', 'pool', 'shed', 'steeple'].includes(p.kind)).map(q => ({ ...q, L: 170, k: 0.8 })))
+    // flat things that sit right on the ground (a basketball court, a vegetable garden, a dog run, a patio) get a fully level terrace,
+    // or the hill would cover part of them with grass
+    .concat((YARD.props || []).filter(p => ['court', 'garden', 'dogrun', 'bbq'].includes(p.kind)).map(q => ({ ...q, L: 110, k: 1 })))
     .map(q => ({ ...q, ph: raw(q.x + q.w / 2, q.y + q.h / 2) }));
   HG.h = new Float32Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -4838,7 +4841,7 @@ function newRun() {
   G.cells.set(cellsTemplate);
   dropUnreachable();
   G.slideT = 0;                                  // seconds spent sliding on hills (for the mower tip at the end)
-  G.cutCount = 0;
+  G.cutCount = 0; G.lessonRefill = 0;
   maskData.fill(0); maskTex.needsUpdate = true;
   paintMiniUncut();
   mgctx.clearRect(0, 0, YARD_W, YARD_H);
@@ -5749,6 +5752,12 @@ function update(dt) {
     if (G.saveT > 12) { G.saveT = 0; perfMark('saving'); saveRun(); }   // and every 12 seconds while you mow
     if (G.stallAt && G.elapsed >= G.stallAt && !G.trimming) stall();
     if (!G.stalled && !G.trimming) G.fuel -= dt * (IDLE_BURN + (1 - IDLE_BURN) * Math.min(1, Math.abs(G.throttle))) * (activeMower().burn / currentMower().burn);
+    if (G.fuel <= 0 && RUN.lesson) {
+      // a lesson never ends for lack of gas: you stop and fill the tank again (it all comes out of your gas can afterwards)
+      G.lessonRefill = (G.lessonRefill || 0) + fuelMax;
+      G.fuel = fuelMax;
+      pop(m.x, m.y, txt`Refilled the tank (from your gas can)`, '#c6f0a8', 20);
+    }
     if (G.fuel <= 0) {
       G.fuel = 0;
       pop(m.x, m.y, txt`Out of gas!`, '#ff8a6b', 24);
@@ -6502,7 +6511,7 @@ function finish(reason) {
       bizLines.push(txt`${hd.name} stayed home: your mower can reach all the grass here, so there was nothing to trim (no charge, and ${hd.name} can still work today).`);
     }
     career.jobsDone++;
-    if (RUN.lesson) career.gasCan = Math.max(0, career.gasCan - (fuelMax - G.fuel) * mw.burn);
+    if (RUN.lesson) career.gasCan = Math.max(0, career.gasCan - (fuelMax - G.fuel + (G.lessonRefill || 0)) * mw.burn);
     else career.tank = Math.max(0, G.fuel * mw.burn);
     career.wearOf[mw.id] = Math.min(90, getWear() + mw.wear);
     const stars = (cut >= BIZ.starCut ? 1 : 0) + (medal !== 'none' ? 1 : 0);

@@ -135,6 +135,7 @@ window.GR_LANG.es = {
   "<div class=\"small\">Paid job — finish it to get paid.</div>": "<div class=\"small\">Trabajo pagado: termínalo para cobrar.</div>",
   "<h1>Paused</h1>\n    <p>The clock is stopped at <b>{}s</b>.</p>\n    <div class=\"btns\">\n      <button id=\"resumeBtn\" class=\"big\">▶ Keep mowing</button>\n      <button id=\"pSoundBtn\" class=\"quiet\">{}</button>\n      {}\n    </div>\n    {}": "<h1>En pausa</h1>\n    <p>El reloj está parado en <b>{} s</b>.</p>\n    <div class=\"btns\">\n      <button id=\"resumeBtn\" class=\"big\">▶ Seguir cortando</button>\n      <button id=\"pSoundBtn\" class=\"quiet\">{}</button>\n      {}\n    </div>\n    {}",
   "Ho ho ho!": "¡Jo, jo, jo!",
+  "Refilled the tank (from your gas can)": "Depósito lleno otra vez (del bidón de gasolina)",
   "Out of gas!": "¡Sin gasolina!",
   "Lawn mowed! Trim the edges for a big tip — or tap Finish": "¡Césped cortado! Repasa los bordes para una buena propina, o pulsa Terminar",
   "95% mowed — that's full pay!": "¡95% cortado: paga completa!",
