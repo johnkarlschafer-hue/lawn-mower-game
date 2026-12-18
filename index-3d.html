@@ -1190,7 +1190,7 @@ const MOWERS = [
     brand: 'hollis', model: 'WIDECUT 30', trim: 0xf1e4c3, old: true,
     like: txt`a heavy 30-inch walk-behind from the garage — a wide cut, but you still walk`,
     deck: 30, speed: 125, reverse: 60, turn: 3.0, body: 20, tank: 1.4, burn: 0.0075, wear: 12, color: 0x8c2f39, cam: 1.0 },
-  { id: 'walk36', type: 'walk', shape: 'walkpro', name: txt`Badgerline Pro 36 · 36" hydro walk-behind`, price: 450,
+  { id: 'walk36', type: 'walk', shape: 'walkpro', name: txt`Badgerline Pro 36 · 36" hydro walk-behind`, price: 180,
     brand: 'badger', model: 'PRO 36', trim: 0xc6ef3a,
     like: txt`the hydro-drive walk-behind lawn crews use — faster, and built to work every day`,
     deck: 36, speed: 140, reverse: 70, turn: 2.9, body: 24, tank: 2.5, burn: 0.011, wear: 8, color: 0x3b434c, cam: 1.06 },
@@ -1279,7 +1279,8 @@ const BIZ = {
   starCut: 0.9,         // cut at least this much to earn a ★ (a medal earns one more)
   fullPayCut: 0.95,     // cut at least this much for full pay…
   okPayCut: 0.85,       // …at least this much for 85% pay; less than that is half pay
-  startMoney: 15, startGas: 3
+  startMoney: 15, startGas: 3,
+  bladePrice: 30, bladeBoost: 1.12   // the first thing to buy: a sharp new blade for Dad's mower (about one lawn's pay). It walks 12% faster.
 };
 const CAREER_KEY = 'lmg3d_career';
 
@@ -1549,11 +1550,28 @@ function swingBlocks(x, y, rot) {
   const back = MOWER.deckRadius + 10, ox = x - Math.cos(rot) * back, oy = y - Math.sin(rot) * back;
   return swings.some(p => circleHitsRect(ox, oy, 4, { x: p.x + 4, y: p.y + 4, w: p.w - 8, h: p.h - 8 }));
 }
-function collides(x, y, rot) {
+function collides(x, y, rot, noKid) {
   const R = MOWER.bodyRadius;
   if (x - R < 0 || x + R > YARD_W || y - R < 0 || y + R > YARD_H) return true;
   for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < R + p.R) return true;    // don't run over the dog!
-  return obstacleHit(x, y, R) || swingBlocks(x, y, rot);
+  return obstacleHit(x, y, R) || swingBlocks(x, y, rot) || (!noKid && kidHit(x, y, rot));
+}
+// A walk-behind mower has a kid behind it: when you walk, back up or turn, the kid can't go through walls,
+// trees, flower beds or the fence either (only the mower's front used to be checked)
+function kidHit(x, y, rot) {
+  if (rot === undefined || !KID.back || G.trimming || activeMower().type !== 'walk') return false;
+  const kx = x - Math.cos(rot) * KID.back, ky = y - Math.sin(rot) * KID.back, r = KID.r;
+  if (kx - r < 0 || kx + r > YARD_W || ky - r < 0 || ky + r > YARD_H) return true;
+  for (const p of pets) if (Math.hypot(kx - p.x, ky - p.y) < r + p.R) return true;
+  return obstacleHit(kx, ky, r);
+}
+const collidesAll = (x, y, rot, noKid) => collides(x, y, rot, noKid);
+// can the mower stand here facing SOME way, with the kid fitting behind it? (for working out which grass you can reach)
+function fitsSomeWay(x, y) {
+  if (collides(x, y, undefined, true)) return false;
+  if (!KID.back || activeMower().type !== 'walk') return true;
+  for (let i = 0; i < 16; i++) if (!kidHit(x, y, i * Math.PI / 8)) return true;
+  return false;
 }
 // A "seeded" random generator: the same seed gives the same flowers and trees every time
 function seeded(seed) {
@@ -3776,7 +3794,9 @@ const trailerGroup = new THREE.Group();
 scene.add(trailerGroup);
 let altMesh = null;                       // the walk-behind's 3D model
 const TRAILER_BED = 13.5;                 // how high the trailer floor is
-const specOf = (mw) => ({ speed: mw.speed * (RUN.tall ? 0.9 : 1), reverseSpeed: mw.reverse, turnSpeed: mw.turn, deckRadius: mw.deck * 0.8, bodyRadius: mw.body });
+// Dad's mower with the sharp new blade is a bit faster (your own jobs only: not for helpers, lessons or the Daily Yard)
+const bladeBoost = (mw) => mw.id === 'walk30' && career.upg && career.upg.blade && !RUN.mowerOverride && !RUN.daily ? BIZ.bladeBoost : 1;
+const specOf = (mw) => ({ speed: mw.speed * bladeBoost(mw) * (RUN.tall ? 0.9 : 1), reverseSpeed: mw.reverse, turnSpeed: mw.turn, deckRadius: mw.deck * 0.8, bodyRadius: mw.body });
 const shortName = (mw) => ({ tractor: txt`Tractor`, standon: txt`Stand-on`, zt: txt`Zero-turn`, walk: txt`Push mower` })[mw.type] || txt`Mower`;
 function activeMower() { return G.tool === 'walk' && G.alt ? G.alt : currentMower(); }
 function driveMesh() { return G.tool === 'walk' && altMesh ? altMesh : mowerMesh; }
@@ -4187,6 +4207,21 @@ function setMowerModel(mw, look = null) {
     mowerMesh.position.copy(keep.pos); mowerMesh.rotation.y = keep.rot; ghostMesh.visible = keep.gv;
   }
   styleMower(mw);
+  measureKid(mw);
+}
+// Walk-behinds: where the kid pushing the mower stands, measured from the model itself
+// (how far behind the middle of the deck, and how much room their body takes)
+const KID = { back: 0, r: 0 };
+function measureKid(mw) {
+  KID.back = 0;
+  if (mw.type !== 'walk') return;
+  const mm = mowerMesh, keep = { pos: mm.position.clone(), rot: mm.rotation.y };
+  mm.position.set(0, 0, 0); mm.rotation.y = 0; mm.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(mm.userData.worker);
+  mm.position.copy(keep.pos); mm.rotation.y = keep.rot; mm.updateMatrixWorld(true);
+  if (b.isEmpty()) return;
+  KID.back = -(b.min.x + b.max.x) / 2;
+  KID.r = 10;
 }
 
 // Grass clippings: a pool of little blade pieces that spray out of the side chute,
@@ -4768,7 +4803,7 @@ function reachable(spec, step) {
   const save = MOWER.bodyRadius; MOWER.bodyRadius = spec.bodyRadius;
   const R = spec.deckRadius, rc = Math.ceil(R / CELL) + 1, ok = new Uint8Array(G.cells.length);
   for (let y = 0; y <= YARD_H; y += step) for (let x = 0; x <= YARD_W; x += step) {
-    if (collides(x, y)) continue;
+    if (spec === MOWER ? !fitsSomeWay(x, y) : collides(x, y)) continue;
     const c0 = Math.floor(x / CELL), r0 = Math.floor(y / CELL);
     for (let r = Math.max(0, r0 - rc); r <= Math.min(ROWS - 1, r0 + rc); r++)
       for (let c = Math.max(0, c0 - rc); c <= Math.min(COLS - 1, c0 + rc); c++) {
@@ -4796,7 +4831,7 @@ function safeStart() {
   const s0 = YARD.start, dx = Math.cos(s0.angle), dy = Math.sin(s0.angle);
   for (let d = 0; d < 400; d += 2) {
     const x = s0.x + dx * d, y = s0.y + dy * d;
-    if (!collides(x, y)) return { x, y };
+    if (!collides(x, y, s0.angle)) return { x, y };
   }
   return { x: s0.x, y: s0.y };
 }
@@ -4826,7 +4861,7 @@ function newRun() {
   $('hub').classList.add('hidden');
   const mw = currentMower();
   Object.assign(MOWER, {
-    speed: mw.speed * (RUN.tall ? 0.9 : 1),           // long grass slows you down a little
+    speed: mw.speed * bladeBoost(mw) * (RUN.tall ? 0.9 : 1),           // long grass slows you down a little
     reverseSpeed: mw.reverse, turnSpeed: mw.turn,
     deckRadius: mw.deck * 0.8,                         // 20 inches = 16 units of half-width
     bodyRadius: mw.body
@@ -4857,7 +4892,7 @@ function newRun() {
     hunting: false, finderT: 0, target: null, stalled: null, ghostCut: null,
     trimming: false, parked: null, trimCount: 0, mowDoneAt: null, zone: { x: st.x, y: st.y }, savedSpec: null, tool: 'main',
     // a worn-out mower might die halfway through the job (paid jobs only)
-    stallAt: RUN.paid && Math.random() < getWear() / 100 ? perfectT * (0.25 + Math.random() * 0.5) : null
+    stallAt: RUN.paid && !easyWeek() && Math.random() < getWear() / 100 ? perfectT * (0.25 + Math.random() * 0.5) : null
   });
   $('pullBtn').classList.add('hidden');
   finder.visible = false;
@@ -5249,7 +5284,7 @@ function updateCamButton() {
   b.innerHTML = ic('cam') + '<span class="lbl"> ' + (camMode === 'turning' ? txt`Turns with mower (C)` : txt`Fixed view (C)`) + '</span>';
   b.title = camMode === 'turning' ? txt`Turns with mower (C)` : txt`Fixed view (C)`;
 }
-const clickBtn = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
+const clickBtn = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', (e) => { e.currentTarget.blur(); fn(); }); };
 clickBtn('camBtn', toggleCamera);
 clickBtn('toolBtn', toggleTool);
 clickBtn('altBtn', swapMowers);
@@ -5784,7 +5819,8 @@ function update(dt) {
   // (so the nose swings left). Steering follows your thumb in reverse too.
   if (activeMower().type === 'tractor' && !G.trimming) turn *= Math.min(1, Math.abs(G.throttle) * 3) * (G.throttle < 0 ? -1 : 1);
   { const before = m.rot; m.rot += turn * MOWER.turnSpeed * dt;
-    if (swingBlocks(m.x, m.y, m.rot) && !swingBlocks(m.x, m.y, before)) m.rot = before; }   // can't swing round under a swing set
+    if (swingBlocks(m.x, m.y, m.rot) && !swingBlocks(m.x, m.y, before)) m.rot = before;   // can't swing round under a swing set
+    else if (kidHit(m.x, m.y, m.rot) && !kidHit(m.x, m.y, before)) m.rot = before; }        // ...or swing the kid into a wall   // can't swing round under a swing set
   // magnetic straight lines (phones): near straight and only steering lightly? get pulled into line.
   // The harder you steer, the weaker the pull — steer past assistHold and you're free to turn.
   let locked = false;
@@ -5810,6 +5846,8 @@ function update(dt) {
       sp *= clamp(1 - up * hillType().climb, 0.4, 1.35);
     }
     const want = Math.abs(sp * dt);
+    const kidStuck = kidHit(m.x, m.y, m.rot);
+    const collides = (x, y, rot) => collidesAll(x, y, rot, kidStuck);
     let nx = m.x + Math.cos(m.rot) * sp * dt, ny = m.y + Math.sin(m.rot) * sp * dt;
     if (collides(nx, ny, m.rot) && G.trimming) {
       // trimmer: glide along fences, walls and trees. Try steps a little to the side of where
@@ -5980,7 +6018,7 @@ function bump(m, th) {
   G.bumpWobble = 0.12 * Math.sign(th);
   // bounce back a little
   const bx = m.x - Math.cos(m.rot) * 4 * Math.sign(th), by = m.y - Math.sin(m.rot) * 4 * Math.sign(th);
-  if (!collides(bx, by)) { m.x = bx; m.y = by; }
+  if (!collides(bx, by, m.rot)) { m.x = bx; m.y = by; }
   G.throttle = -0.15 * Math.sign(th);
   if (Math.random() < 0.5) pop(m.x, m.y, Math.random() < 0.5 ? txt`Bonk!` : txt`Oof!`, '#ffffff', 16);
 }
@@ -6016,6 +6054,7 @@ function checkMedalClock() {
   const order = ['gold', 'silver', 'bronze'];
   const next = order[G.medalStage];
   if (!next) return;
+  if (next === 'bronze') { G.medalStage++; return; }     // bronze is for finishing, however long it takes: nothing to lose
   const left = medalT[next] - G.elapsed;
   if (left <= 5 && left > 0 && Math.ceil(left) !== G.lastTick) { G.lastTick = Math.ceil(left); SFX.tick(); }
   if (left <= 0) {
@@ -6310,10 +6349,10 @@ function updateHud() {
   $('timerTxt').textContent = RUN.testDrive ? `${Math.max(0, TEST_SECS - G.elapsed).toFixed(1)}s` : `${G.elapsed.toFixed(1)}s`;
   $('medalNext').style.display = RUN.testDrive ? 'none' : '';   // (a test drive counts down instead)
   const t = G.elapsed;
-  const next = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : t <= medalT.bronze ? 'bronze' : 'none';
+  const next = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : 'bronze';   // (finishing always earns bronze)
   $('medalIcon').className = 'medal ' + next;
   $('medalTxt').className = next;
-  $('medalTxt').textContent = next === 'none' ? '—' : `${medalT[next]}s`;
+  $('medalTxt').textContent = next === 'bronze' ? txt`finish` : `${medalT[next]}s`;
   $('style').textContent = `★ ${G.style}`;
   $('combo').textContent = G.combo > 1 ? `×${G.combo}` : '';
   // stripe meter: fills as your current straight line grows. Gold = it will count as a clean stripe.
@@ -6363,8 +6402,20 @@ function pop(x, y, text, color = '#ffffff', size = 19) {
   el.addEventListener('animationend', () => el.remove());
 }
 
+// the very first job of a new player: keep everything short (a third of new players leave in the first minute)
+const firstJob = () => RUN.paid && !RUN.lesson && career.jobsDone === 0;
 function showIntro() {
   const el = $('intro');
+  if (firstJob()) {
+    el.innerHTML = txt`
+    <h1>${YARD.name}</h1>
+    <p style="margin:8px 0 4px">Mow all the grass. Long, straight lines are quickest!</p>
+    ${isPhone ? txt`<p class="small">${{ auto: txt`Nudge forward to go`, tilt: txt`Tilt away from you to go`, touch: txt`Hold GO to start` }[ctrl.mode]} · tap here to close</p>`
+      : txt`<p class="small">Arrows or WASD to drive</p>`}`;
+    el.classList.remove('hidden');
+    if (isPhone) el.onclick = (e) => { if (e.target.tagName !== 'BUTTON') hideIntro(); };
+    return;
+  }
   el.innerHTML = txt`
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
@@ -6373,7 +6424,7 @@ function showIntro() {
     ${RUN.testDrive ? `<p style="margin:8px 0 0">${txt`You have ${TEST_SECS} seconds. Cut as much grass as you can, then compare it with your own mower.`}</p>`
     : `<p class="small sub" style="color:#c9dcbf;margin:6px 0 0">${txt`Finish the lawn fast for a medal:`}</p>
     <div class="medals">
-      ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${medalT[k]}s</span>`).join('')}
+      ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${k === 'bronze' ? txt`finish` : medalT[k] + 's'}</span>`).join('')}
     </div>`}
     ${RUN.lesson && G.ghostData ? txt`<p style="color:#2f6fae">The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
     ${isPhone
@@ -6441,9 +6492,11 @@ function finish(reason) {
   if (RUN.daily) track(done ? 'daily-finished' : 'daily-gave-up');
   else if (done) trackOnce('first-yard-finished');
   if (done && RUN.paid && !YARD.custom) trackOnce('finished-' + YARD.id);   // which customers players get through
+  const first = firstJob() && done;                 // (before the job counts as done, below)
   let medal = 'none';
-  if (done) medal = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : t <= medalT.bronze ? 'bronze' : 'none';
+  if (done) medal = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : 'bronze';   // finishing the lawn always earns a medal
   const comment =
+    first ? txt`"Thanks, kiddo! That looks great."` :
     reason === 'gas' && !done ? txt`"Out of gas? Oh dear… you missed a bit."` :
     !done              ? txt`"You missed some spots."` :
     medal === 'gold'   ? txt`"Perfect lines! Like a golf course."` :
@@ -6551,6 +6604,17 @@ function finish(reason) {
       <div class="small">${txt`Cut ${LS.parts.cut}/60 · Straight lines ${LS.parts.lines}/20 · Little overlap ${LS.parts.overlap}/10 · Speed ${LS.parts.speed}/10`}</div>
       <div class="small">${newBestScore ? txt`★ Your best score on this yard!` : txt`Your best score here: ${bestScore}`}</div></div></div>`;
   const goal = RUN.paid && !RUN.lesson && !RUN.daily ? nextGoal() : null;
+  if (first) {
+    // the first results card: the medal, the money and the next lawn. The numbers start from the second yard.
+    el.innerHTML = txt`
+    <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
+    <p class="big" style="margin:6px 0">You earned <b id="payTotal" style="color:#9be37a">$0.00</b></p>
+    <p style="margin:0 0 10px">${comment}</p>
+    <div class="btns">${goal && goal.next
+      ? nextJobBtns(goal)
+      : txt`<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`}</div>
+    <div style="margin-top:12px">${news}${goal ? goal.html : ''}</div>`;
+  } else
   el.innerHTML = txt`
     <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
     ${scoreBox}
@@ -6558,13 +6622,25 @@ function finish(reason) {
     <div class="btns">${RUN.daily
       ? txt`<button id="shareDaily">${ic('share')} Share my result</button><button id="againBtn">Mow again</button><button id="titleBtn2" class="quiet">← Title</button>`
       : RUN.paid && goal && goal.next
-      ? txt`<button id="nextJobBtn" class="big">Mow ${goal.next.name}'s lawn →</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`
+      ? nextJobBtns(goal)
       : RUN.paid
       ? txt`<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`
       : YARD.custom ? txt`<button id="againBtn">Mow again</button><button id="editBtn2">${ic('pencil')} Edit this yard</button><button id="shareBtn2">${ic('link')} Share</button>`
       : txt`<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}
       <button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">${ic('chat')} Feedback</button></div>`;
+  if (first && !PLAYER.chosen) {
+    // boy or girl? Asked here, after the first lawn (it used to be a question before you could play). No reload needed.
+    setPlayer(PLAYER.girl);
+    el.querySelector('.btns').insertAdjacentHTML('beforebegin', `<div class="whoRow" style="display:flex;gap:8px;justify-content:center;align-items:center;margin:0 0 12px"><span>${txt`Who's mowing?`}</span>
+      <button data-who2="boy" class="${PLAYER.girl ? 'quiet' : ''}">${txt`Boy`}</button><button data-who2="girl" class="${PLAYER.girl ? '' : 'quiet'}">${txt`Girl`}</button></div>`);
+    el.querySelectorAll('[data-who2]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation(); b.blur();
+      setPlayer(b.dataset.who2 === 'girl');
+      el.querySelectorAll('[data-who2]').forEach(o => o.classList.toggle('quiet', o !== b));
+    }));
+  }
   el.classList.remove('hidden');
+  wireGoalBuy(el);
   if (!RUN.paid) clickBtn('againBtn', newRun);
   if (RUN.daily) {
     clickBtn('shareDaily', () => dailyShare(RUN.daily));
@@ -6576,6 +6652,7 @@ function finish(reason) {
   if (goal && goal.next) clickBtn('nextJobBtn', () => {
     track('next-job-button');
     el.classList.add('hidden'); clearPets(); clearTrailer();
+    for (let i = 0; i < (goal.ahead || 0); i++) rollDay();      // (week 1: on to the next morning without the clipboard)
     startJob(goal.next.id, true);
   });
   clickBtn('routeBtn', () => el.classList.add('hidden'));
@@ -6602,23 +6679,68 @@ function finish(reason) {
 // (one tap to go and mow it), and how close you are to the next mower in the shop.
 function nextGoal() {
   const c = career;
-  if ((c.summer || 1) > 1 || c.jobsDone > 8) return null;
+  if ((c.summer || 1) > 1 || (c.jobsDone > 8 && !easyWeek())) return null;
   const left = BIZ.jobsPerDay - c.slot;
-  const next = c.weather === 'rain' || left <= 0 ? null
+  let next = c.weather === 'rain' || left <= 0 ? null
     : YARDS.find(y => y !== YARD && c.unlocked.includes(y.id) && grassDays(y) >= BIZ.readyDays && c.rep >= y.stars);
   const mw = MOWERS.filter(m => !m.hidden && m.price > 0 && !c.owned.includes(m.id) && (m.summer || 1) <= (c.summer || 1))
     .sort((a, b) => a.price - b.price)[0];
+  // the first week: no stop at the clipboard. When today's lawns are done, the big button goes straight on to
+  // tomorrow morning's first lawn (the day rolls over quietly; see the nextJobBtn click)
+  let ahead = 0;
+  if (!next && easyWeek() && c.weather !== 'rain') for (let d = 1; d <= 2 && !next; d++) {
+    if (c.day + d - c.summerStart >= SUMMER.daysPerWeek) break;          // (stay inside week 1)
+    next = YARDS.find(y => c.unlocked.includes(y.id) && c.rep >= y.stars && c.day + d - c.lastMowed[y.id] >= BIZ.readyDays);
+    if (next) ahead = d;
+  }
   let html = '<div class="goalBox">';
-  if (next) html += txt`<div class="goalNext">Next up: <b>${next.name}</b>. The grass is ready!</div>`;
+  if (next && ahead) html += txt`<div class="goalNext">Good day's work! Tomorrow morning: <b>${next.name}</b>.</div>`;
+  else if (next) html += txt`<div class="goalNext">Next up: <b>${next.name}</b>. The grass is ready!</div>`;
   else if (left <= 0) html += txt`<div class="goalNext">That's your ${BIZ.jobsPerDay} jobs for today. Tomorrow the grass grows back and new customers call.</div>`;
-  if (mw) {
+  // the first thing to save for is cheap (a sharp new blade for Dad's mower), so there's something new after a lawn or two
+  const blade = c.mower === 'walk30' && !(c.upg && c.upg.blade);
+  const item = blade ? { id: 'blade', name: txt`sharp new blade`, price: BIZ.bladePrice, what: txt`Dad's mower cuts cleaner, so you walk faster` }
+    : mw ? { id: mw.id, name: mw.name, price: mw.price, what: mw.like } : null;
+  if (item) {
+    const mw = item;
     const f = Math.min(1, c.money / mw.price), short = Math.max(0, mw.price - c.money);
     html += txt`<div class="goalSave">Saving for a <b>${mw.name.split(' · ')[0]}</b>: $${Math.floor(c.money)} of $${mw.price}${short ? txt` · $${Math.ceil(short)} to go` : txt` · you can buy it now!`}</div>
       <div class="goalBar"><i style="width:${(f * 100).toFixed(1)}%"></i></div>`;
+    // enough money? Buy it right here on the results card (in the first week you never have to visit the clipboard)
+    if (!short) html += `<div class="goalBuy" style="margin-top:8px"><button data-goalbuy="${item.id}">${txt`Buy it now · $${item.price}`}</button> <span style="font-size:14px">${item.what}</span></div>`;
   }
   html += '</div>';
-  return { next, html };
+  return { next, ahead, html };
 }
+// buying the blade or a mower (from the results card or the clipboard)
+function buyThing(id) {
+  const c = career;
+  if (id === 'blade') {
+    if (c.money < BIZ.bladePrice || (c.upg && c.upg.blade)) return false;
+    c.money -= BIZ.bladePrice; (c.upg = c.upg || {}).blade = true;
+  } else {
+    const m = MOWERS.find(v => v.id === id);
+    if (!m || m.hidden || c.money < m.price || c.owned.includes(id)) return false;
+    c.money -= m.price; c.owned.push(m.id); c.mower = m.id; c.wearOf[m.id] = 0;
+    c.tank = Math.min(c.tank, m.tank);
+  }
+  saveCareer(); SFX.medal('gold'); track('bought-' + id);
+  return true;
+}
+function wireGoalBuy(el) {
+  el.querySelectorAll('[data-goalbuy]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const id = b.dataset.goalbuy;
+    if (!buyThing(id)) return;
+    if (id !== 'blade') setMowerModel(currentMower());        // the new machine appears on the lawn right away
+    const box = el.querySelector('.goalBox'), g = nextGoal();
+    const done = `<div class="goalNext">${id === 'blade' ? txt`Blade sharpened! Dad's mower is faster now.` : txt`It's yours! You'll mow with it on the next lawn.`}</div>`;
+    if (box) { box.outerHTML = g ? g.html.replace('<div class="goalBox">', '<div class="goalBox">' + done) : `<div class="goalBox">${done}</div>`; wireGoalBuy(el); }
+  }));
+}
+const nextJobBtns = (goal) => goal.ahead
+  ? txt`<button id="nextJobBtn" class="big">Next morning: mow ${goal.next.name}'s lawn →</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`
+  : txt`<button id="nextJobBtn" class="big">Mow ${goal.next.name}'s lawn →</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`;
 function newCareer() {
   return {
     v: 2, day: 1, slot: 0, weather: 'sun', money: BIZ.startMoney, earned: 0, rep: 0, jobsDone: 0,
@@ -6773,7 +6895,7 @@ function hillSlide(m, dt, th) {
   // slide sideways, downhill
   G.slideT = (G.slideT || 0) + dt;
   const d = -Math.sign(side) * over * ht.slide * dt, nx = m.x + sx * d, ny = m.y + sy * d;
-  if (!collides(nx, ny)) { m.x = nx; m.y = ny; }
+  if (!collides(nx, ny, m.rot)) { m.x = nx; m.y = ny; }
   if (G.hillWarn <= 0 && Math.abs(th) > 0.1) {
     G.hillWarn = HILL.warnEvery;
     pop(m.x, m.y, txt`Too steep to ride across! Drive straight up or down the hill.`, '#ffab7a');
@@ -6851,6 +6973,7 @@ function startJob(id, paid, lesson = null) {
     RUN.crew = career.crew;
     ch.today = (ch.today || 0) + 1;            // it uses up one of their jobs today
   }
+  if (paid && easyWeek()) career.gasCan = Math.max(career.gasCan, BIZ.startGas);    // the first week, Dad keeps your gas can filled
   setWeather(paid ? 'sun' : career.weather);
   saveCareer();
   newRun();
@@ -7091,6 +7214,9 @@ function endWatch() {
 const SUMMER = { daysPerWeek: 5, firstWeeks: 6, laterWeeks: 8, repKept: 0.85 };   // over the winter people forget a bit: you keep 85% of your ★
 const summerWeeks = (n = career.summer) => n === 1 ? SUMMER.firstWeeks : SUMMER.laterWeeks;
 const weekNow = () => Math.floor((career.day - career.summerStart) / SUMMER.daysPerWeek) + 1;
+// the first week of the first summer is the gentle one: no rain, the mower never dies, Dad pays for the gas,
+// and the results card rolls straight on to the next morning's lawn (new players were leaving at the first stop)
+const easyWeek = () => (career.summer || 1) === 1 && weekNow() === 1;
 const dayOfWeek = () => (career.day - career.summerStart) % SUMMER.daysPerWeek + 1;
 const RIDERS = ['tractor', 'standon', 'zt'];
 // the goals of the first summer, one per week. have(c) = [how far you are, how far you need to get]
@@ -7174,7 +7300,7 @@ function startNextSummer() {
   showHub();
 }
 
-function nextDay() {
+function rollDay() {
   // helpers on a daily wage get paid every day — rain or shine, busy or not
   for (const hd of hired()) {
     const h = career.helpers[hd.id];
@@ -7183,11 +7309,14 @@ function nextDay() {
   }
   career.day++;
   career.slot = 0;
-  career.weather = career.day > 2 && Math.random() < BIZ.rainChance ? 'rain' : 'sun';
+  career.weather = career.day > 2 && !easyWeek() && Math.random() < BIZ.rainChance ? 'rain' : 'sun';
   if (dayOfWeek() === 1) {                                     // a new week (the weekend is skipped)
     if (!career.wk.goalDone && weekNow() > 1 && weekNow() <= summerWeeks()) (career.notes = career.notes || []).push(txt`The weekend's over. You missed last week's goal, but there's a new one this week!`);
     career.wk = { jobs: 0, earned: 0, golds: 0, clean: 0, helperJobs: 0 };
   }
+}
+function nextDay() {
+  rollDay();
   saveCareer();
   if (weekNow() > summerWeeks()) return summerOverCard();
   showHub();
@@ -7290,9 +7419,7 @@ function showHub() {
   const notes = [];
   if (!c.seen.welcome) {
     c.seen.welcome = true;
-    notes.push(txt`<b>Welcome to your summer job!</b> ${YARDS[0].story}<br>
-      Lawns need ${BIZ.readyDays} days to grow back. You can do ${BIZ.jobsPerDay} jobs a day. Good jobs earn ★ reputation,
-      and word gets around — new neighbors will call. Keep gas in your can and your mower tuned up!`);
+    notes.push(txt`<b>Welcome to your summer job!</b> This is your clipboard. Pick a lawn that's ready and mow it: good work earns ★ and money, and new neighbors will call. This first week, Dad pays for your gas.`);
   }
   if (c.notes && c.notes.length) { notes.push(...c.notes); c.notes = []; }
   // nearly broke and out of gas? Mom helps out
@@ -7359,7 +7486,10 @@ function showHub() {
   const cond = wear < 25 ? txt`<span class="good">Runs well</span>` : wear < 50 ? txt`A bit worn` : txt`<span class="warn">Needs a tune-up — it may stall!</span>`;
   const meter = (f) => `<span class="meter"><i style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></i></span>`;
   const can = canSize(), fillL = can - c.gasCan, fillCost = Math.min(fillL * BIZ.gasPrice, c.money);
-  const shopRows = MOWERS.filter(m => m.id !== mw.id && !m.hidden && (m.summer || 1) <= (c.summer || 1)).map(m => {
+  const bladeRow = c.owned.includes('walk30') && !(c.upg && c.upg.blade)
+    ? `<div class="row"><div class="info"><div class="name">${txt`Sharp new blade`}</div><div class="sub2">${txt`For Dad's mower: it cuts cleaner, so you walk faster`}</div></div>
+      <button data-goalbuy="blade" ${c.money >= BIZ.bladePrice ? '' : 'disabled'}>${txt`Buy · $${BIZ.bladePrice}`}</button></div>` : '';
+  const shopRows = bladeRow + MOWERS.filter(m => m.id !== mw.id && !m.hidden && (m.summer || 1) <= (c.summer || 1)).map(m => {
     const own = c.owned.includes(m.id);
     return txt`<div class="row">${mowerPic(m.id)}<div class="info"><div class="name">${m.name}</div>
       <div class="sub2"><i>${BRANDS[m.brand] ? '“' + BRANDS[m.brand].tagline + '” — ' : ''}</i>${m.like} · ${m.deck}" cut · tank ${m.tank} L</div></div>
@@ -7479,6 +7609,7 @@ function showHub() {
     c.tank = Math.min(c.tank, m.tank);
     SFX.medal('gold'); showHub();
   });
+  on('[data-goalbuy]', b => { if (buyThing(b.dataset.goalbuy)) showHub(); });
   on('[data-test]', b => startTestDrive(b.dataset.test));
   on('[data-use]', b => { c.mower = b.dataset.use; c.tank = Math.min(c.tank, currentMower().tank); showHub(); });
   // secret: tap the title 5 times to show or hide the practice tools
@@ -7750,6 +7881,32 @@ function btnSnow() {
   let f = '';
   for (let i = 0; i < 18; i++) f += `<i style="left:${(i * 37) % 100}%;animation-duration:${2.6 + (i * 13) % 5 * 0.5}s;animation-delay:-${(i * 7) % 11 * 0.3}s;width:${4 + i % 3}px;height:${4 + i % 3}px"></i>`;
   return `<span class="btnSnow" aria-hidden="true">${f}</span>`;
+}
+// change who's mowing without loading the game again: the worker is rebuilt on the spot
+function setPlayer(girl) {
+  try { localStorage.setItem('lmg3d_player', girl ? 'girl' : 'boy'); } catch (e) {}
+  PLAYER.chosen = true;
+  if (girl === PLAYER.girl) return;
+  PLAYER.girl = girl;
+  mowerPics = null;                                   // (the clipboard's mower photos show the worker too)
+  mowerMesh.userData.mowerId = null; setMowerModel(currentMower());
+}
+// a brand-new player lands straight in Grandpa's yard: no menu, no questions
+function firstStraightIn() {
+  try { localStorage.setItem('lmg_seenHowTo', '1'); } catch (e) {}
+  TITLE.on = false;
+  $('title').classList.add('hidden');
+  document.body.classList.remove('intitle');
+  track('first-straight-in');
+  startJob(YARDS[0].id, true);
+  // browsers only allow sound (and full screen on phones) after a tap or a key press: switch them on at the first ones
+  const EV = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
+  const wake = () => {
+    if (SFX.ctx && SFX.ctx.state === 'running') { EV.forEach(n => window.removeEventListener(n, wake, true)); return; }
+    SFX.init();
+    if (isPhone) goFullscreen();
+  };
+  EV.forEach(n => window.addEventListener(n, wake, true));
 }
 function playFromTitle() {
   if (isPhone) goFullscreen();                          // tapping Play on a phone: go full screen
@@ -8424,17 +8581,17 @@ $('edShareBtn').addEventListener('click', () => { edSave(); $('editor').classLis
 window.addEventListener('resize', () => { if (!$('editor').classList.contains('hidden')) { edFit(); edDraw(); } });
 
 // ---- go! ----
-updateCamButton();
-loadYard(career.lastYard || 'peterson');
-placeModel(mowerMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
-G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
-paintMiniUncut();
-// a brand-new player (nothing saved, not following a shared link): skip the title menu and the rules page.
-// One question (boy or girl?) and they're straight into Mrs. Peterson's yard; the intro card shows the controls.
+// a brand-new player (nothing saved, not following a shared link): no title menu, no rules page, no questions:
+// they land straight in Grandpa's little yard, and the intro card shows the controls.
 const FIRST_VISIT = (() => {
   try { return !localStorage.getItem('lmg_seenHowTo') && !localStorage.getItem(CAREER_KEY) && !savedRun(); } catch (e) { return false; }
 })() && !edFromLink() && !dailyFromLink() && !SANTA_LINK && !RAINBOW_LINK;
-showTitle(FIRST_VISIT ? 'who' : 'main');
+updateCamButton();
+loadYard(career.lastYard || (FIRST_VISIT ? YARDS[0].id : 'peterson'));
+placeModel(mowerMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
+G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
+paintMiniUncut();
+if (FIRST_VISIT) firstStraightIn(); else showTitle('main');
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
 track('lang-' + LANG);
 updateFsBtn();
