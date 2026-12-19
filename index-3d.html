@@ -247,6 +247,8 @@
   #hub .row button { font-size: 14px; padding: 6px 12px; white-space: nowrap; }
   #hub .row { flex-wrap: wrap; } #hub .row .info { min-width: 200px; }
   #hub .row.locked { opacity: 0.55; }
+  #hub .row.gasRow { margin-top: 10px; }
+  #hub .row.gasRow.low { outline: 2px solid var(--red, #c0392b); outline-offset: 1px; }
   #hub .row img.pic { width: 96px; height: 60px; object-fit: contain; flex: none; border-radius: 8px;
     background: radial-gradient(ellipse at 50% 70%, rgba(255,255,255,0.16), rgba(255,255,255,0.02) 70%); }
   #hub button:disabled { background: #3c4637; box-shadow: 0 3px 0 #1b2117; color: #9aa592; cursor: default; }
@@ -7749,6 +7751,10 @@ function showHub() {
   el.scrollTop = 0;
   saveCareer();
 
+  // the gas can goes at the top, above the customers, so it's easy to see before you start a job
+  // (moved here after the page is written, so the Spanish text of the page stays the same)
+  { const gasRow = el.querySelector('[data-gas]') && el.querySelector('[data-gas]').closest('.row'), first = el.querySelector('h2');
+    if (gasRow && first) { gasRow.classList.add('gasRow'); gasRow.classList.toggle('low', c.gasCan + c.tank < mw.tank * 0.6); first.before(gasRow); } }
   const on = (sel, fn) => el.querySelectorAll(sel).forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); fn(b); }));
   on('[data-job]', b => startJob(b.dataset.job, true));
   on('[data-practice]', b => startJob(b.dataset.practice, false));
