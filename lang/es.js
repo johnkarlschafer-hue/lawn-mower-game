@@ -537,5 +537,11 @@ window.GR_LANG.es = {
   "Blade sharpened! Dad's mower is faster now.": "¡Cuchilla afilada! El cortacésped de papá ya va más rápido.",
   "It's yours! You'll mow with it on the next lawn.": "¡Ya es tuyo! Lo usarás en el próximo césped.",
   "Sharp new blade": "Cuchilla nueva y afilada",
-  "For Dad's mower: it cuts cleaner, so you walk faster": "Para el cortacésped de papá: corta más limpio, así que vas más rápido"
+  "For Dad's mower: it cuts cleaner, so you walk faster": "Para el cortacésped de papá: corta más limpio, así que vas más rápido",
+  "<b>Welcome back!</b> Day {} in a row: Dad paid you a ${} bonus for keeping at it.": "<b>¡Bienvenido de nuevo!</b> Día {} seguido: papá te ha dado ${} de propina por constancia.",
+  "<b>Welcome back!</b> Day {} in a row: Dad paid you a ${} bonus for keeping at it.@f": "<b>¡Bienvenida de nuevo!</b> Día {} seguido: papá te ha dado ${} de propina por constancia.",
+  "Welcome back! Day {} in a row: <b>+${}</b>": "¡Bienvenido de nuevo! Día {} seguido: <b>+${}</b>",
+  "Welcome back! Day {} in a row: <b>+${}</b>@f": "¡Bienvenida de nuevo! Día {} seguido: <b>+${}</b>",
+  "Come back tomorrow for a <b>${}</b> bonus": "Vuelve mañana y gana <b>${}</b> extra",
+  "Day {} in a row · come back tomorrow for <b>${}</b>": "Día {} seguido · vuelve mañana y gana <b>${}</b>"
 };

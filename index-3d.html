@@ -384,6 +384,13 @@
   .goalSave { font-size: 15px; }
   .goalBar { height: 10px; border-radius: 5px; background: #e6dcc0; margin-top: 4px; overflow: hidden; border: 1px solid #b9a77a; }
   .goalBar i { display: block; height: 100%; background: linear-gradient(90deg, #6fb04b, #9bd26f); }
+  /* coming back on another day: a row of stamps, like a loyalty card */
+  .visitBox { margin: 8px 0 4px; padding: 6px 12px; border-radius: 6px; border: 2px dashed var(--pencil, #8a8475); text-align: left; font-size: 16px; }
+  .visitBox .stamps { display: inline-flex; gap: 5px; vertical-align: middle; margin-right: 8px; }
+  .visitBox .stamps i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #b9a77a; display: inline-flex; align-items: center; justify-content: center;
+    font-style: normal; font-family: 'Gochi Hand', cursive; font-size: 15px; color: var(--red, #c0392b); }
+  .visitBox .stamps i.on { border-color: var(--red, #c0392b); transform: rotate(-8deg); }
+  #title .visitBox { max-width: 420px; margin: 0 auto 8px; text-align: center; background: #fff8dc; }
   /* the lawn score on the results card */
   .lawnScore { display: flex; gap: 14px; align-items: center; margin: 6px 0 8px; text-align: left; }
   .lawnScore .grade { font-family: var(--print); font-weight: 800; font-size: 46px; line-height: 1; width: 62px; height: 62px; flex: none;
@@ -6678,6 +6685,7 @@ function finish(reason) {
       bizLines.push(txt`${hd.name} stayed home: your mower can reach all the grass here, so there was nothing to trim (no charge, and ${hd.name} can still work today).`);
     }
     career.jobsDone++;
+    if (!career.visit) career.visit = { last: dayKey(new Date()), streak: 1 };     // the first day of the stamp card
     if (RUN.lesson) career.gasCan = Math.max(0, career.gasCan - (fuelMax - G.fuel + (G.lessonRefill || 0)) * mw.burn);
     else career.tank = Math.max(0, G.fuel * mw.burn);
     career.wearOf[mw.id] = Math.min(90, getWear() + mw.wear);
@@ -6727,12 +6735,12 @@ function finish(reason) {
     <div class="btns">${goal && goal.next
       ? nextJobBtns(goal)
       : txt`<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`}</div>
-    <div style="margin-top:12px">${news}${goal ? goal.html : ''}</div>`;
+    <div style="margin-top:12px">${news}${(goal ? goal.html : '') + (RUN.paid && !RUN.lesson ? visitBox() : '')}</div>`;
   } else
   el.innerHTML = txt`
     <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
     ${scoreBox}
-    <p>${lines.join('<br>')}</p>${news}${goal ? goal.html : ''}
+    <p>${lines.join('<br>')}</p>${news}${(goal ? goal.html : '') + (RUN.paid && !RUN.lesson ? visitBox() : '')}
     <div class="btns">${RUN.daily
       ? txt`<button id="shareDaily">${ic('share')} Share my result</button><button id="againBtn">Mow again</button><button id="titleBtn2" class="quiet">← Title</button>`
       : RUN.paid && goal && goal.next
@@ -6910,6 +6918,41 @@ for (const [hid, h] of Object.entries(career.helpers)) {
   }
 }
 function saveCareer() { try { localStorage.setItem(CAREER_KEY, JSON.stringify(career)); } catch (e) {} }
+// ---- coming back on another day ----
+// Every real day you play in a row adds a stamp to your card, and a day you come back pays a bonus
+// (a reason to come back tomorrow: under 1% of CrazyGames players did). Miss a day and the card starts again.
+const VISIT = { bonus: [0, 0, 20, 30, 40, 50], stamps: 5 };
+const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const visitBonus = (streak) => VISIT.bonus[Math.min(streak, VISIT.bonus.length - 1)];
+// the first visit of a new day: carry the streak on (or start again) and pay the bonus
+function checkVisit() {
+  if (!career.jobsDone) return null;                        // a brand-new player starts their card after the first lawn
+  const now = new Date(), today = dayKey(now), y = new Date(now); y.setDate(now.getDate() - 1);
+  const v = career.visit || (career.visit = { last: null, streak: 0 });
+  if (v.last === today) return null;
+  v.streak = v.last === dayKey(y) ? v.streak + 1 : 1;
+  v.last = today;
+  const bonus = visitBonus(v.streak);
+  if (bonus) {
+    career.money += bonus; career.earned += bonus;
+    (career.notes = career.notes || []).push(txt`<b>Welcome back!</b> Day ${v.streak} in a row: Dad paid you a $${bonus} bonus for keeping at it.`);
+  }
+  saveCareer();
+  trackOnce('came-back-day-' + Math.min(v.streak, 5));
+  return { streak: v.streak, bonus };
+}
+// the stamp card: how many days in a row, and what coming back tomorrow is worth
+function visitBox(welcome) {
+  const v = career.visit;
+  if (!v || !v.streak) return '';
+  const n = v.streak, shown = Math.min(VISIT.stamps, n), from = Math.max(0, n - VISIT.stamps);
+  let st = '';
+  for (let i = 0; i < VISIT.stamps; i++) st += i < shown ? `<i class="on">✓</i>` : `<i>${from + i + 1}</i>`;
+  const next = visitBonus(n + 1);
+  const line = welcome && welcome.bonus ? txt`Welcome back! Day ${n} in a row: <b>+$${welcome.bonus}</b>`
+    : n === 1 ? txt`Come back tomorrow for a <b>$${next}</b> bonus` : txt`Day ${n} in a row · come back tomorrow for <b>$${next}</b>`;
+  return `<div class="visitBox"><span class="stamps">${st}</span>${line}</div>`;
+}
 // the mower being driven right now: yours, or the helper's (during a lesson, or when watching their run)
 function currentMower() { return mowerById(RUN.mowerOverride || career.mower); }
 
@@ -7924,6 +7967,7 @@ function showTitle(page = 'main') {
   const nFound = SECRETS.filter(v => v.found).length, earned = (career.goldsEver || 0) + (career.sum.golds || 0) > 0 || (career.summer || 1) > 1;
   const next = SECRETS.find(v => !v.found && !(dec && v === SECRETS[1]));    // (in December, the winter one isn't hidden)
   const tagEl = el.querySelector('.tag');
+  if (tagEl && page === 'main' && career.visit) tagEl.insertAdjacentHTML('afterend', visitBox(TITLE.welcome));
   if (tagEl) tagEl.insertAdjacentHTML('afterend', `<div class="secrets">${txt`Secrets found: ${nFound} / ${SECRETS.length}`}${
     next && earned ? ` · <span>${next.hint}</span>` : ''}</div>`);
   el.querySelectorAll('[data-santa]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playSanta(); }));
@@ -8705,6 +8749,7 @@ loadYard(career.lastYard || (FIRST_VISIT ? YARDS[0].id : 'peterson'));
 placeModel(mowerMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
 G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
+TITLE.welcome = checkVisit();
 if (FIRST_VISIT) firstStraightIn(); else showTitle('main');
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
 track('lang-' + LANG);
