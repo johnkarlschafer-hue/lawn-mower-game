@@ -543,5 +543,8 @@ window.GR_LANG.es = {
   "Welcome back! Day {} in a row: <b>+${}</b>": "¡Bienvenido de nuevo! Día {} seguido: <b>+${}</b>",
   "Welcome back! Day {} in a row: <b>+${}</b>@f": "¡Bienvenida de nuevo! Día {} seguido: <b>+${}</b>",
   "Come back tomorrow for a <b>${}</b> bonus": "Vuelve mañana y gana <b>${}</b> extra",
-  "Day {} in a row · come back tomorrow for <b>${}</b>": "Día {} seguido · vuelve mañana y gana <b>${}</b>"
+  "Day {} in a row · come back tomorrow for <b>${}</b>": "Día {} seguido · vuelve mañana y gana <b>${}</b>",
+  "Badgerline Pro 48 · 48\" hydro walk-behind": "Badgerline Pro 48 · empuje hidráulico de 48\"",
+  "the widest walk-behind lawn crews use: a 48-inch deck on big drive wheels, and you still walk behind it": "el cortacésped de empuje más ancho que usan los profesionales: una carcasa de 48 pulgadas sobre ruedas grandes, y sigues caminando detrás",
+  "Wide stripes on medium lawns, and it still turns on the spot, but it's too wide for gaps between close trees.": "Franjas anchas en jardines medianos y sigue girando sin moverse, pero es demasiado ancho para pasar entre árboles juntos."
 };

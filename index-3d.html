@@ -1114,6 +1114,7 @@ const TEST_LAWN = { id: 'testlot', name: txt`Dealer's test lawn`, pay: 0, testLa
 const GOOD_FOR = {
   walk30:    txt`Easy to steer around trees and flower beds, but slow on big open lawns.`,
   walk36:    txt`A wider push mower: it still squeezes past trees, and each stripe covers more grass.`,
+  walk48:    txt`Wide stripes on medium lawns, and it still turns on the spot, but it's too wide for gaps between close trees.`,
   tractor42: txt`Fast on open lawns, but it turns wide and only while rolling. Tight spots are hard.`,
   standon48: txt`Quick, and it turns on the spot. A good all-rounder for medium and big yards.`,
   zt54:      txt`The fastest on big open lawns, but too wide to fit between close trees.`
@@ -1201,6 +1202,11 @@ const MOWERS = [
     brand: 'badger', model: 'PRO 36', trim: 0xc6ef3a,
     like: txt`the hydro-drive walk-behind lawn crews use — faster, and built to work every day`,
     deck: 36, speed: 140, reverse: 70, turn: 2.9, body: 24, tank: 2.5, burn: 0.011, wear: 8, color: 0x3b434c, cam: 1.06 },
+  // the step between the 36" and the lawn tractor: the widest walk-behind, still steered by walking (fills the long gap in prices)
+  { id: 'walk48', type: 'walk', shape: 'walkpro', name: txt`Badgerline Pro 48 · 48" hydro walk-behind`, price: 600,
+    brand: 'badger', model: 'PRO 48', trim: 0xc6ef3a,
+    like: txt`the widest walk-behind lawn crews use: a 48-inch deck on big drive wheels, and you still walk behind it`,
+    deck: 48, speed: 150, reverse: 72, turn: 2.6, body: 31, tank: 3.4, burn: 0.015, wear: 7, color: 0x2c3a2e, cam: 1.12 },
   { id: 'tractor42', type: 'tractor', name: txt`Meadowfield LT42 · 42" lawn tractor`, price: 1400,
     brand: 'meadow', model: 'LT42', trim: 0xf4f4f0,
     like: txt`sit down and steer with a wheel — fast, but it can only turn while it's rolling`,
@@ -1330,6 +1336,7 @@ const SFX = {
   PROFILES: {
     walk30:    { base: 42, range: 26, sub: 0.5,  wave: 'sawtooth', muffle: 380,  wob: 0.30, lfo: 10, lfoR: 8,  vol: 0.22, blade: 2600 },   // small single-cylinder
     walk36:    { base: 37, range: 24, sub: 0.5,  wave: 'sawtooth', muffle: 340,  wob: 0.36, lfo: 9,  lfoR: 7,  vol: 0.25, blade: 2300 },   // bigger commercial engine
+    walk48:    { base: 34, range: 24, sub: 0.5,  wave: 'sawtooth', muffle: 320,  wob: 0.40, lfo: 8,  lfoR: 6,  vol: 0.26, blade: 2100 },   // twin-cylinder commercial engine
     tractor42: { base: 30, range: 22, sub: 0.5,  wave: 'square',   muffle: 300,  wob: 0.46, lfo: 7,  lfoR: 5,  vol: 0.27, blade: 1800 },   // V-twin: deep, lumpy rumble
     standon48: { base: 33, range: 27, sub: 0.5,  wave: 'sawtooth', muffle: 420,  wob: 0.42, lfo: 8,  lfoR: 7,  vol: 0.28, blade: 2000 },   // commercial V-twin, a bit raspier
     zt54:      { base: 28, range: 28, sub: 0.5,  wave: 'sawtooth', muffle: 360,  wob: 0.52, lfo: 7,  lfoR: 7,  vol: 0.31, blade: 1650 },   // big V-twin: the deepest growl
