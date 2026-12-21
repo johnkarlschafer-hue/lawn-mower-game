@@ -5174,7 +5174,7 @@ function kidPose(mesh, dt) {
   const radius = (d) => { const u = Math.min(1, Math.abs(d)); return back - (back - sideR) * u * u * (3 - 2 * u); };
   const ok = (d) => {
     const R = radius(d), x = m.x + Math.cos(beta + d) * R, y = m.y + Math.sin(beta + d) * R, g = KIDSTEP.margin;
-    return x >= g && x <= YARD_W - g && y >= g && y <= YARD_H - g;
+    return x >= g && x <= YARD_W - g && y >= g && y <= YARD_H - g && !obstacleHit(x, y, KID.r * 0.8);   // not through the fence, the house, a tree or a flower bed
   };
   let target = 0;
   if (!ok(0)) {
