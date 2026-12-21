@@ -5790,7 +5790,9 @@ function portalLoaded() {
 }
 function portalTick() {
   if (!CG.ok) return;
-  const on = !!(G.started && !G.finished && !PAUSE.on && !G.inHub && !TITLE.on);
+  // "playing" starts as soon as a yard is on screen and ready to drive (CrazyGames measures load time up to here,
+  // and counts play time from here), not when the mower first moves; menus, the clipboard and the pause card stop it
+  const on = !!(!G.finished && !PAUSE.on && !G.inHub && !TITLE.on);
   if (on === CG.playing) return;
   CG.playing = on;
   try { on ? window.CrazyGames.SDK.game.gameplayStart() : window.CrazyGames.SDK.game.gameplayStop(); } catch (e) {}
