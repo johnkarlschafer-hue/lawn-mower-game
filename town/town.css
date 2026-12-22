@@ -72,6 +72,21 @@ h1 { margin: 2px 0 0; font: 400 26px/1 'Gochi Hand', cursive; }
 .log b.minus { color: var(--red); }
 
 #rotate { display: none; }
+/* "For grown-ups": a quiet link in the corner, then the sum and the coffee page (grownups.js) */
+#grownups { position: absolute; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); min-height: 34px; padding: 6px 12px;
+  border: 0; border-radius: 16px; background: rgba(244, 236, 216, .85); color: #4d5058; font: 600 14px/1 'Barlow Semi Condensed', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#grownups[hidden] { display: none; }
+.kit-btn { font: 700 17px/1 'Barlow Semi Condensed', sans-serif; color: var(--ink); background: #fffdf4; border: 2px solid var(--ink); border-radius: 6px;
+  min-height: 44px; padding: 10px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.kit-btn:focus-visible { outline: 3px solid #e7b62e; outline-offset: 2px; }
+.gu-ask { margin: 6px 0 0; font-size: 19px; }
+.gu-answer { display: block; width: 110px; margin: 4px auto 8px; border-bottom: 2px solid var(--ink); font-weight: 800; font-size: 26px; line-height: 1.2; text-align: center; }
+.gu-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.gu-key { padding: 4px; }
+.gu-page { display: flex; align-items: center; gap: 14px; font-size: 18px; } .gu-page p { margin: 6px 0; }
+.gu-mug { width: 88px; flex: none; } .gu-small { color: var(--pencil); font-size: 15px; }
+.gu-link { margin-top: 8px; width: 100%; }
+
 @media (orientation: portrait) and (max-width: 700px) {
   #rotate { display: flex; position: absolute; inset: auto 0 0 0; height: calc(100% - 56.25vw); align-items: center; justify-content: center;
     background: var(--paper); border-top: 2px solid var(--ink); font: 400 22px/1.2 'Gochi Hand', cursive; text-align: center; padding: 16px; }

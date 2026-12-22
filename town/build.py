@@ -4,6 +4,7 @@
   dist/town/index.html, map.js, town.js, town.css, fonts/   the town map
   dist/town/games/grass-routes/                              this repo's game (index-3d.html becomes index.html)
   dist/town/games/pane-relief/, leaf-me-alone/, bale-out/    the other games, copied from their repos
+  python3 town/build.py --play                               without the Ko-fi link, for the Google Play app
   python3 town/build.py --demo                               the same, for a private Claude demo link (see DEMO)
 
 The other games are read from folders next to this one (../pane-relief and so on), on the branch named in GAMES
@@ -28,6 +29,8 @@ SKIP = ('tests', 'tools', 'README.md', 'KIT_README.md', 'package.json', '.gitign
 # --demo: a copy for a private Claude demo link, which may not carry outside files: Phaser and the two fonts come
 # from public CDNs instead of the copies in vendor/ and fonts/ (the Android build keeps the copies, to work offline)
 DEMO = '--demo' in sys.argv
+# --play: the copy for the Google Play app, without the "For grown-ups" Ko-fi link (see TOWN_PLAN.md, section 7)
+PLAY = '--play' in sys.argv
 PHASER_CDN = 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js'
 FONTS_CDN = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800'
              '&family=Gochi+Hand&display=swap">')
@@ -62,7 +65,10 @@ def copy_branch(repo, branch, dest):
 def main():
     if os.path.exists(OUT): shutil.rmtree(OUT)
     os.makedirs(OUT)
-    for f in ('index.html', 'map.js', 'town.js', 'town.css'): shutil.copy(os.path.join(TOWN, f), OUT)
+    for f in ('index.html', 'map.js', 'town.js', 'town.css', 'grownups.js'): shutil.copy(os.path.join(TOWN, f), OUT)
+    if PLAY:
+        page = os.path.join(OUT, 'index.html'); html = open(page, encoding='utf-8').read()
+        open(page, 'w', encoding='utf-8').write(html.replace('<script src="town.js">', '<script>window.__COFFEE = false;</script>\n<script src="town.js">', 1))
     if DEMO: inject_fonts(os.path.join(OUT, 'index.html'))
     else: shutil.copytree(os.path.join(ROOT, 'fonts'), os.path.join(OUT, 'fonts'))
 

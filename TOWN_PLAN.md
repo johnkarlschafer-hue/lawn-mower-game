@@ -102,3 +102,7 @@ Decisions (logged here, change any of them):
 - Snow Way Out shows as a locked corner (winter update). Tide and Seek is not on the map yet.
 - The games come from their working branches (Pane Relief `claude/project-thread-uleipd`, Leaf Me Alone
   `claude/project-thread-697pgj`, Bale Out `claude/project-thread-xj85cb`), listed in `town/build.py`.
+- 2026-12-22 One small "For grown-ups" link in the corner of the map (an optional coffee for John on Ko-fi, behind a sum
+  written in words; `town/grownups.js`, copied from game-kit). The games inside the town hide their own link, so there is only one.
+  `build.py --play` leaves it out: Google Play lets a tip skip its billing only if all of it goes to the creator and it
+  unlocks nothing, and the rules for children's apps come on top. Decide again when the app is ready for review.

@@ -1,6 +1,7 @@
 // Odd Jobs Town: the town map, the job cards and the tool shop.
 // The map is drawn here in code (one SVG, 1600 x 900 units). Four parts of town are games; the snowy corner is
 // the winter update. TOWN (town.js) holds the shared wallet; each game's own save is read for its progress.
+import { openGrownUps } from './grownups.js';
 const T = window.TOWN, W = T.wallet;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -293,3 +294,15 @@ $('shopBtn').addEventListener('click', openShop);
 
 draw(); showMoney();
 if (location.hash && INFO[location.hash.slice(1)]) openPlace(location.hash.slice(1));
+
+// ---- "For grown-ups": the optional coffee, behind a sum (grownups.js). Off in the Google Play copy: build.py --play ----
+if (window.__COFFEE !== false) {
+  const b = $('grownups'); b.hidden = false;
+  b.addEventListener('click', () => openGrownUps({
+    back: closeCard,
+    show: ({ title, html }) => { openCard(`<h2>${title}</h2>` + html); return card; },
+    say: (t) => { const h = $('hint'), was = h.textContent; h.textContent = t; setTimeout(() => { h.textContent = was; }, 1800); },
+    support: { mug: '#b8312f', line: 'If your family likes it here, you can buy the maker of this town a coffee. Everyone in it works odd jobs.',
+      art: '<path d="M2 12L12 3l10 9" fill="none" stroke="#f4ecd8" stroke-width="2.5" stroke-linejoin="round"/><path d="M5 11v10h14V11l-7-6z" fill="#f4ecd8"/><path d="M10 21v-6h4v6" fill="#b8312f"/>' }
+  }));
+}
