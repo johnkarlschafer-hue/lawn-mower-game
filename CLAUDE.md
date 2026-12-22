@@ -14,6 +14,7 @@ Live at **https://grass-routes.pages.dev/** (Cloudflare Pages, deploys automatic
 | `lang/es.js` | Spanish text (`window.GR_LANG.es = { "English": "Español", … }`), loaded before the game script. |
 | `index.html` | Only a redirect to `index-3d.html` (keeps the link-preview tags). |
 | `fonts/` | Self-hosted fonts (woff2) + their OFL licences. No Google Fonts calls. |
+| `functions/api/daily.js` | The Daily Yard board (a Cloudflare Pages Function with a D1 database bound as `DB`). Names are made up by the game (`BOARD_WORDS`), so players never type anything. Each result keeps its score parts, for tuning the lawn score with real players. |
 | `sw.js` | Offline helper (service worker): game files network-first, three.js cache-first. Bump `CACHE` only if something gets stuck. |
 | `manifest.json`, `icon-*.png`, `preview.jpg` | "Add to Home Screen" and the WhatsApp/social preview card. |
 | `old-2d.html` | The first 2D Phaser version. Kept for history; not used. |
@@ -77,7 +78,7 @@ Handy secrets for testing: `#rainbow` at the end of the address opens the Rainbo
 - Show him `git diff` / `git status` now and then, so he learns what they do.
 
 ## Ideas / next (see John's Todoist "Lawn Mower Game" project for the real list)
-- Online leaderboards for the Daily Yard (needs nicknames and a rude-name filter).
-- Tune the lawn score (cut 60 · straight lines 20 · little overlap 10 · speed 10) after real players.
+- Daily Yard board: built (2026-12-22). Look at the real results in the D1 database after a week or two and tune the lawn score again (SCORE_V; the server checks the same sums, so change both).
+- Lawn score (cut 60 · straight lines 20 · little overlap 10, first 5% free · speed 10): tested with mowing robots on an open yard (2026-12-22), not yet with real players.
 - itch.io page, trailer clip, Reddit posts, browser-game portals (Poki, CrazyGames).
 - Maybe: a rewarded ad that doubles a job's pay, with an honest "that's about X minutes of mowing" comparison.
