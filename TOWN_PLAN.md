@@ -84,3 +84,20 @@ address and phone show on the store page. Ask a gestor how app income is declare
 ## 6. Later list (not in version 1)
 Snow Way Out (winter update), Tide and Seek, ads, cross-game perks, free single-game apps that link to the town,
 an iPhone version, online leaderboards.
+
+## 7. First town shell (built 2026-12-22, web demo, not the Android app yet)
+Code in `town/`: `index.html` + `map.js` + `town.css` (the map, job cards, tool shop), `town.js` (the shared wallet),
+`build.py` (puts it together in `dist/town/`; `--demo` makes the private Claude demo copy). Try it:
+`python3 town/build.py && cd dist/town && python3 -m http.server 8000`.
+
+Decisions (logged here, change any of them):
+- The games' code is not changed. `town.js` loads first in each game page, sets `__PORTAL = 'town'`, adds a
+  "Town" tab on the left edge, and watches each game's saves: Grass Routes' and Leaf Me Alone's saved money is the
+  wallet; Pane Relief and Bale Out have no money, so the town pays when they save a score
+  ($35 a new building / $15 again; $20 a new field / $8 again, plus $3 a bale).
+- The tool shop sells Grass Routes' blade and mowers and the Leaf Me Alone blower with the one wallet. The prices
+  are copied from the games: update `MOWERS` in `town/map.js` if they change.
+- A new Grass Routes business adds its $15 start money to the wallet once.
+- Snow Way Out shows as a locked corner (winter update). Tide and Seek is not on the map yet.
+- The games come from their working branches (Pane Relief `claude/project-thread-uleipd`, Leaf Me Alone
+  `claude/project-thread-697pgj`, Bale Out `claude/project-thread-xj85cb`), listed in `town/build.py`.

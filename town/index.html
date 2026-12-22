@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Odd Jobs Town</title>
+<meta name="claude:search" content="Odd Jobs Town is a small town map that holds several odd-jobs games: mowing lawns, cleaning shop windows, clearing autumn leaves and hauling hay bales. Tap a part of town to go to work, earn money into one shared wallet, and spend it in one tool shop. It looks like a hand-drawn paper map with a clipboard card on top.">
+<meta name="theme-color" content="#7fae4e">
+<script src="town.js"></script>
+<link rel="stylesheet" href="town.css">
+</head>
+<body>
+<div id="map" aria-label="Map of the town"></div>
+
+<header id="hud">
+  <div class="clip">
+    <h1>Odd Jobs Town</h1>
+    <div class="wallet"><span>Town wallet</span><b id="money">$0</b></div>
+  </div>
+  <button id="shopBtn" class="btn">Tool shop</button>
+</header>
+<p id="hint">Tap a part of town to go to work</p>
+
+<div id="card" class="sheet" hidden></div>
+<div id="rotate"><span>Turn your phone sideways to see the whole town</span></div>
+
+<script type="module" src="map.js"></script>
+</body>
+</html>
