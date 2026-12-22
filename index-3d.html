@@ -4841,33 +4841,87 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let RUN = { paid: false, tall: false, payFactor: 1 };
 
 // Some grass can't be reached by a big mower (a sliver between a tree and the fence, say).
-// Find every spot the mower's middle can stand on, and only count grass its deck can reach from one.
-// Grass the mower can't reach becomes an "edge" (3) for the trimmer; anything even the trimmer can't reach is dropped.
-function reachable(spec, step) {
+// Find every spot the mower's middle can stand on AND drive to from the gate, and only count grass its deck can reach
+// from one. Grass the mower can't reach becomes an "edge" (3) for the trimmer; anything even the trimmer can't reach is dropped.
+// (Until Dec 2026 a spot only had to be big enough to stand on. A wide mower "fits" in the middle of four headstones,
+//  but it can never drive in there, so some yards could not reach 100% with some mowers.)
+function reachable(spec, step, wantLoose) {
   const save = MOWER.bodyRadius; MOWER.bodyRadius = spec.bodyRadius;
-  const R = spec.deckRadius, rc = Math.ceil(R / CELL) + 1, ok = new Uint8Array(G.cells.length);
-  for (let y = 0; y <= YARD_H; y += step) for (let x = 0; x <= YARD_W; x += step) {
-    if (spec === MOWER ? !fitsSomeWay(x, y) : collides(x, y)) continue;
-    const c0 = Math.floor(x / CELL), r0 = Math.floor(y / CELL);
-    for (let r = Math.max(0, r0 - rc); r <= Math.min(ROWS - 1, r0 + rc); r++)
-      for (let c = Math.max(0, c0 - rc); c <= Math.min(COLS - 1, c0 + rc); c++) {
-        const cx = c * CELL + CELL / 2, cy = r * CELL + CELL / 2;
-        if ((cx - x) ** 2 + (cy - y) ** 2 <= R * R) ok[r * COLS + c] = 1;
-      }
+  const W = Math.floor(YARD_W / step) + 1, H = Math.floor(YARD_H / step) + 1, body0 = spec.bodyRadius;
+  // for each spot: 0 = not looked at yet, 1 = the machine fits here, 2 = it doesn't.
+  // "roomy" = it fits with a little room to spare (nobody can steer through a gap that is exactly as wide as the mower)
+  const state = new Uint8Array(W * H), roomyState = new Uint8Array(W * H);
+  const test = (k, st, extra) => {
+    if (!st[k]) {
+      const x = (k % W) * step, y = Math.floor(k / W) * step;
+      MOWER.bodyRadius = body0 + extra;
+      st[k] = (spec === TRIMMER ? !collides(x, y) : fitsSomeWay(x, y)) ? 1 : 2;
+      MOWER.bodyRadius = body0;
+    }
+    return st[k] === 1;
+  };
+  const fits = (k) => test(k, state, 0), roomy = (k) => test(k, roomyState, spec === TRIMMER ? 0 : 1);   // (on foot with the trimmer you squeeze through anything)
+  // spread out from the start spot, one step at a time, through every spot with room to drive
+  const seen = new Uint8Array(W * H);
+  let todo = [];
+  const st = safeStart(), i0 = Math.round(st.x / step), j0 = Math.round(st.y / step);
+  for (let j = Math.max(0, j0 - 2); j <= Math.min(H - 1, j0 + 2); j++)
+    for (let i = Math.max(0, i0 - 2); i <= Math.min(W - 1, i0 + 2); i++) { const k = j * W + i; if (fits(k)) { seen[k] = 1; todo.push(k); } }
+  const anyStart = todo.length > 0;
+  const spread = (ok, list, into) => {
+    while (list.length) {
+      const k = list.pop(), i = k % W, j = (k - i) / W;
+      for (const n of [i > 0 ? k - 1 : -1, i < W - 1 ? k + 1 : -1, j > 0 ? k - W : -1, j < H - 1 ? k + W : -1])
+        if (n >= 0 && !seen[n] && ok(n)) { seen[n] = 1; (into || list).push(n); }
+    }
+  };
+  spread(roomy, todo);
+  // ...and from there, the last two steps right up against the walls, trees and fences (a snug fit is fine for that)
+  for (let pass = 0; pass < 2; pass++) {
+    const edge = []; for (let k = 0; k < W * H; k++) if (seen[k]) edge.push(k);
+    const next = []; spread(fits, edge, next);
   }
+  // (a hair less than the real cutting width: grass you could only reach from one exact spot doesn't count as lawn,
+  //  so the last few blades are never impossible to get)
+  const R = spec.deckRadius - clamp((spec.deckRadius - spec.bodyRadius) / 2, 0.5, 2), rc = Math.ceil(R / CELL) + 1;
+  const cover = (from) => {
+    const ok = new Uint8Array(G.cells.length);
+    for (let k = 0; k < W * H; k++) {
+      if (!from(k)) continue;
+      const x = (k % W) * step, y = Math.floor(k / W) * step;
+      const c0 = Math.floor(x / CELL), r0 = Math.floor(y / CELL);
+      for (let r = Math.max(0, r0 - rc); r <= Math.min(ROWS - 1, r0 + rc); r++)
+        for (let c = Math.max(0, c0 - rc); c <= Math.min(COLS - 1, c0 + rc); c++) {
+          const cx = c * CELL + CELL / 2, cy = r * CELL + CELL / 2;
+          if ((cx - x) ** 2 + (cy - y) ** 2 <= R * R) ok[r * COLS + c] = 1;
+        }
+    }
+    return ok;
+  };
+  // (if even the start spot is blocked, e.g. an odd yard from the editor, fall back to "anywhere it fits")
+  const ok = cover(anyStart ? (k) => seen[k] : fits);
+  // "loose" = grass around any spot the machine fits on, whether it can drive there or not (the pockets)
+  if (wantLoose) ok.loose = anyStart ? cover(fits) : ok;
   MOWER.bodyRadius = save;
   return ok;
 }
-function dropUnreachable() {
-  const byMower = reachable(MOWER, 6), byTrimmer = reachable(TRIMMER, 4);
-  let n = 0, e = 0;
+// Riding mowers bring a push mower on the trailer. Pockets the big mower fits in but can't drive into
+// (between headstones, behind a hedge) are still lawn if the push mower can get there: "tight" grass.
+function dropUnreachable(noTrailer) {
+  const byMower = reachable(MOWER, 6, true), byTrimmer = reachable(TRIMMER, 4);
+  const alt = noTrailer ? null : trailerMower();
+  const byAlt = alt ? reachable({ deckRadius: alt.deck * 0.8, bodyRadius: alt.body }, 6) : null;
+  const tight = byAlt ? new Uint8Array(G.cells.length) : null;
+  let n = 0, e = 0, t = 0;
   for (let i = 0; i < G.cells.length; i++) {
     if (G.cells[i] !== 1) continue;
     if (byMower[i]) n++;
+    else if (byAlt && byAlt[i] && byMower.loose[i]) { n++; t++; tight[i] = 1; }
     else if (byTrimmer[i]) { G.cells[i] = 3; e++; }
     else G.cells[i] = 0;
   }
   grassTotal = n; G.trimTotal = e;
+  G.tight = t ? tight : null; G.tightLeft = t; G.tightTold = false;
 }
 
 // the nearest spot to the yard's start (moving into the yard) where the current mower isn't touching anything
@@ -4918,6 +4972,7 @@ function newRun() {
   if (RUN.paid && !RUN.lesson && !RUN.resume) { topUpTank(); fuel = career.tank / mw.burn; }
   if (!RUN.resume) clearRun();                  // a new lawn: forget any half-finished one   // (lessons: the helper's mower starts full; the gas comes out of your can afterwards)
   G.cells.set(cellsTemplate);
+  G.tool = 'main'; G.trimming = false;           // (the reach below is worked out for the main mower, whatever the last run ended on)
   dropUnreachable();
   G.slideT = 0;                                  // seconds spent sliding on hills (for the mower tip at the end)
   G.cutCount = 0; G.lessonRefill = 0;
@@ -6065,6 +6120,12 @@ function update(dt) {
     SFX.chime(2);
     doneBanner();
   }
+  // only the tight spots are left, and you're on the big mower: say so (once), and point the arrow at them
+  if (G.tight && !G.tightTold && G.tool === 'main' && !G.trimming && G.tightLeft > 0 && grassTotal - G.cutCount <= G.tightLeft) {
+    G.tightTold = true; G.hunting = true;
+    SFX.chime(2);
+    note(txt`The rest is too tight for this mower. Swap to the push mower at the trailer, by the gate.`, '#fff3a0');
+  }
   // all done? (if there are edges left, tell the player about the trimmer instead of ending)
   const edgesLeft = G.trimTotal - G.trimCount;
   if (G.cutCount >= grassTotal && !G.mowDoneAt) {
@@ -6218,16 +6279,17 @@ function updateFinder(dt) {
   if (G.finderT <= 0) {
     G.finderT = 0.25;
     // with the mower: the nearest missed grass. With the trimmer: the nearest edge (or missed grass if no edges are left).
-    const find = (want) => {
+    const big = G.tight && G.tool === 'main' && !G.trimming;      // on the big mower: grass it can reach comes first
+    const find = (want, skipTight) => {
       let best = null, bd = Infinity;
       for (let i = 0; i < G.cells.length; i++) {
-        if (G.cells[i] !== want) continue;
+        if (G.cells[i] !== want || (skipTight && G.tight[i])) continue;
         const x = (i % COLS) * CELL + CELL / 2, y = Math.floor(i / COLS) * CELL + CELL / 2, d = (x - m.x) ** 2 + (y - m.y) ** 2;
         if (d < bd) { bd = d; best = { x, y }; }
       }
       return best;
     };
-    G.target = G.trimming ? (find(3) || find(1)) : find(1);
+    G.target = G.trimming ? (find(3) || find(1)) : ((big && find(1, true)) || find(1));
   }
   const tg = G.target;
   finder.visible = !!tg && Math.hypot(tg.x - m.x, tg.y - m.y) > MOWER.deckRadius + 10;
@@ -6279,10 +6341,10 @@ function mowAt(x, y, rot) {
     for (let col = c0; col <= c1; col++) {
       const i = row * COLS + col, v = G.cells[i];
       if (LEAVES.byCell && ((col * CELL + CELL / 2 - x) ** 2 + (row * CELL + CELL / 2 - y) ** 2 <= r * r)) mulchLeaves(i);
-      if (v !== 1 && !(v === 3 && G.trimming)) continue;     // edges (3) can only be cut with the trimmer
+      if (v !== 1 && !(v === 3 && (G.trimming || G.tool === 'walk'))) continue;     // edges (3) need the trimmer, or the push mower from the trailer
       const ccx = col * CELL + CELL / 2, ccy = row * CELL + CELL / 2;
       if ((ccx - x) ** 2 + (ccy - y) ** 2 <= r * r) {
-        G.cells[i] = 2; if (v === 3) G.trimCount++; else G.cutCount++; n++;
+        G.cells[i] = 2; if (v === 3) G.trimCount++; else { G.cutCount++; if (G.tight && G.tight[i]) G.tightLeft--; } n++;
         if (G.trimming) trimCell(col, row);
       }
     }
@@ -7212,7 +7274,7 @@ function runHelperJob(hid, yid) {
   const mw = mowerById(helperMower(hid)), R = mw.deck * 0.8, err = helperError(hid, yid);
   const save = { deckRadius: MOWER.deckRadius, bodyRadius: MOWER.bodyRadius };
   Object.assign(MOWER, { deckRadius: R, bodyRadius: mw.body });
-  G.cells.set(cellsTemplate); dropUnreachable();
+  G.cells.set(cellsTemplate); dropUnreachable(true);
   const total = grassTotal;
   // 1. their path: your lesson route, with mistakes
   const src = L.route, path = [];
@@ -7861,11 +7923,21 @@ function resumeRun(sv) {
   setWeather(sv.weather);
   newRun();                                     // a fresh lawn first (without taking gas from your can again)...
   delete RUN.resume;
-  unrle(sv.cells, G.cells);                     // ...then put back everything you'd done
+  // ...then put back everything you'd done. Only "this grass is cut" is taken from the save: which grass counts as lawn,
+  // edge or out of reach is worked out afresh, so a save from an older version of the game (or of the yard) still adds up.
+  const fresh = G.cells.slice(), was = new Uint8Array(fresh.length);
+  unrle(sv.cells, was);
+  let cutN = 0, trimN = 0, tightN = 0;
+  for (let i = 0; i < fresh.length; i++) {
+    if (was[i] === 2 && fresh[i] === 1) { G.cells[i] = 2; cutN++; }
+    else if (was[i] === 2 && fresh[i] === 3) { G.cells[i] = 2; trimN++; }
+    else { G.cells[i] = fresh[i]; if (G.tight && G.tight[i] && fresh[i] === 1) tightN++; }
+  }
   for (let ch = 0; ch < 4; ch++) unrle(sv.mask[ch], maskData, 4, ch);
   maskTex.needsUpdate = true;
   const crewSaved = sv.g.crew;
-  Object.assign(G, { ...sv.g, crew: G.crew }, { started: true });
+  Object.assign(G, { ...sv.g, crew: G.crew }, { started: true, cutCount: cutN, trimCount: trimN, tightLeft: tightN });
+  if (G.cutCount < grassTotal) G.mowDoneAt = null;
   if (G.crew && crewSaved) { Object.assign(G.crew, crewSaved, { path: null }); placeModel(crewMesh, G.crew.x, G.crew.y, G.crew.rot); }
   placeModel(mowerMesh, G.mower.x, G.mower.y, G.mower.rot);
   // the mini-map: paint the cut cells
