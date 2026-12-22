@@ -585,6 +585,8 @@
     #stripe { display: none; }
   }
   @media (max-width: 600px) { #medalNext, #combo { display: none; } }
+  /* phones on their side: the swap buttons are just their pictures, so the clock and the score aren't covered (Spanish words are longer) */
+  @media (max-width: 900px) { #toolBtn .lbl, #altBtn .lbl { display: none; } #hud #toolBtn, #hud #altBtn { padding: 2px 9px; } }
   body.touch #help { display: none; }   /* the keyboard keys list is no use on a touch screen */
   #steerPad { left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); }
   #gasBtn { right: calc(18px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); }
@@ -1080,6 +1082,106 @@ const YARDS = [
     start:    { x: 678, y: 867, angle: -Math.PI / 2 } }
 ];
 
+// ---- New customers (Dec 2026). They are written here, after the others, and then sorted into place by summer and ★,
+// so the clipboard lists everyone in the order they call. (The older yards keep the tree shapes they always had: `seed`.)
+YARDS.forEach((y, i) => { y.seed = i === 0 ? 99 : 5 + i - 1; });
+YARDS.push(
+  // a small, careful garden: a koi pond in the middle of the lawn and a clipped hedge along the back
+  { id: 'nakamura', name: txt`Mrs. Nakamura`, pay: 42, stars: 4, seed: 41, pet: { kind: 'cat', name: 'Mochi' },
+    story: txt`Mrs. Nakamura keeps a koi pond in her front garden. "Mind the water, please. Those fish are older than you are."`,
+    house:    { x: 400, y: 20,  w: 210, h: 130 },
+    look:     { wall: 0xe8e2d2, roof: '#3d4a45', garage: 60, door: 150, chimney: [175, 30], doorColor: 0x8a2f2a,
+                windows: [[120, 's'], [50, 'n'], [150, 'n'], [40, 'e'], [90, 'e'], [40, 'w'], [90, 'w']] },
+    driveway: { x: 430, y: 150, w: 60,  h: 298 },
+    beds:     [ { x: 300, y: 30, w: 60, h: 40 } ],
+    props:    [ { kind: 'pond', x: 100, y: 140, w: 160, h: 112 }, { kind: 'hedge', x: 40, y: 40, w: 200, h: 26 } ],
+    trees:    [ { x: 70, y: 340, r: 22 }, { x: 560, y: 330, r: 18 }, { x: 200, y: 372, r: 16 } ],
+    start:    { x: 460, y: 415, angle: -Math.PI / 2 } },
+  // a family backyard full of toys: lots of short stripes and tidy turns
+  { id: 'garcia', name: txt`The Garcias`, pay: 76, stars: 9, seed: 42, pet: { kind: 'dog', name: 'Paco' }, w: 800, h: 560, ref: 'walk36',
+    story: txt`The Garcias have four kids and a backyard to match: a trampoline, a sandbox, swings and a picnic table. "If you can find the grass, you can mow it!"`,
+    house:    { x: 540, y: 20,  w: 230, h: 140 },
+    look:     { wall: 0xf0d9b5, roof: '#a04a32', garage: 165, door: 60, chimney: [40, 30], doorColor: 0x2f6f6a, shutter: 0x2f6f6a,
+                windows: [[110, 's'], [50, 'n'], [120, 'n'], [190, 'n'], [45, 'e'], [100, 'e'], [45, 'w'], [100, 'w']] },
+    driveway: { x: 670, y: 160, w: 70,  h: 400 },
+    beds:     [ { x: 496, y: 50, w: 40, h: 100 } ],
+    props:    [ { kind: 'trampoline', x: 110, y: 100, w: 96, h: 96 }, { kind: 'sandbox', x: 320, y: 60, w: 96, h: 96 },
+                { kind: 'swing', x: 150, y: 330, w: 128, h: 56 }, { kind: 'picnic', x: 430, y: 300, w: 80, h: 64 } ],
+    trees:    [ { x: 70, y: 256, r: 22 }, { x: 570, y: 420, r: 22 }, { x: 370, y: 470, r: 18 }, { x: 90, y: 480, r: 18 } ],
+    start:    { x: 705, y: 527, angle: -Math.PI / 2 } },
+  // the fire station: a wide concrete apron in front of the big doors, a flagpole, and a lawn that has to look sharp
+  { id: 'firehouse', name: txt`Fire Station No. 3`, pay: 160, stars: 18, seed: 43, pet: { kind: 'dog', name: 'Sparky' }, w: 1120, h: 720, ref: 'standon48',
+    story: txt`Chief Bennett wants the lawn at Fire Station No. 3 looking sharp for Saturday's open day. "Keep clear of the big doors. When the bell rings, we come out fast."`,
+    house:    { x: 380, y: 30,  w: 360, h: 190 },
+    look:     { wall: 0xa8483a, roof: '#3a3d42', garages: [[95, 100], [215, 100]], door: 315, wallH: 115, doorColor: 0xf1e7d0,
+                windows: [[60, 'n'], [180, 'n'], [300, 'n'], [50, 'e'], [120, 'e'], [50, 'w'], [120, 'w']] },
+    driveway: { x: 420, y: 220, w: 230, h: 500 },
+    beds:     [ { x: 660, y: 232, w: 76, h: 30 } ],
+    props:    [ { kind: 'flagpole', x: 300, y: 260, w: 32, h: 32 }, { kind: 'picnic', x: 880, y: 110, w: 80, h: 64 },
+                { kind: 'bench', x: 250, y: 330, w: 14, h: 50 }, { kind: 'bench', x: 780, y: 300, w: 50, h: 14 },
+                { kind: 'hedge', x: 60, y: 50, w: 240, h: 26 } ],
+    trees:    [ { x: 160, y: 220, r: 30 }, { x: 120, y: 520, r: 28 }, { x: 310, y: 600, r: 22 }, { x: 860, y: 480, r: 30 },
+                { x: 1020, y: 260, r: 26 }, { x: 1010, y: 620, r: 24 }, { x: 760, y: 630, r: 20 } ],
+    start:    { x: 535, y: 687, angle: -Math.PI / 2 } },
+  // ---- from summer 2 ----
+  // the library's reading garden: a gazebo, a fountain and long hedges to stripe between
+  { id: 'library', name: txt`Town Library`, pay: 165, stars: 17, summer: 2, seed: 44, pet: { kind: 'cat', name: 'Dewey' }, w: 1040, h: 680, ref: 'standon48',
+    story: txt`The town library has a reading garden with a gazebo and a fountain. Miss Abbott, the librarian, whispers: "Could you mow quietly, please?"`,
+    house:    { x: 340, y: 30,  w: 360, h: 170 },
+    look:     { wall: 0xd9cdb4, roof: '#5a4a3a', door: 180, wallH: 120, porch: [130, 230, 24], columns: true, lanterns: true, doorColor: 0x3a2a1e,
+                windows: [[50, 's'], [100, 's'], [260, 's'], [310, 's'], [60, 'n'], [180, 'n'], [300, 'n'], [50, 'e'], [115, 'e'], [50, 'w'], [115, 'w']] },
+    driveway: { x: 480, y: 200, w: 80,  h: 480 },
+    beds:     [ { x: 352, y: 212, w: 110, h: 30 }, { x: 578, y: 212, w: 110, h: 30 } ],
+    props:    [ { kind: 'gazebo', x: 150, y: 330, w: 128, h: 128 }, { kind: 'fountain', x: 760, y: 340, w: 110, h: 110 },
+                { kind: 'hedge', x: 60, y: 60, w: 220, h: 26 }, { kind: 'hedge', x: 760, y: 60, w: 220, h: 26 },
+                { kind: 'bench', x: 700, y: 500, w: 50, h: 14 }, { kind: 'bench', x: 880, y: 500, w: 50, h: 14 }, { kind: 'bench', x: 340, y: 420, w: 14, h: 50 },
+                { kind: 'flagpole', x: 610, y: 330, w: 32, h: 32 } ],
+    trees:    [ { x: 110, y: 200, r: 28 }, { x: 330, y: 580, r: 24 }, { x: 120, y: 580, r: 22 }, { x: 930, y: 220, r: 28 },
+                { x: 960, y: 600, r: 26 }, { x: 680, y: 610, r: 20 } ],
+    start:    { x: 520, y: 647, angle: -Math.PI / 2 } },
+  // a farm at the edge of town: an orchard to weave through, a duck pond, a red barn and rolling ground
+  { id: 'delgado', name: txt`The Delgados' farm`, pay: 235, stars: 24, summer: 2, seed: 45, pet: { kind: 'dog', name: 'Lobo' }, w: 1280, h: 800, ref: 'zt54', medalEase: 1.1,
+    story: txt`The Delgados' farm sits at the edge of town: an orchard, a duck pond and a big red barn. "The ducks don't mind the noise. The rooster does."`,
+    house:    { x: 80,  y: 40,  w: 260, h: 150 },
+    look:     { wall: 0xf4f1e6, roof: '#7a2e26', garage: 65, door: 180, chimney: [220, 34], porch: [140, 250, 22], doorColor: 0x7a2e26, shutter: 0x3f5a3c,
+                windows: [[60, 'n'], [200, 'n'], [45, 'e'], [105, 'e'], [45, 'w'], [105, 'w']] },
+    driveway: { x: 110, y: 190, w: 70,  h: 610 },
+    beds:     [ { x: 360, y: 60, w: 40, h: 120 } ],
+    props:    [ { kind: 'shed', x: 520, y: 50, w: 160, h: 110, wall: 0xa33a2a, roof: '#4a4a4a' },
+                { kind: 'garden', x: 780, y: 60, w: 128, h: 80 }, { kind: 'garden', x: 960, y: 60, w: 128, h: 80 },
+                { kind: 'pond', x: 880, y: 500, w: 200, h: 140 }, { kind: 'picnic', x: 300, y: 620, w: 80, h: 64 },
+                { kind: 'bench', x: 800, y: 440, w: 50, h: 14 } ],
+    // the orchard: two rows of fruit trees with room for a zero-turn between them
+    trees:    [ { x: 420, y: 330, r: 18 }, { x: 550, y: 330, r: 18 }, { x: 680, y: 330, r: 18 }, { x: 810, y: 330, r: 18 },
+                { x: 420, y: 460, r: 18 }, { x: 550, y: 460, r: 18 }, { x: 680, y: 460, r: 18 },
+                { x: 1180, y: 250, r: 30 }, { x: 1190, y: 700, r: 28 }, { x: 560, y: 700, r: 22 } ],
+    slope:    [40, 64, 0, 0],
+    hills:    [ { x: 1000, y: 320, r: 150, h: 16 }, { x: 460, y: 620, r: 130, h: 12 } ],
+    start:    { x: 145, y: 767, angle: -Math.PI / 2 } },
+  // ---- from summer 3 ----
+  // a campground before the season opens: picnic tables under the trees, a frog pond and a flag at the office
+  { id: 'pinelake', name: txt`Pine Lake Campground`, pay: 290, stars: 26, summer: 3, seed: 46, w: 1280, h: 800, ref: 'zt54', medalEase: 1.1,
+    story: txt`Pine Lake Campground opens next week: picnic tables under the trees, a pond full of frogs and more grass than you can see. "Have it ready before the first campers roll in."`,
+    house:    { x: 60,  y: 40,  w: 200, h: 120 },
+    look:     { wall: 0x8a6a48, roof: '#2f4a35', door: 100, wallH: 75, doorColor: 0x2f4a35,
+                windows: [[40, 's'], [160, 's'], [60, 'n'], [140, 'n'], [40, 'e'], [80, 'e'], [40, 'w'], [80, 'w']] },
+    driveway: { x: 125, y: 160, w: 70,  h: 640 },
+    beds:     [ { x: 60, y: 176, w: 56, h: 30 } ],
+    props:    [ { kind: 'flagpole', x: 300, y: 80, w: 32, h: 32 }, { kind: 'pond', x: 940, y: 70, w: 220, h: 150 },
+                { kind: 'picnic', x: 420, y: 250, w: 80, h: 64 }, { kind: 'picnic', x: 700, y: 180, w: 64, h: 80 },
+                { kind: 'picnic', x: 620, y: 470, w: 80, h: 64 }, { kind: 'picnic', x: 960, y: 420, w: 80, h: 64 },
+                { kind: 'picnic', x: 380, y: 640, w: 64, h: 80 }, { kind: 'picnic', x: 1080, y: 640, w: 80, h: 64 },
+                { kind: 'bbq', x: 800, y: 620, w: 128, h: 96 }, { kind: 'bench', x: 880, y: 250, w: 50, h: 14 } ],
+    trees:    [ { x: 520, y: 110, r: 28 }, { x: 860, y: 110, r: 24 }, { x: 320, y: 400, r: 30 }, { x: 560, y: 360, r: 22 },
+                { x: 840, y: 400, r: 28 }, { x: 1180, y: 330, r: 30 }, { x: 1180, y: 520, r: 24 }, { x: 520, y: 600, r: 24 },
+                { x: 300, y: 560, r: 20 }, { x: 700, y: 720, r: 22 }, { x: 980, y: 560, r: 20 } ],
+    slope:    [34, 52, 0, 0],
+    hills:    [ { x: 640, y: 300, r: 170, h: 16 }, { x: 1060, y: 480, r: 120, h: 12 } ],
+    start:    { x: 160, y: 767, angle: -Math.PI / 2 } }
+);
+{ const at = new Map(YARDS.map((y, i) => [y, i]));      // (a steady sort: Grandpa stays first)
+  YARDS.sort((a, b) => (a.summer || 1) - (b.summer || 1) || a.stars - b.stars || at.get(a) - at.get(b)); }
+
 // ---- Some customers change their yards between summers: a vegetable patch, a swing set, new trees…
 // The changes are added on top of the yard from that summer on, and the yard starts fresh records.
 const YARD_CHANGES = {
@@ -1096,7 +1198,11 @@ const YARD_CHANGES = {
   brennan:   [ { summer: 3, props: [ { kind: 'treehouse', x: 560, y: 390, w: 112, h: 112 } ],
                  note: () => txt`The Brennan kids built a treehouse halfway down the hill.` } ],
   whitmore:  [ { summer: 3, props: [ { kind: 'dogrun', x: 100, y: 110, w: 128, h: 96 } ],
-                 note: () => txt`The Whitmores fenced in a dog run for Biscuit.` } ]
+                 note: () => txt`The Whitmores fenced in a dog run for Biscuit.` } ],
+  nakamura:  [ { summer: 2, props: [ { kind: 'gazebo', x: 272, y: 264, w: 128, h: 128 } ],
+                 note: () => txt`Mrs. Nakamura had a little tea house built beside her pond.` } ],
+  garcia:    [ { summer: 3, props: [ { kind: 'treehouse', x: 300, y: 210, w: 112, h: 112 } ],
+                 note: () => txt`The Garcia kids talked their dad into a treehouse. Of course they did.` } ]
 };
 for (const y of YARDS) y.base = { trees: y.trees || [], beds: y.beds || [], props: y.props || [], v: y.v };
 let yardsChanged = false;
@@ -2066,7 +2172,7 @@ function buildHeights() {
     .concat((YARD.props || []).filter(p => ['fountain', 'pool', 'shed', 'steeple'].includes(p.kind)).map(q => ({ ...q, L: 170, k: 0.8 })))
     // flat things that sit right on the ground (a basketball court, a vegetable garden, a dog run, a patio) get a fully level terrace,
     // or the hill would cover part of them with grass
-    .concat((YARD.props || []).filter(p => ['court', 'garden', 'dogrun', 'bbq'].includes(p.kind)).map(q => ({ ...q, L: 110, k: 1 })))
+    .concat((YARD.props || []).filter(p => ['court', 'garden', 'dogrun', 'bbq', 'pond', 'sandbox', 'gazebo', 'trampoline', 'picnic'].includes(p.kind)).map(q => ({ ...q, L: 110, k: 1 })))
     .map(q => ({ ...q, ph: raw(q.x + q.w / 2, q.y + q.h / 2) }));
   HG.h = new Float32Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -3072,7 +3178,8 @@ function chainMat(len, H) {
   }
   return new THREE.MeshStandardMaterial({ map: texFrom(c, [len / 9, H / 9]), color: 0xb9bdc0, alphaTest: 0.5, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.45 });
 }
-const FUN_COL = { court: '#b9b6ae', garden: '#6b4a2b', swing: '#2f6f9f', slide: '#e8b421', treehouse: '#8a5a3a', dogrun: '#9aa0a6', bbq: '#c4b8a4' };
+const FUN_COL = { court: '#b9b6ae', garden: '#6b4a2b', swing: '#2f6f9f', slide: '#e8b421', treehouse: '#8a5a3a', dogrun: '#9aa0a6', bbq: '#c4b8a4',
+  trampoline: '#2b4f78', sandbox: '#d8c48a', pond: '#4f9fc9', picnic: '#9a7046', gazebo: '#8a4a3a', flagpole: '#b9bdc0' };
 const FUN_BUILD = {
   // a half basketball court: a concrete pad with painted lines, and a hoop on a pole
   court(p, P, cx, cz) {
@@ -3168,6 +3275,106 @@ const FUN_BUILD = {
     addMesh(new THREE.CircleGeometry(6, 16), mat(0x1a1a1a), -38, 9, -10.8, g, false);                        // the door hole
     addMesh(new THREE.CylinderGeometry(4, 3.2, 2.5, 16), mat(0x2f6f9f, { roughness: 0.4 }), 30, 1.3, 30, g); // water bowl
     const dog = buildPet('dog'); dog.g.position.set(-10, 0, 8); dog.g.rotation.y = 0.6; dog.g.scale.set(1 / g.scale.x, 1, 1 / g.scale.z); g.add(dog.g);      // the family dog, lying in the sun
+  },
+  // ---- added Dec 2026: more things to mow around ----
+  // a trampoline: a black jumping mat with a blue safety pad, on steel legs, with a net all round
+  trampoline(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 96, 96), steel = mat(0x8d9399, { roughness: 0.4, metalness: 0.7 });
+    addMesh(new THREE.CylinderGeometry(37, 37, 1.2, 28), mat(0x17181a, { roughness: 0.95 }), 0, 23, 0, g);
+    addMesh(new THREE.TorusGeometry(40.5, 4.6, 8, 28), mat(0x2f6fae, { roughness: 0.7 }), 0, 23, 0, g).rotation.x = Math.PI / 2;
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3 + 0.3, x = Math.cos(a) * 43, z = Math.sin(a) * 43;
+      barC([x, 0, z], [x, 23, z], 1.4, steel, g, true);
+      barC([x, 23, z], [x, 66, z], 1.0, steel, g, true);
+    }
+    const net = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
+    addMesh(new THREE.CylinderGeometry(43, 43, 42, 24, 1, true), net, 0, 45, 0, g, false);
+    addMesh(new THREE.TorusGeometry(43, 0.8, 6, 28), steel, 0, 66, 0, g).rotation.x = Math.PI / 2;
+  },
+  // a sandbox: a wooden frame full of sand, with a bucket, a spade and a half-built castle
+  sandbox(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 96, 96), wood = woodM(), sand = mat(0xe2cf9a, { roughness: 1 });
+    for (const [w, d, x, z] of [[96, 7, 0, -44.5], [96, 7, 0, 44.5], [7, 82, -44.5, 0], [7, 82, 44.5, 0]]) addMesh(new RoundedBoxGeometry(w, 9, d, 1, 1.2), wood, x, 4.5, z, g);
+    addMesh(new THREE.BoxGeometry(84, 5, 84), sand, 0, 3, 0, g, false).receiveShadow = true;
+    addMesh(new THREE.CylinderGeometry(9, 11, 9, 14), sand, 14, 9, -12, g);                                   // the castle
+    addMesh(new THREE.CylinderGeometry(5, 6, 8, 12), sand, 14, 17, -12, g);
+    addMesh(new THREE.ConeGeometry(4.5, 7, 12), sand, 14, 24, -12, g);
+    addMesh(new THREE.CylinderGeometry(5.5, 4.2, 9, 14), mat(0xd8321e, { roughness: 0.5 }), -18, 10, 14, g);   // the bucket
+    barC([-2, 7, 22], [14, 9, 26], 0.8, mat(0x2f6fae, { roughness: 0.5 }), g, true);                        // the spade
+    addMesh(new RoundedBoxGeometry(7, 1.2, 6, 1, 0.5), mat(0x2f6fae, { roughness: 0.5 }), 17, 9, 27, g);
+    addMesh(new THREE.SphereGeometry(4, 14, 10), mat(0xf0b82a, { roughness: 0.5 }), -22, 9.5, -22, g);      // a ball
+  },
+  // a garden pond: still water ringed with flat stones, lily pads, reeds at one end and a duck
+  pond(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 160, 112), rnd = seeded(p.x * 3 + p.y);
+    const water = new THREE.MeshPhysicalMaterial({ color: 0x3f8fb8, roughness: 0.06, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: ENV * 2.2, emissive: 0x0a2f40 });
+    addMesh(new THREE.CylinderGeometry(1, 1, 2, 40), mat(0x5a4a36, { roughness: 1 }), 0, 0.6, 0, g, false).scale.set(74, 1, 50);   // the muddy bank
+    const w = addMesh(new THREE.CircleGeometry(1, 40), water, 0, 1.9, 0, g, false); w.rotation.x = -Math.PI / 2; w.scale.set(68, 44, 1); w.receiveShadow = true;
+    const stones = [mat(0x9a9a94, { roughness: 0.9 }), mat(0xb4ada0, { roughness: 0.9 }), mat(0x7f827e, { roughness: 0.9 })];
+    for (let k = 0; k < 26; k++) {
+      const a = k / 26 * Math.PI * 2 + rnd() * 0.1, r = 5 + rnd() * 3.5;
+      addMesh(new THREE.SphereGeometry(r, 9, 7), stones[k % 3], Math.cos(a) * 72, 1.5, Math.sin(a) * 48, g).scale.set(1, 0.45, 0.8 + rnd() * 0.4);
+    }
+    const pad = mat(0x4f9a3a, { roughness: 0.7 }), pink = mat(0xf2a6c4, { roughness: 0.6 });
+    for (const [x, z, r, fl] of [[-30, 10, 6, 1], [-18, 22, 4.5, 0], [22, -16, 6.5, 0], [36, 6, 5, 1], [0, -26, 4, 0], [-44, -8, 4.5, 0]]) {
+      addMesh(new THREE.CylinderGeometry(r, r, 0.5, 12, 1, false, 0.5, Math.PI * 1.75), pad, x, 2.2, z, g, false);
+      if (fl) addMesh(new THREE.SphereGeometry(2.2, 8, 6), pink, x + 1, 3.4, z - 1, g, false);
+    }
+    const reed = mat(0x5f8a3a, { roughness: 0.9 }), tip = mat(0x5a3a22, { roughness: 0.9 });
+    for (let k = 0; k < 7; k++) {
+      const x = 50 + rnd() * 16, z = -22 + rnd() * 40, h = 20 + rnd() * 14;
+      barC([x, 1, z], [x + rnd() * 3 - 1.5, h, z + rnd() * 3 - 1.5], 0.5, reed, g, true);
+      if (k % 2 === 0) addMesh(new THREE.CapsuleGeometry(1.1, 5, 3, 8), tip, x, h, z, g);
+    }
+    // the duck: stretched back to its real shape, whichever way the pond is turned
+    const d = new THREE.Group(), white = mat(0xf7f5ee, { roughness: 0.7 });
+    addMesh(new THREE.SphereGeometry(5, 12, 10), white, 0, 4, 0, d).scale.set(1.35, 0.8, 0.9);
+    addMesh(new THREE.SphereGeometry(2.8, 10, 8), white, 5.5, 8.5, 0, d);
+    addMesh(new THREE.ConeGeometry(1.2, 3.4, 8), mat(0xf0942a, { roughness: 0.5 }), 9, 8.2, 0, d).rotation.z = -Math.PI / 2;
+    addMesh(new THREE.ConeGeometry(2, 4, 6), white, -7, 6, 0, d).rotation.z = 0.9;
+    d.position.set(-6, 0, -6); d.rotation.y = 0.5; d.scale.set(1 / g.scale.x, 1, 1 / g.scale.z); g.add(d);
+  },
+  // a picnic table with its two benches
+  picnic(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 80, 64), wood = woodM();
+    addMesh(new RoundedBoxGeometry(72, 3, 28, 1, 1), wood, 0, 27, 0, g);
+    for (const z of [-22, 22]) addMesh(new RoundedBoxGeometry(72, 2.5, 10, 1, 1), wood, 0, 16, z, g);
+    for (const x of [-26, 26]) for (const sd of [-1, 1]) barC([x, 2, sd * 26], [x, 26, sd * 5], 1.5, wood, g, true);
+    for (const x of [-26, 26]) barC([x, 15, -22], [x, 15, 22], 1.2, wood, g, true);
+  },
+  // a garden gazebo: an eight-sided wooden floor, white posts and railings, and a pointed shingle roof
+  gazebo(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 128, 128), white = mat(0xf4f1e8, { roughness: 0.6 }), floor = mat(0xb68a5a, { roughness: 0.85 }), roofM = mat(0x6d3f33, { roughness: 0.8 });
+    addMesh(new THREE.CylinderGeometry(60, 62, 7, 8), floor, 0, 3.5, 0, g).rotation.y = Math.PI / 8;
+    const post = [];
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8; post.push([Math.cos(a) * 55, Math.sin(a) * 55]); }
+    post.forEach(([x, z], k) => {
+      addMesh(new THREE.CylinderGeometry(2.4, 2.4, 70, 10), white, x, 42, z, g);
+      const [nx, nz] = post[(k + 1) % 8];
+      barC([x, 76, z], [nx, 76, nz], 1.6, white, g, true);                                  // the beam under the roof
+      if (k !== 1 && k !== 2) { barC([x, 26, z], [nx, 26, nz], 1.2, white, g, true); barC([x, 12, z], [nx, 12, nz], 0.9, white, g, true); }   // railings (open at the front)
+    });
+    const roof = addMesh(new THREE.ConeGeometry(70, 42, 8), roofM, 0, 98, 0, g); roof.rotation.y = Math.PI / 8;
+    addMesh(new THREE.SphereGeometry(3.5, 12, 10), white, 0, 121, 0, g);
+    addMesh(new RoundedBoxGeometry(34, 2.5, 10, 1, 1), woodM(), 0, 18, -34, g);              // a bench inside
+    g.updateWorldMatrix(true, true);
+    fadeables.push({ group: g, mats: [roofM, white, floor], box: new THREE.Box3().setFromObject(g) });   // see-through when it's between you and the camera
+  },
+  // a flagpole on a stone base, flying the town flag (green and cream, with a sun)
+  flagpole(p, P, cx, cz) {
+    const g = funGroup(p, P, cx, cz, 32, 32), metal = mat(0xd5d9dd, { roughness: 0.3, metalness: 0.8 });
+    addMesh(new THREE.CylinderGeometry(13, 14.5, 6, 20), mat(0xbdb7a8, { roughness: 0.9 }), 0, 3, 0, g);
+    addMesh(new THREE.CylinderGeometry(1.5, 2.1, 168, 12), metal, 0, 90, 0, g);
+    addMesh(new THREE.SphereGeometry(3.2, 12, 10), mat(0xe2b93a, { roughness: 0.3, metalness: 0.7 }), 0, 176, 0, g);
+    const c = canvas2d(96, 64), x = c.getContext('2d');
+    x.fillStyle = '#3c7a2a'; x.fillRect(0, 0, 96, 64); x.fillStyle = '#f3ecd6'; x.fillRect(0, 40, 96, 24);
+    x.fillStyle = '#f0c23a'; x.beginPath(); x.arc(30, 40, 15, Math.PI, 0); x.fill();
+    const flag = new THREE.MeshStandardMaterial({ map: texFrom(c), roughness: 0.9, side: THREE.DoubleSide, envMapIntensity: ENV });
+    const fg = new THREE.PlaneGeometry(46, 30, 10, 1), pos = fg.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin((pos.getX(i) + 23) * 0.22) * 2.4 * (pos.getX(i) + 23) / 46);   // a gentle ripple
+    fg.computeVertexNormals();
+    const fm = addMesh(fg, flag, 24.5, 156, 0, g); fm.scale.set(1 / g.scale.x, 1, 1);
+    fm.position.x = 1.5 + 23 / g.scale.x;
   },
   // a barbecue area: a stone patio, a picnic table with benches, a kettle grill and a big umbrella
   // a headstone: grey or sandy stone, each one a little different (rounded top, square, a cross, a small flat marker)
@@ -4734,6 +4941,7 @@ function drawMiniStatic() {
     else if (p.color != null) { c.fillStyle = '#' + new THREE.Color(p.color).getHexString(); c.fillRect(p.x + 3, p.y, p.w - 6, p.h); }
     else if (p.kind === 'pool') { c.fillStyle = '#d9d2c3'; c.fillRect(p.x, p.y, p.w, p.h); c.fillStyle = '#4fb0de'; c.fillRect(p.x + 16, p.y + 16, p.w * 0.62, p.h - 32); }
     else if (p.kind === 'hedge') { c.fillStyle = '#2f6b2a'; c.fillRect(p.x, p.y, p.w, p.h); }
+    else if (p.kind === 'pond' || p.kind === 'trampoline') { c.fillStyle = FUN_COL[p.kind]; c.beginPath(); c.ellipse(p.x + p.w / 2, p.y + p.h / 2, p.w / 2 - 4, p.h / 2 - 4, 0, 0, Math.PI * 2); c.fill(); }
     else if (FUN_COL[p.kind]) { c.fillStyle = FUN_COL[p.kind]; c.fillRect(p.x, p.y, p.w, p.h); }
     else if (p.kind === 'fountain') { c.fillStyle = '#5fb3d9'; c.beginPath(); c.arc(p.x + p.w / 2, p.y + p.h / 2, p.w / 2, 0, Math.PI * 2); c.fill(); }
     else { c.fillStyle = p.kind === 'goal' ? '#f4f4f0' : '#9a6b3f'; c.fillRect(p.x, p.y, p.w, p.h); }
@@ -4829,7 +5037,7 @@ function loadYard(id) {
   XMAS.star = null;
   fadeables.push(buildHouse(YARD.house, { ...YARD.look, parent: yardGroup }));
   if (YARD.snow) decorateHouse(YARD.house, YARD.look, yardGroup);
-  const yi = YARDS.indexOf(YARD), rnd = seeded(yi === 0 ? 99 : 5 + yi - 1);   // (Grandpa came first later: the others keep their old trees)
+  const rnd = seeded(YARD.seed ?? 3);   // (each customer's own number, so their trees look the same every visit; yards from the editor share one)
   for (const t of YARD.trees) t.kind ? buildWinterThing(t, yardGroup) : buildTree(t.x, t.y, t.r, rnd, true, true, yardGroup);
   buildBeds(); buildDriveway(); buildFence(); buildProps(); buildHood(); drawMiniStatic();
   buildFallenLeaves();
@@ -4866,33 +5074,94 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let RUN = { paid: false, tall: false, payFactor: 1 };
 
 // Some grass can't be reached by a big mower (a sliver between a tree and the fence, say).
-// Find every spot the mower's middle can stand on, and only count grass its deck can reach from one.
-// Grass the mower can't reach becomes an "edge" (3) for the trimmer; anything even the trimmer can't reach is dropped.
-function reachable(spec, step) {
+// Find every spot the mower's middle can stand on AND drive to from the gate, and only count grass its deck can reach
+// from one. Grass the mower can't reach becomes an "edge" (3) for the trimmer; anything even the trimmer can't reach is dropped.
+// (Until Dec 2026 a spot only had to be big enough to stand on. A wide mower "fits" in the middle of four headstones,
+//  but it can never drive in there, so some yards could not reach 100% with some mowers.)
+function reachable(spec, step, wantLoose) {
   const save = MOWER.bodyRadius; MOWER.bodyRadius = spec.bodyRadius;
-  const R = spec.deckRadius, rc = Math.ceil(R / CELL) + 1, ok = new Uint8Array(G.cells.length);
-  for (let y = 0; y <= YARD_H; y += step) for (let x = 0; x <= YARD_W; x += step) {
-    if (spec === MOWER ? !fitsSomeWay(x, y) : collides(x, y)) continue;
-    const c0 = Math.floor(x / CELL), r0 = Math.floor(y / CELL);
-    for (let r = Math.max(0, r0 - rc); r <= Math.min(ROWS - 1, r0 + rc); r++)
-      for (let c = Math.max(0, c0 - rc); c <= Math.min(COLS - 1, c0 + rc); c++) {
-        const cx = c * CELL + CELL / 2, cy = r * CELL + CELL / 2;
-        if ((cx - x) ** 2 + (cy - y) ** 2 <= R * R) ok[r * COLS + c] = 1;
+  const W = Math.floor(YARD_W / step) + 1, H = Math.floor(YARD_H / step) + 1, body0 = spec.bodyRadius;
+  // for each spot: 0 = not looked at yet, 9 = the machine doesn't fit here, 1-5 = it fits (right on the spot, or a
+  // third of a step to one side: a path only a little wider than the mower can run between two spots of the grid).
+  // "roomy" = it fits with a little room to spare (nobody can steer through a gap that is exactly as wide as the mower)
+  const state = new Uint8Array(W * H), roomyState = new Uint8Array(W * H);
+  const d3 = step / 3, NEAR = [[0, 0], [d3, 0], [-d3, 0], [0, d3], [0, -d3]];
+  const test = (k, st, extra, tries) => {
+    if (!st[k]) {
+      const x = (k % W) * step, y = Math.floor(k / W) * step;
+      MOWER.bodyRadius = body0 + extra;
+      st[k] = 9;
+      for (let n = 0; n < tries; n++) {
+        const px = x + NEAR[n][0], py = y + NEAR[n][1];
+        if (spec === TRIMMER ? !collides(px, py) : fitsSomeWay(px, py)) { st[k] = n + 1; break; }
       }
+      MOWER.bodyRadius = body0;
+    }
+    return st[k] < 9;
+  };
+  const fits = (k) => test(k, state, 0, 1), roomy = (k) => test(k, roomyState, spec === TRIMMER ? 0 : 1, 5);   // (on foot with the trimmer you squeeze through anything)
+  // spread out from the start spot, one step at a time, through every spot with room to drive
+  const seen = new Uint8Array(W * H);
+  let todo = [];
+  const st = safeStart(), i0 = Math.round(st.x / step), j0 = Math.round(st.y / step);
+  for (let j = Math.max(0, j0 - 2); j <= Math.min(H - 1, j0 + 2); j++)
+    for (let i = Math.max(0, i0 - 2); i <= Math.min(W - 1, i0 + 2); i++) { const k = j * W + i; if (fits(k)) { seen[k] = 1; todo.push(k); } }
+  const anyStart = todo.length > 0;
+  const spread = (ok, list, into) => {
+    while (list.length) {
+      const k = list.pop(), i = k % W, j = (k - i) / W;
+      for (const n of [i > 0 ? k - 1 : -1, i < W - 1 ? k + 1 : -1, j > 0 ? k - W : -1, j < H - 1 ? k + W : -1])
+        if (n >= 0 && !seen[n] && ok(n)) { seen[n] = 1; (into || list).push(n); }
+    }
+  };
+  spread(roomy, todo);
+  // ...and from there, the last two steps right up against the walls, trees and fences (a snug fit is fine for that)
+  for (let pass = 0; pass < 2; pass++) {
+    const edge = []; for (let k = 0; k < W * H; k++) if (seen[k]) edge.push(k);
+    const next = []; spread(fits, edge, next);
   }
+  // (a hair less than the real cutting width: grass you could only reach from one exact spot doesn't count as lawn,
+  //  so the last few blades are never impossible to get)
+  const R = spec.deckRadius - clamp((spec.deckRadius - spec.bodyRadius) / 2, 0.5, 2), rc = Math.ceil(R / CELL) + 1;
+  const cover = (from) => {
+    const ok = new Uint8Array(G.cells.length);
+    for (let k = 0; k < W * H; k++) {
+      if (!from(k)) continue;
+      const at = NEAR[(roomyState[k] < 9 && roomyState[k] ? roomyState[k] : state[k] < 9 && state[k] ? state[k] : 1) - 1];
+      const x = (k % W) * step + at[0], y = Math.floor(k / W) * step + at[1];
+      const c0 = Math.floor(x / CELL), r0 = Math.floor(y / CELL);
+      for (let r = Math.max(0, r0 - rc); r <= Math.min(ROWS - 1, r0 + rc); r++)
+        for (let c = Math.max(0, c0 - rc); c <= Math.min(COLS - 1, c0 + rc); c++) {
+          const cx = c * CELL + CELL / 2, cy = r * CELL + CELL / 2;
+          if ((cx - x) ** 2 + (cy - y) ** 2 <= R * R) ok[r * COLS + c] = 1;
+        }
+    }
+    return ok;
+  };
+  // (if even the start spot is blocked, e.g. an odd yard from the editor, fall back to "anywhere it fits")
+  const ok = cover(anyStart ? (k) => seen[k] : fits);
+  // "loose" = grass around any spot the machine fits on, whether it can drive there or not (the pockets)
+  if (wantLoose) ok.loose = anyStart ? cover(fits) : ok;
   MOWER.bodyRadius = save;
   return ok;
 }
-function dropUnreachable() {
-  const byMower = reachable(MOWER, 6), byTrimmer = reachable(TRIMMER, 4);
-  let n = 0, e = 0;
+// Riding mowers bring a push mower on the trailer. Pockets the big mower fits in but can't drive into
+// (between headstones, behind a hedge) are still lawn if the push mower can get there: "tight" grass.
+function dropUnreachable(noTrailer) {
+  const byMower = reachable(MOWER, 6, true), byTrimmer = reachable(TRIMMER, 4);
+  const alt = noTrailer ? null : trailerMower();
+  const byAlt = alt ? reachable({ deckRadius: alt.deck * 0.8, bodyRadius: alt.body }, 6) : null;
+  const tight = byAlt ? new Uint8Array(G.cells.length) : null;
+  let n = 0, e = 0, t = 0;
   for (let i = 0; i < G.cells.length; i++) {
     if (G.cells[i] !== 1) continue;
     if (byMower[i]) n++;
+    else if (byAlt && byAlt[i] && byMower.loose[i]) { n++; t++; tight[i] = 1; }
     else if (byTrimmer[i]) { G.cells[i] = 3; e++; }
     else G.cells[i] = 0;
   }
   grassTotal = n; G.trimTotal = e;
+  G.tight = t ? tight : null; G.tightLeft = t; G.tightTold = false;
 }
 
 // the nearest spot to the yard's start (moving into the yard) where the current mower isn't touching anything
@@ -4945,6 +5214,7 @@ function newRun() {
   if (RUN.paid && !RUN.lesson && !RUN.resume) { topUpTank(); fuel = career.tank / mw.burn; }
   if (!RUN.resume) clearRun();                  // a new lawn: forget any half-finished one   // (lessons: the helper's mower starts full; the gas comes out of your can afterwards)
   G.cells.set(cellsTemplate);
+  G.tool = 'main'; G.trimming = false;           // (the reach below is worked out for the main mower, whatever the last run ended on)
   dropUnreachable();
   G.slideT = 0;                                  // seconds spent sliding on hills (for the mower tip at the end)
   G.cutCount = 0; G.lessonRefill = 0;
@@ -5365,6 +5635,7 @@ function kidPose(mesh, dt) {
 }
 function placeModel(obj, x, y, rot) {
   obj.position.set(x, hAt(x, y), y);
+  obj.rotation.order = 'YZX';
   if (!HG.on) { obj.rotation.set(0, -rot, 0); return; }
   // lean with the land: nose up or down the hill, and tipped to one side across it
   const fx = Math.cos(rot), fy = Math.sin(rot);
@@ -6071,7 +6342,7 @@ function update(dt) {
   G.throttle += (drive - G.throttle) * (1 - Math.exp(-dt / (tractorish ? TRACTOR.ease : 0.09)));
   if (Math.abs(G.throttle) < 0.01 && drive === 0) G.throttle = 0;
   const th = G.throttle;
-  const prevX = m.x, prevY = m.y;
+  const prevX = m.x, prevY = m.y, prevRot = m.rot;
 
   // a lawn tractor steers its front wheels, so it can only turn while it's rolling
   // ...and like a car, backing up with the wheel turned right swings the BACK of the tractor to the right
@@ -6155,6 +6426,12 @@ function update(dt) {
   // and make the mower shake from the engine (more when it's chewing through grass)
   const mm = G.trimming ? trimMesh : driveMesh();   // while trimming, the mower stays parked
   placeModel(mm, m.x, m.y, m.rot);
+  // riding mowers roll a little to the outside of a turn, like anything heavy on soft tires
+  let dRot = m.rot - prevRot; dRot = Math.atan2(Math.sin(dRot), Math.cos(dRot));
+  const riding = !G.trimming && mm.userData.type !== 'walk' && mm.userData.type !== 'trimmer';
+  const rollTo = riding && dt > 0 ? clamp(-dRot / dt * 0.022, -0.045, 0.045) : 0;
+  G.roll = (G.roll || 0) + (rollTo - (G.roll || 0)) * (1 - Math.exp(-dt * 6));
+  if (riding) mm.rotation.x += G.roll;
   G.walk += moved * (th < 0 ? -1 : 1);
   const swing = moved > 0.1 ? Math.sin(G.walk * 0.12) * 0.45 : 0;
   const ud = mm.userData, walking = ud.type === 'walk' || ud.type === 'trimmer';
@@ -6194,6 +6471,12 @@ function update(dt) {
     SFX.chime(2);
     doneBanner();
   }
+  // only the tight spots are left, and you're on the big mower: say so (once), and point the arrow at them
+  if (G.tight && !G.tightTold && G.tool === 'main' && !G.trimming && G.tightLeft > 0 && grassTotal - G.cutCount <= G.tightLeft) {
+    G.tightTold = true; G.hunting = true;
+    SFX.chime(2);
+    note(txt`The rest is too tight for this mower. Swap to the push mower at the trailer, by the gate.`, '#fff3a0');
+  }
   // all done? (if there are edges left, tell the player about the trimmer instead of ending)
   const edgesLeft = G.trimTotal - G.trimCount;
   if (G.cutCount >= grassTotal && !G.mowDoneAt) {
@@ -6225,12 +6508,17 @@ function updateSwap() {
   const z = G.trimming ? G.parked : G.zone;
   swapRing.visible = show && !!z;
   if (z) { swapRing.position.set(z.x, 2.5, z.y); swapRing.material.opacity = nearSwap() ? 0.6 + 0.25 * Math.sin(performance.now() / 150) : 0.25; }
-  const b = $('toolBtn');
-  b.classList.toggle('hidden', !(show && nearSwap()));
-  b.innerHTML = G.trimming ? ic('mower') + txt` Mower` : ic('trim') + txt` Trimmer`;
+  // (the buttons are only rewritten when they change, not on every frame; on narrow phones they shrink to their icons)
+  const b = $('toolBtn'), near = show && nearSwap();
+  b.classList.toggle('hidden', !near);
+  const bKey = G.trimming ? 'm' : 't';
+  if (b.dataset.k !== bKey) { b.dataset.k = bKey; b.innerHTML = (G.trimming ? ic('mower') : ic('trim')) + `<span class="lbl"> ${G.trimming ? txt`Mower` : txt`Trimmer`}</span>`; }
   const a = $('altBtn');
-  a.classList.toggle('hidden', !(show && G.alt && !G.trimming && nearSwap()));
-  if (G.alt) a.textContent = '⇄ ' + (G.tool === 'walk' ? shortName(currentMower()) : txt`Push mower`);
+  a.classList.toggle('hidden', !(near && G.alt && !G.trimming));
+  if (G.alt) {
+    const name = G.tool === 'walk' ? shortName(currentMower()) : txt`Push mower`;
+    if (a.dataset.k !== name) { a.dataset.k = name; a.innerHTML = '⇄' + ic('mower') + `<span class="lbl"> ${name}</span>`; }
+  }
 }
 function toggleTool() {
   if (G.finished || G.stalled || G.inHub) return;
@@ -6347,16 +6635,17 @@ function updateFinder(dt) {
   if (G.finderT <= 0) {
     G.finderT = 0.25;
     // with the mower: the nearest missed grass. With the trimmer: the nearest edge (or missed grass if no edges are left).
-    const find = (want) => {
+    const big = G.tight && G.tool === 'main' && !G.trimming;      // on the big mower: grass it can reach comes first
+    const find = (want, skipTight) => {
       let best = null, bd = Infinity;
       for (let i = 0; i < G.cells.length; i++) {
-        if (G.cells[i] !== want) continue;
+        if (G.cells[i] !== want || (skipTight && G.tight[i])) continue;
         const x = (i % COLS) * CELL + CELL / 2, y = Math.floor(i / COLS) * CELL + CELL / 2, d = (x - m.x) ** 2 + (y - m.y) ** 2;
         if (d < bd) { bd = d; best = { x, y }; }
       }
       return best;
     };
-    G.target = G.trimming ? (find(3) || find(1)) : find(1);
+    G.target = G.trimming ? (find(3) || find(1)) : ((big && find(1, true)) || find(1));
   }
   const tg = G.target;
   finder.visible = !!tg && Math.hypot(tg.x - m.x, tg.y - m.y) > MOWER.deckRadius + 10;
@@ -6410,10 +6699,10 @@ function mowAt(x, y, rot) {
     for (let col = c0; col <= c1; col++) {
       const i = row * COLS + col, v = G.cells[i];
       if (LEAVES.byCell && ((col * CELL + CELL / 2 - x) ** 2 + (row * CELL + CELL / 2 - y) ** 2 <= r * r)) mulchLeaves(i);
-      if (v !== 1 && !(v === 3 && G.trimming)) continue;     // edges (3) can only be cut with the trimmer
+      if (v !== 1 && !(v === 3 && (G.trimming || G.tool === 'walk'))) continue;     // edges (3) need the trimmer, or the push mower from the trailer
       const ccx = col * CELL + CELL / 2, ccy = row * CELL + CELL / 2;
       if ((ccx - x) ** 2 + (ccy - y) ** 2 <= r * r) {
-        G.cells[i] = 2; if (v === 3) G.trimCount++; else G.cutCount++; n++;
+        G.cells[i] = 2; if (v === 3) G.trimCount++; else { G.cutCount++; if (G.tight && G.tight[i]) G.tightLeft--; } n++;
         if (G.trimming) trimCell(col, row);
       }
     }
@@ -7349,7 +7638,7 @@ function runHelperJob(hid, yid) {
   const mw = mowerById(helperMower(hid)), R = mw.deck * 0.8, err = helperError(hid, yid);
   const save = { deckRadius: MOWER.deckRadius, bodyRadius: MOWER.bodyRadius };
   Object.assign(MOWER, { deckRadius: R, bodyRadius: mw.body });
-  G.cells.set(cellsTemplate); dropUnreachable();
+  G.cells.set(cellsTemplate); dropUnreachable(true);
   const total = grassTotal;
   // 1. their path: your lesson route, with mistakes
   const src = L.route, path = [];
@@ -7999,11 +8288,21 @@ function resumeRun(sv) {
   setWeather(sv.weather);
   newRun();                                     // a fresh lawn first (without taking gas from your can again)...
   delete RUN.resume;
-  unrle(sv.cells, G.cells);                     // ...then put back everything you'd done
+  // ...then put back everything you'd done. Only "this grass is cut" is taken from the save: which grass counts as lawn,
+  // edge or out of reach is worked out afresh, so a save from an older version of the game (or of the yard) still adds up.
+  const fresh = G.cells.slice(), was = new Uint8Array(fresh.length);
+  unrle(sv.cells, was);
+  let cutN = 0, trimN = 0, tightN = 0;
+  for (let i = 0; i < fresh.length; i++) {
+    if (was[i] === 2 && fresh[i] === 1) { G.cells[i] = 2; cutN++; }
+    else if (was[i] === 2 && fresh[i] === 3) { G.cells[i] = 2; trimN++; }
+    else { G.cells[i] = fresh[i]; if (G.tight && G.tight[i] && fresh[i] === 1) tightN++; }
+  }
   for (let ch = 0; ch < 4; ch++) unrle(sv.mask[ch], maskData, 4, ch);
   maskTex.needsUpdate = true;
   const crewSaved = sv.g.crew;
-  Object.assign(G, { ...sv.g, crew: G.crew }, { started: true });
+  Object.assign(G, { ...sv.g, crew: G.crew }, { started: true, cutCount: cutN, trimCount: trimN, tightLeft: tightN });
+  if (G.cutCount < grassTotal) G.mowDoneAt = null;
   if (G.crew && crewSaved) { Object.assign(G.crew, crewSaved, { path: null }); placeModel(crewMesh, G.crew.x, G.crew.y, G.crew.rot); }
   placeModel(mowerMesh, G.mower.x, G.mower.y, G.mower.rot);
   // the mini-map: paint the cut cells
@@ -8276,7 +8575,13 @@ const ED = {
     slide:    { label: txt`Slide`, w: 48, h: 112 },
     treehouse:{ label: txt`Treehouse`, w: 112, h: 112 },
     dogrun:   { label: txt`Dog run`, w: 128, h: 96 },
-    bbq:      { label: txt`Barbecue`, w: 128, h: 96 }
+    bbq:      { label: txt`Barbecue`, w: 128, h: 96 },
+    trampoline: { label: txt`Trampoline`, w: 96, h: 96 },
+    sandbox:  { label: txt`Sandbox`, w: 96, h: 96 },
+    pond:     { label: txt`Pond`, w: 160, h: 112 },
+    picnic:   { label: txt`Picnic table`, w: 80, h: 64 },
+    gazebo:   { label: txt`Gazebo`, w: 128, h: 128 },
+    flagpole: { label: txt`Flagpole`, w: 32, h: 32 }
   },
   WALLS: [0xf3e6c9, 0xcfe0ee, 0xf1e7d0, 0xdfe8d4, 0xf4f4f1, 0xe8cfc4, 0xd9d2e6, 0xc9b79a],
   ROOFS: ['#c4603a', '#8a3b32', '#3f5a3c', '#3b3f45', '#2f3440', '#5a4636'],
@@ -8379,6 +8684,7 @@ function edPlay(slotId) {
 //  so friends can compare scores. Daily Yard #1 was 1 December 2026.
 // =====================================================================
 const DAILY_START = Date.UTC(2026, 11, 1);
+const DAILY_WIDE = 40;   // see dailyDesign
 // the address in links people share (so it's the same whichever address you played on)
 const SITE = 'https://grass-routes.pages.dev/';
 // ---- visitor counter (GoatCounter: no cookies, no personal data) ----
@@ -8419,7 +8725,11 @@ function dailyDesign(n) {
   // things in the yard, with wide enough gaps between them that any mower fits through
   const kinds = lot === 'small' ? ['tree', 'tree', 'tree', 'tree', 'bed', 'bed', 'shed', 'hedge', 'garden', 'swing', 'slide', 'bbq', 'fountain', 'dogrun']
                                 : ['tree', 'tree', 'tree', 'tree', 'tree', 'bed', 'bed', 'shed', 'hedge', 'garden', 'swing', 'slide', 'treehouse', 'dogrun', 'bbq', 'court', 'fountain', 'pool'];
-  const want = lot === 'small' ? 5 + Math.floor(r() * 4) : 8 + Math.floor(r() * 5), GAP = 44;
+  // From Daily Yard #40 (9 January 2027) the gaps are wide enough for the riding mowers too (before, a tree 44 from the
+  // fence could shut a zero-turn out of half the yard), and the newer things can turn up. Earlier numbers stay as they were.
+  const wide = n >= DAILY_WIDE;
+  if (wide) kinds.push('trampoline', 'sandbox', 'picnic', 'flagpole', ...(lot === 'small' ? [] : ['pond', 'gazebo']));
+  const want = lot === 'small' ? 5 + Math.floor(r() * 4) : 8 + Math.floor(r() * 5), GAP = wide ? 68 : 44;
   const g = edGeom(d), fixed = [{ c: false, ...g.house }, { c: false, ...g.drive }];
   for (let tries = 0; d.items.length < want && tries < 500; tries++) {
     const k = pick(kinds), def = ED.ITEMS[k];
