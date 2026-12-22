@@ -4,7 +4,7 @@
 //   the saved copy is only used when there's no connection.
 // - The 3D engine (three.js from jsdelivr): a fixed version that never changes, so the saved copy is used
 //   first. That also makes the game start faster on phones.
-// - Anything else (visitor counter, feedback form) is left alone.
+// - Anything else (visitor counter, feedback form, the Daily Yard board) is left alone.
 const CACHE = 'grass-routes-v1';
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -17,6 +17,7 @@ self.addEventListener('fetch', (e) => {
   const ours = url.origin === self.location.origin;
   const engine = url.hostname === 'cdn.jsdelivr.net';
   if (!ours && !engine) return;
+  if (ours && url.pathname.startsWith('/api/')) return;      // the Daily Yard board: always fresh, never saved
   const save = (res) => {
     if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); }
     return res;
