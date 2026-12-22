@@ -39,7 +39,6 @@ Choices made while working on the game, newest first, with the reason. Dates are
 - New props (pond, trampoline, sandbox, picnic table, gazebo, flagpole) in the Daily Yard, switched on
   from a future day number so one day's yard is the same for everyone.
 - Upright phone: the steering pad's hint text sits a few pixels outside its box.
-- Online leaderboards for the Daily Yard.
 
 ## How this pass was tested
 

@@ -5480,7 +5480,7 @@ function setBone(b, ax, ay, az, bx, by, bz) {
   b.position.set(ax, ay, az); b.quaternion.setFromUnitVectors(_by, _bv.divideScalar(len)); b.scale.set(1, len, 1);
 }
 // how far a spot on the ground is into something the handle can't go through (0 = clear). It passes over flower
-// beds, pools and courts, but not fences, walls, tree trunks, sheds, cars…
+// beds, pools, ponds, sandboxes and courts, but not fences, walls, tree trunks, sheds, cars…
 function handleDepth(x, y) {
   const g = 4;                                                              // (the fence stands 3 in from the edge)
   let d = Math.max(0, g - x, g - y, x - (YARD_W - g), y - (YARD_H - g));
@@ -5488,7 +5488,7 @@ function handleDepth(x, y) {
   d = Math.max(d, inside(YARD.house));
   for (const t of YARD.trees) d = Math.max(d, t.r * 0.45 + 2 - Math.hypot(x - t.x, y - t.y));   // (only the trunk: the crown is up above)
   for (const q of YARD.props || []) {
-    if (q.kind === 'pool' || q.kind === 'court' || q.kind === 'grave' || q.kind === 'cat' || q.kind === 'katydid') continue;
+    if (q.kind === 'pool' || q.kind === 'pond' || q.kind === 'sandbox' || q.kind === 'court' || q.kind === 'grave' || q.kind === 'cat' || q.kind === 'katydid') continue;   // (flat things)
     if (q.kind === 'swing') { for (const [lx, ly] of swingLegs(q)) d = Math.max(d, 3 - Math.hypot(x - lx, y - ly)); continue; }
     d = Math.max(d, inside(q));
   }
