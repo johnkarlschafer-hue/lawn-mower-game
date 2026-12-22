@@ -79,6 +79,6 @@ Handy secrets for testing: `#rainbow` at the end of the address opens the Rainbo
 
 ## Ideas / next (see John's Todoist "Lawn Mower Game" project for the real list)
 - Daily Yard board: built (2026-12-22). Look at the real results in the D1 database after a week or two and tune the lawn score again (SCORE_V; the server checks the same sums, so change both).
-- Lawn score (cut 60 · straight lines 20 · little overlap 10, first 5% free · speed 10): tested with robots in tools-less tests, not yet with real players.
+- Lawn score (cut 60 · straight lines 20 · little overlap 10, first 5% free · speed 10): tested with mowing robots on an open yard (2026-12-22), not yet with real players.
 - itch.io page, trailer clip, Reddit posts, browser-game portals (Poki, CrazyGames).
 - Maybe: a rewarded ad that doubles a job's pay, with an honest "that's about X minutes of mowing" comparison.
