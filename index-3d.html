@@ -123,6 +123,7 @@
     .lawnScore { gap: 10px; margin: 2px 0 4px; }
     .lawnScore .grade { width: 42px; height: 42px; font-size: 30px; border-width: 3px; }
     .lawnScore .big { font-size: 16px; } .lawnScore .small { font-size: 11px; }
+    .board { margin: 4px 0; padding: 4px 10px 6px; } .board ol { font-size: 13px; } .board .foot { font-size: 13px; }
     .card .tiltnote { font-size: 11px; margin-bottom: 0; }
     .card .sub { display: none; }
     .card .modes { gap: 5px; margin-top: 4px; }
@@ -393,6 +394,16 @@
     font-style: normal; font-family: 'Gochi Hand', cursive; font-size: 15px; color: var(--red, #c0392b); }
   .visitBox .stamps i.on { border-color: var(--red, #c0392b); transform: rotate(-8deg); }
   #title .visitBox { max-width: 420px; margin: 0 auto 8px; text-align: center; background: #fff8dc; }
+  /* the Daily Yard board on the results card: a list written on the clipboard paper */
+  .board { margin: 8px 0 6px; padding: 6px 12px 8px; border-radius: 6px; border: 2px solid var(--pencil, #8a8475); text-align: left; background: rgba(255, 255, 255, 0.35); }
+  .board h3 { margin: 0 0 4px; font-family: var(--print); font-weight: 800; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: var(--red, #c0392b); }
+  .board ol { margin: 0; padding: 0; list-style: none; font-family: var(--print); font-size: 15px; }
+  .board li { display: flex; gap: 8px; padding: 1px 0; border-bottom: 1px dashed rgba(0, 0, 0, 0.12); }
+  .board li .r { width: 26px; text-align: right; opacity: 0.7; } .board li .nm { flex: 1; } .board li .sc { width: 30px; text-align: right; font-weight: 800; } .board li .tm { width: 54px; text-align: right; opacity: 0.75; }
+  .board li.me { color: var(--red, #c0392b); font-weight: 700; }
+  .board li.gap { border: 0; justify-content: center; opacity: 0.5; }
+  .board .foot { margin-top: 5px; font-size: 15px; }
+  .board button.link { background: none; border: 0; box-shadow: none; padding: 0 2px; margin: 0; min-height: 0; font: inherit; color: var(--ink, #2a2a33); text-decoration: underline; cursor: pointer; }
   /* the lawn score on the results card */
   .lawnScore { display: flex; gap: 14px; align-items: center; margin: 6px 0 8px; text-align: left; }
   .lawnScore .grade { font-family: var(--print); font-weight: 800; font-size: 46px; line-height: 1; width: 62px; height: 62px; flex: none;
@@ -6693,12 +6704,16 @@ function hideIntro() { $('intro').classList.add('hidden'); }
 
 // ---- the lawn score: one number out of 100 for how good the lawn looks, not just how fast you were ----
 //   cut it all (60) · straight stripes (20) · little overlap (10) · speed (10)
+// Tested with mowing robots of four skill levels (2026-12-22): expert about 96, good 91, wobbly 76-80, sloppy 67-70.
+// Turning round at the end of each stripe always crosses some cut grass, so the first 5% of overlap is free
+// (before, even the expert robot lost 2-3 points there and an S was nearly out of reach).
+const SCORE_V = 2;                      // (goes up when the score changes; the Daily Yard board keeps it with each result)
 function lawnScore(cut, t) {
   const dist = Math.max(1, G.distance), over = G.wasted / dist;
   const parts = {
     cut: Math.round(60 * clamp((cut - 0.8) / 0.2, 0, 1)),
     lines: Math.round(20 * clamp(G.stripeLen / dist / 0.6, 0, 1)),
-    overlap: Math.round(10 * (1 - clamp(over / 0.35, 0, 1))),
+    overlap: Math.round(10 * (1 - clamp((over - 0.05) / 0.3, 0, 1))),
     speed: Math.round(10 * clamp(medalT.gold / Math.max(1, t), 0, 1)),
   };
   const score = parts.cut + parts.lines + parts.overlap + parts.speed;
@@ -6896,6 +6911,8 @@ function finish(reason) {
   wireGoalBuy(el);
   if (!RUN.paid) clickBtn('againBtn', newRun);
   if (RUN.daily) {
+    boardShow(el, RUN.daily, done ? { day: RUN.daily, score: LS.score, time: +t.toFixed(2), cut: +Math.min(1, cut).toFixed(4), parts: LS.parts, mower: RUN.mowerOverride, v: SCORE_V,
+      raw: { gold: medalT.gold, lines: +(G.stripeLen / Math.max(1, G.distance)).toFixed(4), over: +(G.wasted / Math.max(1, G.distance)).toFixed(4) } } : null);
     clickBtn('shareDaily', () => dailyShare(RUN.daily));
     clickBtn('titleBtn2', () => { $('results').classList.add('hidden'); showTitle(); });
   } else if (YARD.custom) {
@@ -8495,6 +8512,91 @@ function dailyShare(n) {
   const done = () => pop(G.mower.x, G.mower.y, txt`Copied! Paste it into a message.`, '#c6f0a8', 20);
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt('', text)); else prompt('', text);
 }
+// ---- the Daily Yard board: today's best lawns, on grass-routes.pages.dev only (not in portal copies) ----
+// Nobody types a name: the game makes one up from two word lists and a number ("Speedy Badger 27"), and the board only
+// keeps those three numbers, so it shows in English or Spanish and there's nothing rude or personal on it.
+// The server part is functions/api/daily.js. Testing on your own computer: add ?board to the address
+// (it needs the server part running, e.g. with wrangler: see the notes at the top of that file).
+const BOARD = {
+  on: !window.__PORTAL && (/(^|\.)grass-routes\.pages\.dev$/.test(location.hostname) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]board/.test(location.search))),
+  url: '/api/daily', show: isPhone ? 3 : 5, few: isPhone ? 3 : 5, last: null,     // (a phone card has less room)
+};
+// (the server checks these counts: add words only at the end of a list, and change NAMES in functions/api/daily.js too)
+const BOARD_WORDS = {
+  adj: ['Speedy', 'Happy', 'Brave', 'Clever', 'Bold', 'Cheerful', 'Friendly', 'Shiny', 'Green', 'Steady',
+    'Nimble', 'Strong', 'Jolly', 'Smart', 'Patient', 'Tireless', 'Gentle', 'Great', 'Humble', 'Wild'],
+  animal: ['Badger', 'Rabbit', 'Hedgehog', 'Fox', 'Squirrel', 'Owl', 'Robin', 'Turtle', 'Beaver', 'Otter',
+    'Duck', 'Goat', 'Pony', 'Frog', 'Mole', 'Sparrow', 'Panda', 'Koala', 'Llama', 'Penguin'],
+};
+const boardWord = (w) => DICT['name:' + w] ?? w;                 // (in lang/es.js as "name:Speedy": "Veloz")
+function boardName(n) {
+  if (!Array.isArray(n)) return '?';
+  const a = boardWord(BOARD_WORDS.adj[n[0]] || ''), b = boardWord(BOARD_WORDS.animal[n[1]] || '');
+  return (LANG === 'es' ? `${b} ${a}` : `${a} ${b}`) + ' ' + n[2];   // Spanish puts the animal first: "Tejón Veloz 27"
+}
+const boardNewName = () => [Math.floor(Math.random() * BOARD_WORDS.adj.length), Math.floor(Math.random() * BOARD_WORDS.animal.length), 1 + Math.floor(Math.random() * 99)];
+function boardMe() {
+  let me = null; try { me = JSON.parse(localStorage.getItem('lmg3d_board')); } catch (e) {}
+  if (!me || !/^[a-z0-9]{10,24}$/.test(me.id || '') || !Array.isArray(me.name)) {
+    me = { id: Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join(''), name: boardNewName(), hide: false };
+    boardKeep(me);
+  }
+  return me;
+}
+function boardKeep(me) { try { localStorage.setItem('lmg3d_board', JSON.stringify(me)); } catch (e) {} }
+async function boardCall(method, day, body) {
+  const me = boardMe();
+  const res = await fetch(BOARD.url + (method === 'POST' ? '' : `?day=${day}&player=${me.id}`), method === 'POST'
+    ? { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, player: me.id, name: me.name }) } : { method });
+  if (res.status === 503) return null;                            // the board isn't set up (yet): say nothing
+  if (!res.ok) throw new Error('board ' + res.status);
+  return res.json();
+}
+// draw the board into the results card. result = this go's numbers (a finished lawn), or null (just look)
+function boardShow(card, day, result) {
+  if (!BOARD.on || !card) return;
+  const me = boardMe();
+  card.querySelector('.lawnScore')?.insertAdjacentHTML('afterend', `<div class="board" id="dailyBoard"><h3>${txt`Today's board · Daily Yard #${day}`}</h3><div class="foot">${txt`Loading today's board…`}</div></div>`);
+  const box = card.querySelector('#dailyBoard');
+  if (!box) return;
+  const draw = (b, note) => {
+    if (!b) { box.remove(); return; }
+    // (the same score and time share a place, like the server counts it)
+    const place = b.top.map((r, i) => i); for (let i = 1; i < b.top.length; i++) if (b.top[i].score === b.top[i - 1].score && b.top[i].time === b.top[i - 1].time) place[i] = place[i - 1];
+    const rows = b.top.slice(0, BOARD.show).map((r, i) => `<li class="${r.me ? 'me' : ''}"><span class="r">${place[i] + 1}</span><span class="nm">${boardName(r.name)}</span><span class="sc">${r.score}</span><span class="tm">${r.time.toFixed(1)}s</span></li>`);
+    if (b.me && b.me.rank > BOARD.show && !me.hide)
+      rows.push(`<li class="gap">…</li><li class="me"><span class="r">${b.me.rank}</span><span class="nm">${boardName(b.me.name)}</span><span class="sc">${b.me.score}</span><span class="tm">${b.me.time.toFixed(1)}s</span></li>`);
+    const more = b.top.length > BOARD.show ? ` · <button class="link" data-bd="more">${BOARD.show === BOARD.few ? txt`Top 10` : txt`Fewer`}</button>` : '';
+    const who = me.hide
+      ? `${txt`You're not on the board.`} <button class="link" data-bd="join">${txt`Join the board`}</button>`
+      : `${txt`You're on the board as ${'<b>' + boardName(me.name) + '</b>'}`} · <button class="link" data-bd="rename">${txt`New name`}</button> · <button class="link" data-bd="leave">${txt`Leave the board`}</button>`;
+    box.innerHTML = `<h3>${txt`Today's board · Daily Yard #${day}`}</h3>
+      ${b.top.length ? `<ol>${rows.join('')}</ol>` : `<div class="foot">${txt`No one on the board yet today. Be the first!`}</div>`}
+      <div class="foot">${b.me && !me.hide ? txt`You're number ${b.me.rank} of ${b.total} today.` : b.total ? (b.total === 1 ? txt`1 player today.` : txt`${b.total} players today.`) : ''}${more}</div>
+      ${note ? `<div class="foot">${note}</div>` : ''}
+      <div class="foot">${who}</div>`;
+    box.querySelectorAll('[data-bd]').forEach(btn => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const what = btn.dataset.bd;
+      if (what === 'more') { BOARD.show = BOARD.show === BOARD.few ? 10 : BOARD.few; draw(b, note); return; }
+      if (what === 'rename') { me.name = boardNewName(); boardKeep(me); track('board-rename'); }
+      if (what === 'leave') { me.hide = true; boardKeep(me); track('board-leave'); boardCall('DELETE', day).then(r => draw(r || b, '')).catch(() => draw(b, '')); return; }
+      if (what === 'join') { me.hide = false; boardKeep(me); track('board-join'); }
+      send();
+    }));
+  };
+  const failed = () => { box.querySelector('.foot').textContent = txt`The board can't be reached right now.`; };
+  const finishNote = result ? '' : txt`Finish the lawn (95%) to get on today's board.`;
+  // post this go (or a new name) if there is one and you're on the board; otherwise just look
+  const send = () => {
+    const post = (result || BOARD.last) && !me.hide && (result || BOARD.last).day === day;
+    (post ? boardCall('POST', day, result || BOARD.last) : boardCall('GET', day))
+      .then(b => { if (post) { BOARD.last = result || BOARD.last; } draw(b, post ? '' : finishNote); })
+      .catch(failed);
+  };
+  send();
+}
+
 // a Daily Yard link someone sent you
 function dailyFromLink() {
   const m = location.hash.match(/daily=(\d+)/);
