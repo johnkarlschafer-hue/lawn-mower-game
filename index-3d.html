@@ -5075,12 +5075,12 @@ function reachable(spec, step, wantLoose) {
   // "roomy" = it fits with a little room to spare (nobody can steer through a gap that is exactly as wide as the mower)
   const state = new Uint8Array(W * H), roomyState = new Uint8Array(W * H);
   const d3 = step / 3, NEAR = [[0, 0], [d3, 0], [-d3, 0], [0, d3], [0, -d3]];
-  const test = (k, st, extra) => {
+  const test = (k, st, extra, tries) => {
     if (!st[k]) {
       const x = (k % W) * step, y = Math.floor(k / W) * step;
       MOWER.bodyRadius = body0 + extra;
       st[k] = 9;
-      for (let n = 0; n < 5; n++) {
+      for (let n = 0; n < tries; n++) {
         const px = x + NEAR[n][0], py = y + NEAR[n][1];
         if (spec === TRIMMER ? !collides(px, py) : fitsSomeWay(px, py)) { st[k] = n + 1; break; }
       }
@@ -5088,7 +5088,7 @@ function reachable(spec, step, wantLoose) {
     }
     return st[k] < 9;
   };
-  const fits = (k) => test(k, state, 0), roomy = (k) => test(k, roomyState, spec === TRIMMER ? 0 : 0.5);   // (on foot with the trimmer you squeeze through anything)
+  const fits = (k) => test(k, state, 0, 1), roomy = (k) => test(k, roomyState, spec === TRIMMER ? 0 : 1, 5);   // (on foot with the trimmer you squeeze through anything)
   // spread out from the start spot, one step at a time, through every spot with room to drive
   const seen = new Uint8Array(W * H);
   let todo = [];
