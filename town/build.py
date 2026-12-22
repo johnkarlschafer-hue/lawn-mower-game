@@ -73,6 +73,12 @@ def main():
     if not DEMO:
         for f in ('icon-192.png', 'icon-512.png', 'manifest.json'): shutil.copy(os.path.join(ROOT, f), gr)
     inject(os.path.join(gr, 'index.html'))
+    # the one change to a game: a brand-new Grass Routes business starts with the town wallet's money, not its own $15
+    page = os.path.join(gr, 'index.html'); html = open(page, encoding='utf-8').read()
+    start = "money: BIZ.startMoney,"
+    if html.count(start) != 1: sys.exit('Grass Routes newCareer() changed: update the start-money line in town/build.py')
+    html = html.replace(start, "money: window.TOWN ? TOWN.startMoney(BIZ.startMoney) : BIZ.startMoney,")
+    open(page, 'w', encoding='utf-8').write(html)
 
     for folder, repo, branch in GAMES:
         src = os.path.join(PARENT, repo)

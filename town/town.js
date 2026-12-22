@@ -51,7 +51,7 @@
         const m = (JSON.parse(v) || {}).money;
         if (typeof m !== 'number') return;
         if (k in W.seen) { const d = m - W.seen[k]; W.money += d; note(here, d, d > 0 ? 'pay' : 'bought'); }
-        else { W.money += m; note(here, m, 'start money'); }     // first save of a brand-new business
+        else if (m > W.money) { note(here, m - W.money, 'start money'); W.money = m; }   // (only if TOWN.startMoney was not used)
         W.seen[k] = m; save(); bump();
         // the saved copy always holds the wallet (the game's screen catches up the next time it opens)
         if (W.money !== m) { const c = JSON.parse(v); c.money = W.money; rawSet.call(this, k, JSON.stringify(c)); }
@@ -107,6 +107,13 @@
   window.TOWN = {
     GAMES, wallet: W, save, json, set, note,
     spend(n, game, what) { if (W.money < n) return false; W.money -= n; note(game, -n, what); save(); return true; },
+    // a brand-new business starts with the wallet's money (at least the game's own start money, n).
+    // build.py makes Grass Routes' newCareer() call this, so its money counter matches the wallet from the first visit.
+    startMoney(n) {
+      if (W.money < n) { note(here, n - W.money, 'start money'); W.money = n; }
+      if (g && g.money) W.seen[g.money] = W.money;
+      save(); return W.money;
+    },
     // keep a game's own saved money equal to the wallet after the town changed it
     syncGame(id) { const k = GAMES[id].money, c = k && json(k); if (c && typeof c.money === 'number') { c.money = W.money; set(k, JSON.stringify(c)); W.seen[k] = W.money; save(); } }
   };

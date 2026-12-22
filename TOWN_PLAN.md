@@ -97,7 +97,8 @@ Decisions (logged here, change any of them):
   ($35 a new building / $15 again; $20 a new field / $8 again, plus $3 a bale).
 - The tool shop sells Grass Routes' blade and mowers and the Leaf Me Alone blower with the one wallet. The prices
   are copied from the games: update `MOWERS` in `town/map.js` if they change.
-- A new Grass Routes business adds its $15 start money to the wallet once.
+- A new Grass Routes business starts with the wallet's money (at least its usual $15). This is the only change to a
+  game, made in the town copy by `build.py` (one line in `newCareer`); the Grass Routes repo itself is unchanged.
 - Snow Way Out shows as a locked corner (winter update). Tide and Seek is not on the map yet.
 - The games come from their working branches (Pane Relief `claude/project-thread-uleipd`, Leaf Me Alone
   `claude/project-thread-697pgj`, Bale Out `claude/project-thread-xj85cb`), listed in `town/build.py`.
