@@ -3388,6 +3388,16 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), decalMat(tex));
     m.position.set(x, y, z); m.rotation.set(rx, ry, rz); into.add(m); return m;
   };
+  // A walk-behind's handle (every part added to mg since i0) goes in a group of its own that can tip up round the
+  // foot of the handle, so the handle never pokes through a fence or a wall while the mower spins (see kidPose).
+  // Two groups: P turns, Q inside it gets the deck's stretch (see styleMower), so the handle tips up without bending.
+  // pivot and grip are (x, height) along the handle, zw how far out to the side it reaches.
+  const handleGroup = (i0, pivot, grip, zw) => {
+    const P = new THREE.Group(), Q = new THREE.Group();
+    P.position.set(pivot[0], pivot[1], 0); P.add(Q); g.add(P);
+    for (const c of mg.children.slice(i0)) { Q.add(c); c.position.x -= pivot[0]; c.position.y -= pivot[1]; }
+    g.userData.handle = { P, Q, pivot, grip, zw, k: 1 };
+  };
   // a sticker on a tilted panel (like a seat back): cx, cy = the panel's centre, tilt = how far it leans back,
   // ox, oy = where the sticker sits on the panel before it is tilted
   const tiltDecal = (tex, w, h, cx, cy, tilt, ox, oy) => {
@@ -3433,6 +3443,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     for (const z of [-12, 12]) add(new THREE.CylinderGeometry(2.4, 2.4, 7, 14), black, -26, 20, z);  // hydraulic pumps
     add(new RoundedBoxGeometry(12, 9, 28, 3, 3), red, -32, 27, 0);                       // fuel tank
     add(new THREE.CylinderGeometry(1.8, 1.8, 1.6, 16), yellow, -32, 32, 8);              // gas cap
+    const h0 = mg.children.length;                                                       // (the handle: see handleGroup)
     for (const sd of [-1, 1]) {
       barC([-28, 17, sd * 15], [-52, 42, sd * 16], 1.2, metal, mg, sh);                  // handle tubes
       barC([-54, 43, sd * 17.5], [-54, 43, sd * 9], 1.9, black, mg, sh);                 // grips
@@ -3441,6 +3452,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     barC([-50, 39, -16], [-50, 39, 16], 1.1, metal, mg, sh);                             // cross bar
     add(new RoundedBoxGeometry(2, 7, 20, 1, 0.8), darkRed, -48.5, 36.5, 0);             // control panel
     flatDecal(logo, 17, 3.8, -49.6, 36.5, 0, 0, -Math.PI / 2, 0);                         // ...with the logo facing you
+    handleGroup(h0, [-28, 17], [-54, 43], 18);
     flatDecal(logo, 22, 4.8, 12, 8.3, -R - 0.06, 0, Math.PI, 0);                          // deck, left side
     flatDecal(logo, 18, 4, -1, 8.3, R + 0.06);                                            // deck, right side (in front of the chute)
     pose = { legs: 'walk', hip: [-67, 34], hands: [-54.5, 43, 13], lean: -0.12 };
@@ -3478,6 +3490,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     arcDecal(logo, 15.95, 16.47, 3.0, 5.9, -Math.PI / 2, 12 / 16.2 / k);  // back, where you can see it while you mow
   }
   // handle: two bent tubes up from the back of the deck, the grip, and the safety bar you hold down
+  const h0 = mg.children.length;
   for (const sd of [-1, 1]) {
     const path = new THREE.CatmullRomCurve3([V3(-11, 8, sd * 9.5), V3(-16, 12, sd * 10.6), V3(-26, 28, sd * 11), V3(-34, 44, sd * 11.4)]);
     const tube = new THREE.Mesh(new THREE.TubeGeometry(path, 24, 1.05, 10), metal); tube.castShadow = sh; mg.add(tube);
@@ -3487,6 +3500,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   const bailM = new THREE.Mesh(new THREE.TubeGeometry(bail, 20, 0.6, 8), red); bailM.castShadow = sh; mg.add(bailM);   // safety bar
   barC([-27, 30, 11.2], [-24, 32, 13], 0.5, black, mg, sh);                                  // pull-cord handle
   add(new THREE.CapsuleGeometry(0.8, 2.6, 4, 8), black, -24, 32.5, 13.6).rotation.z = Math.PI / 2;
+  handleGroup(h0, [-11, 8], [-34, 44], 12.5);
     pose = { legs: 'walk', hip: [-47, 34], hands: [-34.5, 44, 9], lean: -0.12 };
   } else if (type === 'tractor') {
     // ---- riding lawn tractor: steering wheel, hood in front, seat over the back wheels ----
@@ -4890,6 +4904,8 @@ function styleMower(mw, model = mowerMesh) {
     const k = mw.deck / 20;
     model.userData.mower.scale.set(k, 1, k);
     model.userData.worker.position.x = -34 * (k - 1);
+    const h = model.userData.handle;
+    if (h) { h.k = k; h.Q.scale.set(k, 1, k); h.P.position.x = h.pivot[0] * k; }
   }
 }
 
@@ -5147,91 +5163,193 @@ function crewTick(dt) {
     if (v === 3) { G.trimCount++; k.cut++; } else { G.cutCount++; k.tidy++; }
     trimCell(col, row);
   }
+  stepLegs(crewMesh, Math.hypot(k.x - (crewMesh.userData.lx ?? k.x), k.y - (crewMesh.userData.ly ?? k.y)));
+  crewMesh.userData.lx = k.x; crewMesh.userData.ly = k.y;
   placeModel(crewMesh, k.x, k.y, k.rot);
+}
+// legs that take steps as someone walks `moved` units this frame (the helper with the trimmer, the ghost)
+function stepLegs(mesh, moved) {
+  const ud = mesh.userData;
+  if (!ud.legs || !ud.legs.length) return;
+  const on = moved > 0.1 && moved < 30;
+  if (on) ud.walkPh = (ud.walkPh || 0) + moved;
+  const ph = (ud.walkPh || 0) * 0.12, sw = on ? Math.sin(ph) * 0.45 : 0;
+  ud.legs[0].rotation.z = sw; ud.legs[1].rotation.z = -sw;
+  if (ud.knees && ud.knees.length) {
+    ud.knees[0].rotation.z = on ? -Math.max(0, Math.cos(ph)) * 0.75 : 0;
+    ud.knees[1].rotation.z = on ? -Math.max(0, -Math.cos(ph)) * 0.75 : 0;
+  }
+  if (ud.worker) ud.worker.position.y = on ? Math.abs(Math.cos(ph)) * 1.1 : 0;
 }
 
 // ---- the one-handed spin ----
 // At the end of a stripe you drive nose-first up to the fence and spin the mower round on the spot. The kid can't
-// swing out through the fence with the handle, so he does what you do with a real push mower: he steps to the side,
-// leans in with one hand out to the mower while it spins, and falls in behind it again as it pulls away.
+// swing out through the fence with the handle, so he does what you do with a real push mower: he stays where he is
+// (or steps to the side), leans in with one hand on the handle while the mower turns under it, tips the handle up
+// if it would hit the fence, and falls in behind it again as it pulls away.
 // Only how it looks: the mower itself always turns freely.
-const KIDSTEP = { margin: 8, step: 0.1, rate: 4.5, sideGap: 14, lean: 0.45 };
+//   d = where he stands, as an angle round the mower: 0 = right behind the handle, about ±1.6 = beside the deck,
+//   ±PI = in front of it. He only moves through spots that are clear, so he doesn't walk through a fence, a wall,
+//   a tree or a flower bed: if the way back behind the handle is blocked, he waits beside the mower until there's room.
+const KIDSTEP = { room: 18, maxD: 1.9, rate: 4.5, sideGap: 14, lean: 0.45, raiseMax: 1.05, raiseUp: 9, raiseDown: 2.5 };
 const _bv = new THREE.Vector3(), _by = new THREE.Vector3(0, 1, 0);
 function setBone(b, ax, ay, az, bx, by, bz) {
   _bv.set(bx - ax, by - ay, bz - az);
   const len = Math.max(0.01, _bv.length());
   b.position.set(ax, ay, az); b.quaternion.setFromUnitVectors(_by, _bv.divideScalar(len)); b.scale.set(1, len, 1);
 }
+// how far a spot on the ground is into something the handle can't go through (0 = clear). It passes over flower
+// beds, pools and courts, but not fences, walls, tree trunks, sheds, cars…
+function handleDepth(x, y) {
+  const g = 4;                                                              // (the fence stands 3 in from the edge)
+  let d = Math.max(0, g - x, g - y, x - (YARD_W - g), y - (YARD_H - g));
+  const inside = (r) => inRect(x, y, r) ? 1 + Math.min(x - r.x, r.x + r.w - x, y - r.y, r.y + r.h - y) : 0;
+  d = Math.max(d, inside(YARD.house));
+  for (const t of YARD.trees) d = Math.max(d, t.r * 0.45 + 2 - Math.hypot(x - t.x, y - t.y));   // (only the trunk: the crown is up above)
+  for (const q of YARD.props || []) {
+    if (q.kind === 'pool' || q.kind === 'court' || q.kind === 'grave' || q.kind === 'cat' || q.kind === 'katydid') continue;
+    if (q.kind === 'swing') { for (const [lx, ly] of swingLegs(q)) d = Math.max(d, 3 - Math.hypot(x - lx, y - ly)); continue; }
+    d = Math.max(d, inside(q));
+  }
+  return d;
+}
 function kidPose(mesh, dt) {
   const ud = mesh.userData, K = ud.kid, w = ud.worker;
   if (!K || !w) return;
-  const mw = activeMower(), m = G.mower;
+  const mw = activeMower(), m = G.mower, H = ud.handle;
   const bx = mw.shape !== 'walkpro' ? -34 * (mw.deck / 20 - 1) : 0;        // (styleMower moves the worker back for a wider deck)
   const back = -(K.hx + bx), sideR = MOWER.bodyRadius + KIDSTEP.sideGap;   // how far behind the mower he walks; how far out he stands beside it
-  const st = K.st || (K.st = { d: 0, rot: m.rot, walk: 0, x: null, y: null, pref: 1 });
+  const st = K.st || (K.st = { d: 0, rot: m.rot, mx: m.x, my: m.y, walk: 0, x: null, y: null, raise: 0 });
   const beta = m.rot + Math.PI;                                             // "behind the mower", as a direction in the yard
-  // d = how far round from "behind" he stands (0 = behind, about 1 = beside the deck); the further round, the closer in
+  // the further round from "behind" he stands, the closer in
   const radius = (d) => { const u = Math.min(1, Math.abs(d)); return back - (back - sideR) * u * u * (3 - 2 * u); };
+  const spotX = (d) => m.x + Math.cos(beta + d) * radius(d), spotY = (d) => m.y + Math.sin(beta + d) * radius(d);
+  // is the way round the mower from d, going dir (+1 or -1) for len, clear all the way?
+  const clearWay = (d, dir, len) => { for (let t = 0.05; t < len; t += 0.05) if (!ok(wrapAngle(d + dir * t))) return false; return true; };
   const ok = (d) => {
-    const R = radius(d), x = m.x + Math.cos(beta + d) * R, y = m.y + Math.sin(beta + d) * R, g = KIDSTEP.margin;
-    return x >= g && x <= YARD_W - g && y >= g && y <= YARD_H - g && !obstacleHit(x, y, KID.r * 0.8);   // not through the fence, the house, a tree or a flower bed
+    const x = spotX(d), y = spotY(d), g = KIDSTEP.room;                    // (room for his feet and elbows, not just his middle)
+    if (x < g || x > YARD_W - g || y < g || y > YARD_H - g || obstacleHit(x, y, g)) return false;
+    for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < 6 + p.R) return false;   // don't step on the dog either
+    return true;
   };
-  let target = 0;
-  if (!ok(0)) {
-    // no room behind: the nearest spot round the side that is inside the fence. He keeps to the side he's on;
-    // starting out, that's the side the handle is swinging away from (so he stays put and the mower turns).
-    let dr = m.rot - st.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
-    const pref = Math.abs(st.d) > 0.05 ? Math.sign(st.d) : dr ? -Math.sign(dr) : st.pref;
-    let kp = 0, ko = 0;
-    for (let k = 1; k <= 31 && !(kp && ko); k++) {
-      if (!kp && ok(pref * k * KIDSTEP.step)) kp = k;
-      if (!ko && ok(-pref * k * KIDSTEP.step)) ko = k;
+  // 1. the mower turns under his hands: he stays where he is in the yard (a new go, or a jump: start again behind it)
+  const dr = wrapAngle(m.rot - st.rot), jumped = Math.abs(dr) > 1 || Math.hypot(m.x - st.mx, m.y - st.my) > 40;
+  st.rot = m.rot; st.mx = m.x; st.my = m.y;
+  let d = jumped ? 0 : wrapAngle(st.d - dr);
+  const step = KIDSTEP.rate * dt;
+  if (ok(d)) {
+    // 2. head back behind the handle, as far as he can go without walking through anything. If the mower has spun
+    //    round so far that he's ended up in front of it, he gets out of the way: back round the side he came from, or
+    //    on round the front to the other side, whichever way is clear (the shorter one if both are)
+    const sd = -Math.sign(d) || 1, far = Math.abs(d);
+    let dir = far < 1e-4 ? 0 : sd;
+    if (far > KIDSTEP.maxD) {
+      const back = clearWay(d, sd, far - KIDSTEP.maxD), round = clearWay(d, -sd, (Math.PI - far) + (Math.PI - KIDSTEP.maxD));
+      if (!back && round) dir = -sd;
     }
-    target = kp && (!ko || kp <= ko + 6) ? pref * kp * KIDSTEP.step : ko ? -pref * ko * KIDSTEP.step : 0;
-    st.pref = pref;
+    let left = dir ? Math.min(step, dir === sd ? far : 2 * Math.PI - far) : 0;
+    while (left > 1e-4) {
+      const s = Math.min(0.04, left), nd = wrapAngle(d + dir * s);
+      if (!ok(nd)) break;
+      d = nd; left -= s;
+    }
+  } else {
+    // 3. he's in the way of something (the mower moved him into it): to the nearest clear spot round the mower
+    let to = null;
+    for (let k = 1; k <= 63 && to === null; k++) for (const sg of [Math.sign(d) || 1, -(Math.sign(d) || 1)]) {
+      if (ok(wrapAngle(d + sg * k * 0.05))) { to = sg * k * 0.05; break; }
+    }
+    if (to !== null) d = wrapAngle(d + clamp(to, -step * 2, step * 2));
   }
-  st.rot = m.rot;
-  st.d += clamp(target - st.d, -KIDSTEP.rate * dt, KIDSTEP.rate * dt);
-  const d = st.d, u = clamp((Math.abs(d) - 0.06) / 0.4, 0, 1), e = u * u * (3 - 2 * u);   // 0 = both hands on the handle … 1 = fully stepped aside
+  st.d = d;
+  const u = clamp((Math.abs(d) - 0.06) / 0.4, 0, 1), e = u * u * (3 - 2 * u);   // 0 = both hands on the handle … 1 = fully stepped aside
   const R = radius(d), Px = -R * Math.cos(d), Pz = -R * Math.sin(d);       // where he stands, in the mower's own directions
-  const Tx = -(MOWER.bodyRadius + 8), Ty = 26;                               // the foot of the handle: where the free hand reaches
+
+  // the handle tips up (round its foot) if it would poke through something; it comes down again once there's room.
+  // Right up against a fence it can go a little past upright, over the engine, so the grip ends clear the fence too.
+  let raise = 0;
+  if (H) {
+    const k = H.k, ax = H.pivot[0] * k, ay = H.pivot[1], vx = (H.grip[0] - H.pivot[0]) * k, vy = H.grip[1] - H.pivot[1];
+    const c = Math.cos(m.rot), s = Math.sin(m.rot);
+    // how far the handle is into things, tipped up by a (tipping up turns it towards upright)
+    const blocked = (a, rot) => {
+      const ca = Math.cos(a), sa = Math.sin(a), cr = Math.cos(rot), sr = Math.sin(rot);
+      let n = 0;
+      for (let t = 0.35; t <= 1.001; t += 0.13) {
+        const lx = ax + (vx * ca + vy * sa) * t, zw = H.zw * k * (0.8 + 0.2 * t);   // (the tubes spread out a little towards the grip)
+        for (const lz of [-zw, zw]) n += handleDepth(m.x + lx * cr - lz * sr, m.y + lx * sr + lz * cr);
+      }
+      return n;
+    };
+    // how far up it has to go, now and a moment from now turning either way (so it starts lifting a little early).
+    // If it can't get clear (say it's driving right along a fence), only as far as tipping it up actually helps.
+    const need = (rot) => {
+      let best = 0, least = blocked(0, rot);
+      for (let a = 0.05; least > 0 && a <= KIDSTEP.raiseMax + 1e-6; a += 0.05) { const n = blocked(a, rot); if (n < least - 0.5) { least = n; best = a; } }
+      return best;
+    };
+    const now = need(m.rot), soon = Math.max(now, need(m.rot + 0.2), need(m.rot - 0.2));
+    st.raise = st.raise < soon ? Math.min(soon, st.raise + KIDSTEP.raiseUp * dt) : Math.max(soon, st.raise - KIDSTEP.raiseDown * dt);
+    st.raise = Math.max(st.raise, now);
+    raise = st.raise;
+    H.P.rotation.z = -raise;
+    H.P.position.y = H.pivot[1] + ud.mower.position.y;                       // (it shakes with the engine like the rest)
+  }
+  // a tipped-up handle is held with one hand from the side, even if there was room to stay behind it
+  const eh = Math.max(e, clamp(raise / 0.25, 0, 1));
+  // where the free hand reaches: halfway up the handle tube on his side (wherever the handle is)
+  let Tx = -(MOWER.bodyRadius + 8), Ty = 26, Tz = 0;
+  if (H) {
+    const k = H.k, ca = Math.cos(raise), sa = Math.sin(raise), vx = (H.grip[0] - H.pivot[0]) * k, vy = H.grip[1] - H.pivot[1];
+    Tx = H.pivot[0] * k + (vx * ca + vy * sa) * 0.62; Ty = H.pivot[1] + (-vx * sa + vy * ca) * 0.62;
+    Tz = (Pz < 0 ? -1 : 1) * H.zw * 0.75 * k;
+  }
   // turn to face the mower, and stand so that his hips (not the middle of the mower) are the point he turns about
-  const psi = e * Math.atan2(Pz, Tx - Px), cs = Math.cos(psi), sn = Math.sin(psi);
+  const psi = eh * Math.atan2(Pz - Tz * 0.5, Tx - Px), cs = Math.cos(psi), sn = Math.sin(psi);
   w.rotation.y = psi;
   w.position.x = Px - K.hx * cs; w.position.z = Pz + K.hx * sn;
-  const lean = KIDSTEP.lean * e;
+  const lean = KIDSTEP.lean * eh;
   K.upper.rotation.z = -lean;
-  K.fixed.visible = e === 0; K.dyn.visible = e > 0;
-  if (e > 0) {
+  K.fixed.visible = eh === 0; K.dyn.visible = eh > 0;
+  if (eh > 0) {
     // the hand's target, seen from his own leaning body
-    const dx = Tx - w.position.x, dz = -w.position.z;
+    const dx = Tx - w.position.x, dz = Tz - w.position.z;
     const vx = dx * cs - dz * sn - K.hx, vy = Ty - K.hy, vz = dx * sn + dz * cs;
     const cl = Math.cos(lean), sl = Math.sin(lean), tx = vx * cl - vy * sl, ty = vx * sl + vy * cl, tz = vz;
-    const near = d > 0 ? 1 : -1;
+    const near = tz > 0 ? 1 : -1;                                            // the arm on the mower's side reaches
     for (const a of K.arms) {
       const sx = 2, sy = 22, sz = a.s * 8.6;                                 // shoulder
       let hx2, hy2, hz2;
-      if (a.s === near) {                                                    // this arm stretches out to the mower…
+      if (a.s === near) {                                                    // this arm stretches out to the handle…
         const lx = tx - sx, ly = ty - sy, lz = tz - sz, L = Math.max(0.01, Math.hypot(lx, ly, lz)), k = Math.min(1, K.reach / L);
         hx2 = sx + lx * k; hy2 = sy + ly * k; hz2 = sz + lz * k;
       } else { hx2 = sx + 2.5; hy2 = sy - 19; hz2 = sz + a.s * 2.5; }        // …the other hangs by his side
-      const Hx = K.hand[0] + (hx2 - K.hand[0]) * e, Hy = K.hand[1] + (hy2 - K.hand[1]) * e, Hz = a.s * K.hand[2] + (hz2 - a.s * K.hand[2]) * e;
-      const bend = 1 - 0.7 * e;
+      const Hx = K.hand[0] + (hx2 - K.hand[0]) * eh, Hy = K.hand[1] + (hy2 - K.hand[1]) * eh, Hz = a.s * K.hand[2] + (hz2 - a.s * K.hand[2]) * eh;
+      const bend = 1 - 0.7 * eh;
       const Ex = (sx + Hx) / 2 - 1.5 * bend, Ey = (sy + Hy) / 2 - 4.5 * bend, Ez = (sz + Hz) / 2 + a.s * 1.6 * bend;
       setBone(a.b1, sx, sy, sz, Ex, Ey, Ez); setBone(a.b2, Ex, Ey, Ez, Hx, Hy, Hz);
       a.jE.position.set(Ex, Ey, Ez); a.hand.position.set(Hx, Hy, Hz);
     }
   }
-  // his feet step as he moves round the mower (otherwise he'd seem to float)
+  // his feet: he takes steps whenever he moves over the ground (also when he walks round the mower as it spins on
+  // the spot, or steps aside), so he never slides along. Sideways, he shuffles: his feet go apart and together.
   const kx = m.x + Math.cos(beta + d) * R, ky = m.y + Math.sin(beta + d) * R;
-  const stepped = st.x === null ? 0 : Math.hypot(kx - st.x, ky - st.y);
+  const mx = st.x === null ? 0 : kx - st.x, my = st.y === null ? 0 : ky - st.y, moved = Math.hypot(mx, my);
   st.x = kx; st.y = ky;
-  if (e > 0 && stepped > 0.02 && stepped < 30) {
-    st.walk += stepped;
-    const ph = st.walk * 0.22;
-    ud.legs[0].rotation.z = Math.sin(ph) * 0.35; ud.legs[1].rotation.z = -Math.sin(ph) * 0.35;
-    ud.knees[0].rotation.z = -Math.max(0, Math.cos(ph)) * 0.6; ud.knees[1].rotation.z = -Math.max(0, -Math.cos(ph)) * 0.6;
-    w.position.y = Math.abs(Math.cos(ph)) * 0.9;
+  const L0 = ud.legs[0], L1 = ud.legs[1];
+  if (moved > 0.04 && moved < 30 && dt > 0) {
+    const face = m.rot - psi, fw = (mx * Math.cos(face) + my * Math.sin(face)) / moved;   // 1 = walking forward, 0 = sideways
+    st.walk += moved * (fw < -0.3 ? -1 : 1);
+    const ph = st.walk * 0.12, amp = clamp(moved / dt / 40, 0, 1), side = Math.sqrt(Math.max(0, 1 - fw * fw));
+    const swing = Math.sin(ph) * 0.45 * amp * Math.max(0.35, Math.abs(fw));
+    L0.rotation.z = swing; L1.rotation.z = -swing;
+    const spread = Math.abs(Math.sin(ph)) * 0.28 * amp * side;
+    L0.rotation.x = -Math.sign(L0.position.z || 1) * spread; L1.rotation.x = -Math.sign(L1.position.z || -1) * spread;
+    ud.knees[0].rotation.z = -Math.max(0, Math.cos(ph)) * 0.75 * amp; ud.knees[1].rotation.z = -Math.max(0, -Math.cos(ph)) * 0.75 * amp;
+    w.position.y = Math.abs(Math.cos(ph)) * 1.1 * amp;
+  } else {
+    L0.rotation.set(0, 0, 0); L1.rotation.set(0, 0, 0);
+    ud.knees[0].rotation.z = 0; ud.knees[1].rotation.z = 0; w.position.y = 0;
   }
 }
 function placeModel(obj, x, y, rot) {
@@ -6250,6 +6368,8 @@ function updateGhost() {
   const a = d[G.ghostIndex], b = d[G.ghostIndex + 1];
   const f = b[0] > a[0] ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 0;
   const gx = a[1] + (b[1] - a[1]) * f, gy = a[2] + (b[2] - a[2]) * f;
+  stepLegs(ghostMesh, Math.hypot(gx - (ghostMesh.userData.lx ?? gx), gy - (ghostMesh.userData.ly ?? gy)));   // (the ghost walks too)
+  ghostMesh.userData.lx = gx; ghostMesh.userData.ly = gy;
   placeModel(ghostMesh, gx, gy, a[3] + wrapAngle(b[3] - a[3]) * f);
   // how much the ghost had cut at this moment (older ghosts didn't record this)
   if (a[4] !== undefined && b[4] !== undefined) G.ghostCut = a[4] + (b[4] - a[4]) * f;
@@ -7360,7 +7480,8 @@ function watchUpdate(dt) {
   placeModel(mowerMesh, m.x, m.y, m.rot);
   const ud = mowerMesh.userData;
   G.walk += moved;
-  if (ud.type === 'walk') { const sw = Math.sin(G.walk * 0.12) * 0.45; ud.legs[0].rotation.z = sw; ud.legs[1].rotation.z = -sw; }
+  if (ud.kid) kidPose(mowerMesh, dt * HELP.watchSpeed);                   // (he walks, steps aside and spins the mower just like you)
+  else if (ud.type === 'walk') { const sw = Math.sin(G.walk * 0.12) * 0.45; ud.legs[0].rotation.z = sw; ud.legs[1].rotation.z = -sw; }
   SFX.engine(true, 1, cutNow);
   updateHud();
   if (G.watchI >= w.path.length - 1) endWatch();
