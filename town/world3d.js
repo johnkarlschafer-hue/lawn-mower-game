@@ -244,6 +244,39 @@ function twSignTex(lines, bg, fg, w = 512, h = 160) {
   return t;
 }
 
+// Turn each tall thing into one see-through-able piece, in the same shape Grass Routes uses for its own
+// (fadeables: { group, mats, box }): glue its parts, give it its own paint, and hang its signs on it.
+function twTall(P, tall, signs) {
+  P.updateMatrixWorld(true);
+  const boxes = tall.map(g => new THREE.Box3().setFromObject(g));
+  for (const s of signs) {
+    const at = s.getWorldPosition(new THREE.Vector3());
+    const i = boxes.findIndex(b => b.clone().expandByScalar(14).containsPoint(new THREE.Vector3(at.x, Math.min(at.y, b.max.y), at.z)));
+    if (i >= 0) tall[i].attach(s);
+  }
+  TW.tall = tall.map(g => {
+    twGlue(g);
+    const own = new Map();
+    g.traverse(o => {
+      if (!o.isMesh || Array.isArray(o.material)) return;
+      let m = own.get(o.material);
+      if (!m) {
+        m = o.material.clone();                               // (clone() leaves the shader extras behind)
+        m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey;
+        own.set(o.material, m);
+      }
+      o.material = m;
+    });
+    g.userData.live = true;                                   // the town-wide gluing leaves it alone
+    return { group: g, mats: [...own.values()], box: new THREE.Box3().setFromObject(g) };
+  });
+}
+// see-through for anything in the town that is in the way: the same rule as in the yards
+function twFade(dt) {
+  const yard = fadeables.splice(0, fadeables.length, ...TW.tall);
+  updateFading(dt);
+  fadeables.splice(0, fadeables.length, ...yard);
+}
 function buildTown() {
   if (TW.group) return;
   const P = TW.group = new THREE.Group();
@@ -277,19 +310,28 @@ function buildTown() {
     }
   }
 
+  // Everything tall (houses, trees, the silo) is kept as its own piece, so it can turn see-through
+  // when it stands between the camera and you. The small things are all glued together further down.
+  const tall = [], signs = [];
+  const own = (build) => {
+    const n = P.children.length; build();
+    const added = P.children.slice(n), g = new THREE.Group();
+    P.add(g); for (const o of added) g.add(o);
+    tall.push(g); return g;
+  };
   // a house you cannot drive through; face = 's' (door to the south) or 'n'
   const house = (x, z, w, h, look, face = 's') => {
-    if (face === 's') buildHouse({ x, y: z, w, h }, { ...look, parent: P });
-    else {
+    own(() => {
+      if (face === 's') return buildHouse({ x, y: z, w, h }, { ...look, parent: P });
       const holder = new THREE.Group(); holder.position.set(x + w / 2, 0, z + h / 2); holder.rotation.y = Math.PI; P.add(holder);
       buildHouse({ x: -w / 2, y: -h / 2, w, h }, { ...look, parent: holder });
-    }
+    });
     block(x - 4, z - 4, w + 8, h + 8);
   };
-  const tree = (x, z, r, autumn) => { const keep = AUTUMN; AUTUMN = autumn ? 1 : 0; buildTree(x, z, r, rnd, false, false, P); AUTUMN = keep; round(x, z, 9); };
+  const tree = (x, z, r, autumn) => { const keep = AUTUMN; AUTUMN = autumn ? 1 : 0; own(() => buildTree(x, z, r, rnd, false, false, P)); AUTUMN = keep; round(x, z, 9); };
   const board = (lines, x, y, z, w, h, bg = '#f6eed6', fg = '#2a2a33', rotY = 0) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: twSignTex(lines, bg, fg), roughness: 0.8, side: THREE.DoubleSide }));
-    m.position.set(x, y, z); m.rotation.y = rotY; m.userData.live = true; P.add(m); return m;
+    m.position.set(x, y, z); m.rotation.y = rotY; m.userData.live = true; P.add(m); signs.push(m); return m;
   };
 
   // ---- Maple Lane: the lawns (Grass Routes) and the yard full of leaves (Leaf Me Alone) ----
@@ -329,7 +371,7 @@ function buildTown() {
     pond.rotation.x = -Math.PI / 2; pond.position.set(300, 0.15, 330); pond.receiveShadow = true; P.add(pond);
     const snow = new THREE.Mesh(new THREE.CircleGeometry(210, 40), mat(0xf2f5f7, { roughness: 1 }));
     snow.rotation.x = -Math.PI / 2; snow.position.set(300, 0.05, 330); snow.receiveShadow = true; P.add(snow);
-    for (const [x, z, r] of [[140, 200, 30], [460, 180, 26], [120, 420, 24], [330, 130, 34]]) { buildPine(x, z, r, P, false, false); round(x, z, 10); }
+    for (const [x, z, r] of [[140, 200, 30], [460, 180, 26], [120, 420, 24], [330, 130, 34]]) { own(() => buildPine(x, z, r, P, false, false)); round(x, z, 10); }
     TW.blocks.push({ x: 215, y: 245, w: 170, h: 170 });
   }
 
@@ -350,7 +392,7 @@ function buildTown() {
   house(1890, 1400, 240, 150, { wall: '#ecd3ae', roof: '#8a4b3a', door: 120, chimney: [200, 110] }, 'n');
   board([txt`BAKERY`], 2010, 112, 1397.5, 150, 34, '#a8457a', '#fff6e8', Math.PI);
   {
-    const d = new THREE.Group(); d.position.set(2010, 196, 1475); d.rotation.y = Math.PI; P.add(d);
+    const d = new THREE.Group(); d.position.set(2010, 196, 1475); d.rotation.y = Math.PI; P.add(d); signs.push(d);
     const ring = addMesh(new THREE.TorusGeometry(30, 14, 14, 30), mat(0xd9a05b, { roughness: 0.7 }), 0, 0, 0, d);
     const ice = addMesh(new THREE.TorusGeometry(30, 14.6, 14, 30, Math.PI * 2), mat(0xf07aa8, { roughness: 0.4 }), 0, 0, 2.6, d); ice.scale.set(1, 1, 0.82);
     ring.castShadow = ice.castShadow = true;
@@ -403,9 +445,11 @@ function buildTown() {
     g.fillStyle = '#d9c36a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#c9b257'; for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 7, 64);
     flat(900, 620, addClouds(new THREE.MeshStandardMaterial({ map: texFrom(field, [14, 1]), roughness: 1, envMapIntensity: ENV })), 3050, 830, 0.12);
     house(2800, 950, 260, 190, { wall: '#9b2d25', roof: '#3f4247', garages: [[85, 90]], door: 215, wallH: 140 });
-    const silo = addMesh(new THREE.CylinderGeometry(44, 44, 250, 24), mat(0xc9ccd0, { roughness: 0.35, metalness: 0.6 }), 3120, 125, 1010, P);
-    addMesh(new THREE.SphereGeometry(44, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x9aa1a8, { roughness: 0.35, metalness: 0.6 }), 3120, 250, 1010, P);
-    silo.castShadow = true; round(3120, 1010, 46);
+    own(() => {
+      addMesh(new THREE.CylinderGeometry(44, 44, 250, 24), mat(0xc9ccd0, { roughness: 0.35, metalness: 0.6 }), 3120, 125, 1010, P).castShadow = true;
+      addMesh(new THREE.SphereGeometry(44, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x9aa1a8, { roughness: 0.35, metalness: 0.6 }), 3120, 250, 1010, P);
+    });
+    round(3120, 1010, 46);
     const hay = mat(0xd8b54a, { roughness: 1 });
     for (const [x, z, a] of [[2760, 760, 0.3], [2900, 640, 1.2], [3060, 780, 0.1], [3220, 620, 0.8], [3340, 840, 1.5], [3180, 900, 0.4], [2700, 580, 1], [3400, 560, 0.2]]) {
       const b = addMesh(new THREE.CylinderGeometry(24, 24, 44, 18), hay, x, 24, z, P); b.rotation.z = Math.PI / 2; b.rotation.y = a; round(x, z, 26);
@@ -419,7 +463,7 @@ function buildTown() {
   for (let k = 0; k < 26; k++) {
     const a = k / 26 * Math.PI * 2, x = TW.w / 2 + Math.cos(a) * (TW.w / 2 + 160 + rnd() * 200), z = Math.min(2150, 1100 + Math.sin(a) * (1300 + rnd() * 200));
     if (z > 2150 || TW_ROADS.some(r => x > r.x - 60 && x < r.x + r.w + 60 && z > r.z - 60 && z < r.z + r.h + 60)) continue;
-    buildTree(x, z, 30 + rnd() * 16, rnd, false, false, P);
+    own(() => buildTree(x, z, 30 + rnd() * 16, rnd, false, false, P));
   }
 
   // ---- every job: a ring painted on the road where you stop, and its name floating above ----
@@ -432,6 +476,7 @@ function buildTown() {
     sp.userData.live = true; P.add(sp); s.sprite = sp; s.ring = ring;
   }
 
+  twTall(P, tall, signs);
   twGlue(P);
   // Dad's pickup: the one you drive
   const tg = TW.truckG = new THREE.Group(), inner = new THREE.Group();
@@ -538,12 +583,13 @@ function townUpdate(dt) {
   TW.truckG.position.y = Math.abs(t.v) > 10 ? Math.sin(performance.now() / 60) * (road ? 0.15 : 0.6) : 0;
   SFX.engine(TW.drove && !twCardOpen() && !TW.frame, Math.min(1, Math.abs(t.v) / TRUCK.speed), 0, false);
   townSun(false);
+  twFade(dt);
   // which job are you parked at?
   let near = null;
   for (const s of TW_SITES) {
     const d = Math.hypot(s.x - t.x, s.z - t.z);
     if (d < 150 && (!near || d < near.d)) near = { s, d };
-    s.sprite.position.y = 215 + Math.sin(performance.now() / 500 + s.x) * 6; s.sprite.visible = d > 300;
+    s.sprite.position.y = 215 + Math.sin(performance.now() / 500 + s.x) * 6; s.sprite.visible = d > 520;                        // (close up it would cover the view)
     s.ring.material.opacity = d < 150 ? 1 : 0.6 + 0.25 * Math.sin(performance.now() / 300);
   }
   const ns = near ? near.s : null;
@@ -684,9 +730,9 @@ $('twFs').addEventListener('click', () => { toggleFullscreen(); setTimeout(() =>
 const LEAF = {
   count: 300, doneAt: 0.92, blowerPrice: 40, medalBonus: { gold: 10, silver: 5, bronze: 0 },
   walk: 118, back: 70, turn: 3.3, body: 8,                 // the worker on foot
-  blower: { range: 180, halfAngle: 0.8, power: 1750, nozzle: 30, spread: 0.1, edge: 0.8, gather: 0.5 },
+  blower: { range: 210, halfAngle: 0.7, power: 950, nozzle: 14, spread: 0, edge: 0.8, gather: 0.9, aim: 0.85, face: 0.6, hop: 160 },
   rake: { reach: 28, half: 31, depth: 16, funnel: 4 },
-  leaf: { radius: 5, drag: 3.3, bounce: 0.35, flutter: 0.9, gap: 9, fence: 18, slip: 520 },
+  leaf: { radius: 5, drag: 3.3, bounce: 0.35, flutter: 0.9, gap: 9, fence: 22, slip: 520 },
   gust: { every: [24, 40], secs: 2.2, push: 130 }          // now and then the wind scatters the loose leaves
 };
 const LEAF_COLS = [0xd9a521, 0xe0782a, 0xc8452a, 0xb8862e, 0x9a6a2a, 0xe8b93a];
@@ -726,7 +772,7 @@ const leafOpen = (i, c = leafCareer()) => i <= 0 || c.done.includes(LEAF_YARDS[i
 const leafBest = (id, tool) => { const b = twJson('leaf3d_best_' + id); return b && b[tool] ? b[tool] : null; };
 function leafMedals(y, tool) {
   // generous on purpose (finishing always earns bronze); to be tuned once John has played
-  const area = (y.w || 640) * (y.h || 448), gold = Math.round(tool === 'blower' ? 60 + area / 2600 : 110 + area / 1500);
+  const area = (y.w || 640) * (y.h || 448), gold = Math.round(150 + area / 1200);                       // the same for rake and blower
   return { gold, silver: Math.round(gold * 1.5) };
 }
 // the leaf game on its own: no town, so its list of customers is the menu (over a view of the last yard)
@@ -750,7 +796,7 @@ function leafCard() {
     return `<div class="row"><div class="nm">${twEsc(y.name)}<small>${open ? (best ? `<i class="medal" style="background:${medalCol[medal]}"></i>${txt`best ${Math.round(best)}s`}` : c.done.includes(d.id) ? txt`cleared` : txt`the leaves are waiting`) : txt`clear the yard before first`}</small></div>
       <div class="pr">$${d.pay}</div>${open ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
   }).join('');
-  const el = twCard(`<h1>Leaf Me Alone</h1><p>${tool === 'blower' ? txt`The blower blows where you face. It rests while you face away from the tarp, so you can walk round behind the leaves.`
+  const el = twCard(`<h1>Leaf Me Alone</h1><p>${tool === 'blower' ? txt`Get behind the leaves and point at the tarp: that is when the blower runs, and the leaves head for it.`
       : txt`The rake trails behind you. Walk through the leaves and on across the blue tarp to drop them there.`}</p>${rows}
     <div class="btns">${c.owned.includes('blower') ? `<button data-tool>${tool === 'blower' ? txt`Use the rake instead` : txt`Use the leaf blower`}</button>`
       : `<button data-buyb ${twMoney() < LEAF.blowerPrice ? 'disabled' : ''}>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>`}</div>`);
@@ -822,7 +868,11 @@ class Leaf3Sim {
         if (along > cosHalf || close) {
           const edge = close ? 1 : B.edge + (1 - B.edge) * (along - cosHalf) / (1 - cosHalf), f = B.power * (1 - d / range) * edge * light[i];
           const side = close ? 0 : (dy * c - dx * s) / d * B.gather;
-          ax += (c * (1 - B.spread) + dx / d * B.spread + s * side) * f; ay += (s * (1 - B.spread) + dy / d * B.spread - c * side) * f;
+          let ux = c * (1 - B.spread) + dx / d * B.spread + s * side, uy = s * (1 - B.spread) + dy / d * B.spread - c * side;
+          // helping hand: when you blow roughly towards the tarp, each leaf leans its way there
+          const hx = tcx - x[i], hy = tcy - y[i], hd = Math.sqrt(hx * hx + hy * hy) || 1, lean = B.aim * Math.max(0, (c * hx + s * hy) / hd);
+          ux += (hx / hd - ux) * lean; uy += (hy / hd - uy) * lean;
+          ax += ux * f; ay += uy * f;
         }
       }
       if (windy) { const w = light[i] * (0.8 + 0.2 * Math.sin(phase[i] + time * 6)); ax += wx * w; ay += wy * w; }
@@ -842,6 +892,11 @@ class Leaf3Sim {
       }
       const bx = x[i] - p.x, by = y[i] - p.y, b2 = bx * bx + by * by;      // your feet nudge leaves out of the way
       if (b2 < bodyR * bodyR && b2 > 0.01) { const b = Math.sqrt(b2); x[i] = p.x + bx / b * bodyR; y[i] = p.y + by / b * bodyR; }
+      // blown into the fence, a leaf hops back out a little, so it is never stuck where you cannot get behind it
+      if ((ax !== 0 || ay !== 0) && blowing && (x[i] < x0 || x[i] > x1 || y[i] < y0 || y[i] > y1)) {
+        if (x[i] < x0 || x[i] > x1) { vx[i] = (x[i] < x0 ? 1 : -1) * B.hop; vy[i] += Math.sign(tcy - y[i]) * L.slip * dt; x[i] = clamp(x[i], x0, x1); }
+        if (y[i] < y0 || y[i] > y1) { vy[i] = (y[i] < y0 ? 1 : -1) * B.hop; vx[i] += Math.sign(tcx - x[i]) * L.slip * dt; y[i] = clamp(y[i], y0, y1); }
+      }
       if (x[i] < x0) { x[i] = x0; vx[i] = Math.abs(vx[i]) * L.bounce; } else if (x[i] > x1) { x[i] = x1; vx[i] = -Math.abs(vx[i]) * L.bounce; }
       if (y[i] < y0) { y[i] = y0; vy[i] = Math.abs(vy[i]) * L.bounce; } else if (y[i] > y1) { y[i] = y1; vy[i] = -Math.abs(vy[i]) * L.bounce; }
       for (let b = 0; b < yard.blocks.length; b++) {
@@ -965,7 +1020,7 @@ function leafStart(id) {
   SFX.setProfile('trimmer'); SFX.engine(false);
   leafHud(); leafDraw(0);
   updateCamera(0, true);
-  note(LF.tool === 'blower' ? txt`Blow the leaves onto the blue tarp. The blower rests while you face away from it.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
+  note(LF.tool === 'blower' ? txt`Get behind the leaves and point at the blue tarp. The blower only runs when you face it.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
 }
 // the worker with a rake or a leaf blower (Grass Routes' own worker, the one who holds the string trimmer)
 function leafModel() {
@@ -1060,7 +1115,7 @@ function leafUpdate(dt) {
   // the tool: the rake pulls while you walk forward; the blower blows unless you face away from the tarp
   const toTarp = Math.atan2(T.y + T.h / 2 - m.y, T.x + T.w / 2 - m.x), facing = Math.cos(wrapAngle(toTarp - m.rot));
   const onTarp = m.x > T.x && m.x < T.x + T.w && m.y > T.y && m.y < T.y + T.h;
-  const blow = LF.tool === 'blower' && G.started && (facing > -0.25 || onTarp);
+  const blow = LF.tool === 'blower' && G.started && (facing > LEAF.blower.face || onTarp);
   // a gust of wind now and then
   let wind = null;
   if (G.started && (LF.gustT -= dt) < 0) {
@@ -1089,6 +1144,7 @@ function leafUpdate(dt) {
   if (rake) ud.mower.rotation.z = moved > 0.1 && s.raked ? Math.sin(performance.now() / 90) * 0.02 : 0;
   if (LF.cone) { LF.cone.visible = blow; LF.cone.material.opacity = 0.07 + 0.05 * Math.sin(performance.now() / 45); }
   leafDraw(); leafHud();
+  updateFading(dt);
   if (!LF.said && s.fraction > 0.8 * LEAF.doneAt) { LF.said = true; note(txt`Nearly there: fetch the last few leaves.`, '#fff3a0'); }
   if (s.fraction >= LEAF.doneAt) leafFinish();
 }
@@ -1129,7 +1185,7 @@ function leafFinish() {
 // ---------------------------------------------------------------------
 {
   const _update = update, _camera = updateCamera, _mini = drawMini, _finish = finish, _newRun = newRun, _hub = showHub, _title = showTitle, _save = saveRun, _autumn = autumnNow;
-  update = function (dt) { return TW.mode === 'town' ? townUpdate(dt) : TW.mode === 'leaf' ? (G.finished ? undefined : leafUpdate(dt)) : _update(dt); };
+  update = function (dt) { return TW.mode === 'town' ? townUpdate(dt) : TW.mode === 'leaf' ? (G.finished ? updateFading(dt) : leafUpdate(dt)) : _update(dt); };
   updateCamera = function (dt, snap) { return TW.mode === 'town' && TW.truck ? townCamera(dt, snap) : _camera(dt, snap); };
   drawMini = function () { if (!TW.mode) _mini(); };
   finish = function (r) { if (TW.mode === 'town') { if (TW.near && !twCardOpen()) twOpenSite(TW.near); return; } if (TW.mode === 'leaf') return; return _finish(r); };
