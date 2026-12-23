@@ -1,0 +1,2 @@
+# GitHub Pages: leave the project's notes and tools out of the copy at johnkarlschafer-hue.github.io
+exclude: [CLAUDE.md, HANDOFF.md, DECISIONS.md, TOWN_PLAN.md, tools, functions]

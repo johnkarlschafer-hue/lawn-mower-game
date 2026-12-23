@@ -1,0 +1,11 @@
+# Cloudflare Pages: the project's notes and tools are not part of the game, so these addresses go to the game instead.
+# (A new notes file or tools folder needs a line here. This file is only a rule list; Cloudflare doesn't show it.)
+/CLAUDE.md / 302
+/CLAUDE / 302
+/HANDOFF.md / 302
+/HANDOFF / 302
+/DECISIONS.md / 302
+/DECISIONS / 302
+/TOWN_PLAN.md / 302
+/tools/* / 302
+/functions/* / 302
