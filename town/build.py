@@ -1,40 +1,72 @@
 #!/usr/bin/env python3
 """Put Odd Jobs Town together (run from the lawn-mower-game folder:  python3 town/build.py).
 
-  dist/town/index.html, map.js, town.js, town.css, fonts/   the town map
-  dist/town/games/grass-routes/                              this repo's game (index-3d.html becomes index.html)
-  dist/town/games/pane-relief/, leaf-me-alone/, bale-out/    the other games, copied from their repos
-  python3 town/build.py --play                               without the Ko-fi link, for the Google Play app
-  python3 town/build.py --demo                               the same, for a private Claude demo link (see DEMO)
+The town is Grass Routes' own 3D engine with town/world3d.js pasted onto the end of its code: a town you drive round,
+the 3D Leaf Me Alone, and a frame the 2D games open in. Grass Routes' index-3d.html is read, never changed.
+
+  dist/town/index.html + game.min.js      the 3D town, Grass Routes and the 3D leaf game (three.js packed inside)
+  dist/town/town.js                       the shared wallet (every game page loads it first)
+  dist/town/games/<game>/                 the 2D games, copied from their repos (see GAMES)
+  python3 town/build.py --leaf            dist/leaf-3d/: the 3D Leaf Me Alone on its own, for game sites (no town, no wallet)
+  python3 town/build.py --play            without the Ko-fi link, for the Google Play app
+  python3 town/build.py --demo            for a private Claude demo link (Phaser and fonts of the 2D games from public CDNs)
 
 The other games are read from folders next to this one (../pane-relief and so on), on the branch named in GAMES
 (no checkout needed: git archive reads the branch). Each game page gets two lines at the very top of <head>:
-window.__PORTAL = 'town' and town.js, which shares the wallet and adds the Town tab. The games' own code is not changed.
-The games still load three.js / nothing else from the internet the same way they do on their websites; the Android
-version will pack three.js inside, like tools/portal_build.py does."""
+window.__PORTAL = 'town' and town.js. The games' own code is not changed."""
 import io, os, shutil, subprocess, sys, tarfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOWN = os.path.join(ROOT, 'town')
-OUT = os.path.join(ROOT, 'dist', 'town')
 PARENT = os.path.dirname(ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import portal_build as PB
 
-# folder in games/, repo folder, branch (None = the files as they are), what to leave out
+# folder in games/, repo folder, branch
 GAMES = [
     ('pane-relief', 'pane-relief', 'origin/claude/project-thread-uleipd'),
-    ('leaf-me-alone', 'leaf-me-alone', 'origin/claude/project-thread-697pgj'),
     ('bale-out', 'bale-out', 'origin/claude/project-thread-xj85cb'),
+    ('tide-and-seek', 'tide-and-seek', 'origin/claude/project-thread-jdmm0f'),
+    ('dough-nut', 'dough-nut', 'origin/claude/project-thread-2bj3rh'),
+    ('weed-it-and-reap', 'weed-it-and-reap', 'origin/claude/project-thread-puowkh'),
 ]
 SKIP = ('tests', 'tools', 'README.md', 'KIT_README.md', 'package.json', '.gitignore', 'node_modules')
-# --demo: a copy for a private Claude demo link, which may not carry outside files: Phaser and the two fonts come
-# from public CDNs instead of the copies in vendor/ and fonts/ (the Android build keeps the copies, to work offline)
-DEMO = '--demo' in sys.argv
-# --play: the copy for the Google Play app, without the "For grown-ups" Ko-fi link (see TOWN_PLAN.md, section 7)
-PLAY = '--play' in sys.argv
+DEMO, PLAY, LEAF = '--demo' in sys.argv, '--play' in sys.argv, '--leaf' in sys.argv
+OUT = os.path.join(ROOT, 'dist', 'leaf-3d' if LEAF else 'town')
 PHASER_CDN = 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js'
 FONTS_CDN = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800'
              '&family=Gochi+Hand&display=swap">')
 HOOK = "<script>window.__PORTAL = 'town';</script><script src=\"../../town.js\"></script>"
+
+
+def swap(html, old, new, what):
+    if html.count(old) != 1: sys.exit('Grass Routes changed (%s): update town/build.py' % what)
+    return html.replace(old, new)
+
+
+def world():
+    """Grass Routes + town/world3d.js, packed with three.js into game.min.js."""
+    html = open(os.path.join(ROOT, 'index-3d.html'), encoding='utf-8').read()
+    a = html.index('<script type="module">'); b = html.index('</script>', a)
+    html = html[:b] + open(os.path.join(TOWN, 'world3d.js'), encoding='utf-8').read() + html[b:]
+    html = swap(html, "if (FIRST_VISIT) firstStraightIn(); else showTitle('main');", 'W3_boot(FIRST_VISIT);', 'the start-up line')
+    if LEAF:
+        first = "<script>window.__PORTAL = 'leaf3d'; window.__W3_ONLY = 'leaf';</script>\n"
+        html = html.replace('<title>', '<title>Leaf Me Alone · ', 1)
+    else:
+        # a brand-new Grass Routes business starts with the town wallet's money, not its own $15
+        html = swap(html, "money: BIZ.startMoney,", "money: window.TOWN ? TOWN.startMoney(BIZ.startMoney) : BIZ.startMoney,", 'newCareer')
+        first = ("<script>window.__PORTAL = 'town'; window.__TOWN_HERE = 'grass';" + (' window.__COFFEE = false;' if PLAY else '') + "</script>\n"
+                 '<script src="town.js"></script>\n')
+    html = swap(html, '<script src="lang/es.js"></script>', first + '<script src="lang/es.js"></script>\n<script src="lang/town-es.js"></script>', 'the language line')
+    packed = PB.bundle(html, PB.fetch('three@' + PB.THREE), OUT)
+    if not packed: sys.exit('Could not pack the game (esbuild is missing for this computer).')
+    import re
+    packed = re.sub(r'<link rel="manifest"[^>]*>\s*', '', packed)
+    if 'cdn.jsdelivr.net' in packed: sys.exit('A jsdelivr link is left in index-3d.html: update tools/portal_build.py.')
+    open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(packed)
+    for d in ('lang', 'fonts'): shutil.copytree(os.path.join(ROOT, d), os.path.join(OUT, d))
+    shutil.copy(os.path.join(TOWN, 'town-es.js'), os.path.join(OUT, 'lang', 'town-es.js'))
 
 
 def inject(path):
@@ -49,11 +81,6 @@ def inject(path):
     open(path, 'w', encoding='utf-8').write(html)
 
 
-def inject_fonts(path):
-    html = open(path, encoding='utf-8').read().replace('</head>', FONTS_CDN + '\n</head>', 1)
-    open(path, 'w', encoding='utf-8').write(html)
-
-
 def copy_branch(repo, branch, dest):
     data = subprocess.check_output(['git', '-C', repo, 'archive', '--format=tar', branch])
     with tarfile.open(fileobj=io.BytesIO(data)) as t:
@@ -63,40 +90,22 @@ def copy_branch(repo, branch, dest):
 
 
 def main():
-    if os.path.exists(OUT): shutil.rmtree(OUT)
+    PB.clear(OUT)
     os.makedirs(OUT)
-    for f in ('index.html', 'map.js', 'town.js', 'town.css', 'grownups.js'): shutil.copy(os.path.join(TOWN, f), OUT)
-    if PLAY:
-        page = os.path.join(OUT, 'index.html'); html = open(page, encoding='utf-8').read()
-        open(page, 'w', encoding='utf-8').write(html.replace('<script src="town.js">', '<script>window.__COFFEE = false;</script>\n<script src="town.js">', 1))
-    if DEMO: inject_fonts(os.path.join(OUT, 'index.html'))
-    else: shutil.copytree(os.path.join(ROOT, 'fonts'), os.path.join(OUT, 'fonts'))
-
-    gr = os.path.join(OUT, 'games', 'grass-routes')
-    os.makedirs(gr)
-    shutil.copy(os.path.join(ROOT, 'index-3d.html'), os.path.join(gr, 'index.html'))
-    for d in (('lang',) if DEMO else ('fonts', 'lang')): shutil.copytree(os.path.join(ROOT, d), os.path.join(gr, d))
-    if not DEMO:
-        for f in ('icon-192.png', 'icon-512.png', 'manifest.json'): shutil.copy(os.path.join(ROOT, f), gr)
-    inject(os.path.join(gr, 'index.html'))
-    # the one change to a game: a brand-new Grass Routes business starts with the town wallet's money, not its own $15
-    page = os.path.join(gr, 'index.html'); html = open(page, encoding='utf-8').read()
-    start = "money: BIZ.startMoney,"
-    if html.count(start) != 1: sys.exit('Grass Routes newCareer() changed: update the start-money line in town/build.py')
-    html = html.replace(start, "money: window.TOWN ? TOWN.startMoney(BIZ.startMoney) : BIZ.startMoney,")
-    open(page, 'w', encoding='utf-8').write(html)
-
-    for folder, repo, branch in GAMES:
-        src = os.path.join(PARENT, repo)
-        if not os.path.isdir(src): sys.exit(f'Missing {src}: clone the {repo} repo next to this one.')
-        subprocess.call(['git', '-C', src, 'fetch', '-q', 'origin'])
-        dest = os.path.join(OUT, 'games', folder)
-        copy_branch(src, branch, dest)
-        if DEMO:
-            for d in ('vendor', 'fonts'): shutil.rmtree(os.path.join(dest, d), ignore_errors=True)
-        inject(os.path.join(dest, 'index.html'))
+    world()
+    if not LEAF:
+        shutil.copy(os.path.join(TOWN, 'town.js'), OUT)
+        for folder, repo, branch in GAMES:
+            src = os.path.join(PARENT, repo)
+            if not os.path.isdir(src): sys.exit(f'Missing {src}: clone the {repo} repo next to this one.')
+            subprocess.call(['git', '-C', src, 'fetch', '-q', 'origin'])
+            dest = os.path.join(OUT, 'games', folder)
+            copy_branch(src, branch, dest)
+            if DEMO:
+                for d in ('vendor', 'fonts'): shutil.rmtree(os.path.join(dest, d), ignore_errors=True)
+            inject(os.path.join(dest, 'index.html'))
     total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs)
-    print(f'Built {OUT} ({total / 1e6:.1f} MB). Try it: cd dist/town && python3 -m http.server 8000')
+    print(f'Built {OUT} ({total / 1e6:.1f} MB). Try it: cd {os.path.relpath(OUT, ROOT)} && python3 -m http.server 8000')
 
 
 if __name__ == '__main__':

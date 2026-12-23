@@ -106,3 +106,31 @@ Decisions (logged here, change any of them):
   written in words; `town/grownups.js`, copied from game-kit). The games inside the town hide their own link, so there is only one.
   `build.py --play` leaves it out: Google Play lets a tip skip its billing only if all of it goes to the creator and it
   unlocks nothing, and the rules for children's apps come on top. Decide again when the app is ready for review.
+
+## 8. The town in 3D (built 2026-12-23, replaces the flat map of section 7)
+John's call after CrazyGames turned Grass Routes down: one bigger game, in the 3D look of Grass Routes and Snow Way Out.
+
+- `town/world3d.js` is pasted onto the end of Grass Routes' game code by `town/build.py`, so it uses the same engine
+  (houses, trees, cars, the worker, camera, phone controls, sounds). `index-3d.html` is read, never changed; the build
+  stops with a clear message if one of the three lines it swaps has changed.
+- **The town**: you drive Dad's pickup. Each job has a yellow ring on the road and its name above it; stop there and tap
+  the button. A "Jobs" list opens any job without driving (short play sessions, small children).
+- **Grass Routes** opens in place (it is the same page): its clipboard's Menu button is now "Town".
+- **The 2D games** (Pane Relief, Dough Nut, Weed It and Reap, Tide and Seek, Bale Out) open unchanged in a frame over
+  the town, each with its "Town" tab. Their pay reaches the wallet through `town/town.js` as before.
+- **Leaf Me Alone in 3D** (the test for turning yard games 3D): the 2D game's leaf rules, in Grass Routes' own yards
+  (seven so far), with Grass Routes' worker and controls. Rake first, the blower costs $40. Progress is saved where the
+  2D game saves it (`leafme_career`); best times in `leaf3d_best_<yard>`.
+- **Each game also stands alone** (John, 2026-12-23): `python3 town/build.py --leaf` makes `dist/leaf-3d/`, the 3D leaf
+  game with no town and no wallet, for game sites. The wallet and a site's SDK stay thin layers outside the game.
+- Snow Way Out is a signpost by the frozen pond until it joins.
+
+Decisions (change any of them):
+- The blower blows where you face and rests while you face away from the tarp. With the rake the worker walks
+  backwards and pulls it. A yard is done at 92% of 300 leaves. Medal times are generous guesses, not yet tuned.
+- The town's small pieces are glued into bigger ones (`twGlue`) so a phone draws about 380 things, not 2,300.
+- The flat map (`map.js`, `town.css`, the old `index.html`) was deleted; its tool shop moved into `world3d.js`.
+
+Later: the leaf yards from Snow Way Out (Novaks, church, Mrs. Bell, the shop), Weed It and Reap in 3D, a kid on a
+bike instead of the pickup, people and traffic in town, Grass Routes' settings page from the town, a slimmer
+stand-alone leaf build (it still carries all of Grass Routes' code).

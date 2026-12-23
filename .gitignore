@@ -3,3 +3,4 @@ node_modules/
 *.log
 Claude outputs/
 dist/
+__pycache__/
