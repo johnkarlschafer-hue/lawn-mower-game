@@ -59,8 +59,7 @@ more than 5 minutes on average, stop if two test rounds stay under 4. The reason
 
 ## 3. Known bugs and untuned things
 
-- **Camera inside a neighbor's house.** The two houses outside the fence (`buildHood`, 2888) are not in `fadeables`, so a low camera on a hilly yard
-  can end up inside one. Snow Way Out fixed this. Seen from the code, not reproduced here.
+- **Camera inside a neighbor's house:** fixed on 23 December 2026, see `DECISIONS.md` (`updateFading`).
 - **Far haze on Low graphics** doesn't match the sky: three.js adds fog after tone mapping when it draws straight to the screen.
   Snow Way Out moves `fog_fragment` before `tonemapping_fragment` in `THREE.ShaderLib`. That fix is not in this game.
 - **A held touch button may carry over into the next job.** Snow Way Out had this. Here `touch` is cleared when you pause (`pauseGame`), not in `newRun`. Not tested on a phone.

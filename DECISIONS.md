@@ -4,6 +4,17 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-23: nothing big may block the view (Game Studio thread)
+
+- John's daughter got a roof across most of her screen in the unicorn yard. The old rule faded a building only when it was exactly
+  between the camera and the player, the neighbors' houses and the trees outside the fence never faded, and on hills the camera could
+  end up inside a house.
+- `updateFading` now fades a thing when the camera is in it or nearly, when it hides you or the ground beside you, or when it is
+  nearer than you and covers over 14% of the screen (`FADE`). Things further away than you stay solid.
+- Fading, not moving the camera: a camera that jumps is more confusing than a see-through roof.
+- Anything tall that is added to a yard must go in `fadeables` (use `fadeable(group)`; its materials must not be shared with other things).
+- Checked with 6,000 random views over 24 yards: views with more than 30% covered went from 94 to 0.
+
 ### 2026-12-23: the first minute (Game Studio thread)
 
 - **A new player's first job is a tiny corner of Grandpa's lawn** (`FIRST_LAWN`), about half a minute. His full yard comes from the

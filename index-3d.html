@@ -2462,7 +2462,13 @@ function buildGrass(cells) {
 // =====================================================================
 //  SCENERY
 // =====================================================================
-const fadeables = [];   // things that turn see-through when they block your view
+const fadeables = [];   // things that turn see-through when they block your view: { group, mats, box }, see updateFading
+// everything in a group fades together (or a white window frame would hang in the air when the house is gone)
+function fadeable(group) {
+  const mats = new Set();
+  group.traverse(o => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
+  return { group, mats: [...mats], box: new THREE.Box3().setFromObject(group) };
+}
 
 // A house with a hip roof. r = footprint rectangle (x, y = top-left on the map).
 // roof shingles: two staggered rows of tabs, each tab a slightly different shade, with grit and a shadow line
@@ -2717,7 +2723,7 @@ function buildHouse(r, o) {
     addMesh(new THREE.BoxGeometry(12, 2, 12), dark, r.x + o.chimney[0], chY + chH / 2 + 1, r.y + o.chimney[1], g);
   }
   (o.parent || scene).add(g);
-  return { group: g, mats, box: new THREE.Box3().setFromObject(g) };
+  return fadeable(g);
 }
 
 // Everything that belongs to the customer's yard goes in this group, so we can
@@ -2839,7 +2845,7 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   g.add(cards);
   g.userData.tree = [x, z];
   parent.add(g);
-  if (fade) fadeables.push({ group: g, mats: [leaf, cardMat], box: new THREE.Box3().setFromObject(g) });
+  if (fade) fadeables.push(fadeable(g));
   treeSpots.push({ x, z, r, top: trunkH + r * 1.6, inYard: !!mulch });   // birds can perch up here
 }
 const treeSpots = [];
@@ -2918,7 +2924,7 @@ function buildHood() {
     if (z > H && z < H + 170) continue;   // not on the street
     spots.push([x, z, 34 + rnd() * 18]);
   }
-  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, false, P);   // (winter: snowy pines)
+  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, true, P);   // (winter: snowy pines)
   const flat = (w, d, color, x, y, z) => {
     const p = new THREE.PlaneGeometry(w, d); p.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(p, mat(color)); m.position.set(x, y, z); m.receiveShadow = true; P.add(m); return m;
@@ -2935,8 +2941,9 @@ function buildHood() {
   addMesh(new RoundedBoxGeometry(6000, 5, 6, 2, 2), mat(0xb5b1a7, { roughness: 0.9 }), W / 2, 1.5, H + 40, P, false).receiveShadow = true;   // curb
   flat(6000, 110, 0x4a4d52, W / 2, 0.2, H + 97);       // street
   for (let x = -2600; x < 3200 + W; x += 60) flat(30, 3, 0xf2d05c, x, 0.35, H + 97);   // center line
-  buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: 0xd9e7f2, roof: '#5f6f86', windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] });
-  buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: 0xf6d9c2, roof: '#7a5240', windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] });
+  // the neighbors' houses fade too: the camera swings out over the fence, and could end up behind their roof or even inside it
+  fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: 0xd9e7f2, roof: '#5f6f86', windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
+  fadeables.push(buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: 0xf6d9c2, roof: '#7a5240', windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] }));
   // the sun's shadows have to cover the whole yard
   const k = Math.max(W / 640, H / 448);
   sun.position.set(W / 2, 0, H / 2).addScaledVector(SUN_DIR, 1000 * k);
@@ -3376,7 +3383,7 @@ const FUN_BUILD = {
     addMesh(new THREE.SphereGeometry(3.5, 12, 10), white, 0, 121, 0, g);
     addMesh(new RoundedBoxGeometry(34, 2.5, 10, 1, 1), woodM(), 0, 18, -34, g);              // a bench inside
     g.updateWorldMatrix(true, true);
-    fadeables.push({ group: g, mats: [roofM, white, floor], box: new THREE.Box3().setFromObject(g) });   // see-through when it's between you and the camera
+    fadeables.push(fadeable(g));   // see-through when it's between you and the camera
   },
   // a flagpole on a stone base, flying the town flag (green and cream, with a sun)
   flagpole(p, P, cx, cz) {
@@ -3438,14 +3445,14 @@ function buildProps() {
     if (p.kind === 'shed') {
       fadeables.push(buildHouse(p, { parent: P, wall: p.wall, roof: p.roof, wallH: 60, door: p.w / 2, windows: [[22, 'e']] }));
     } else if (p.kind === 'steeple') {
-      const g = new THREE.Group(), stone = mat(0xe2ddd0), slate = mat(0x41464f, { roughness: 0.7 });
+      const g = new THREE.Group(), white = mat(0xf4f4f0, { roughness: 0.5 }), stone = mat(0xe2ddd0), slate = mat(0x41464f, { roughness: 0.7 });
       addMesh(new THREE.BoxGeometry(p.w, 170, p.h), stone, cx, 85, cz, g);
       addMesh(new THREE.ConeGeometry(p.w * 0.75, 110, 4), slate, cx, 225, cz, g).rotation.y = Math.PI / 4;
       addMesh(new THREE.BoxGeometry(3, 26, 3), white, cx, 292, cz, g);
       addMesh(new THREE.BoxGeometry(14, 3, 3), white, cx, 296, cz, g);
       for (const [dx, dz] of [[0, p.h / 2 + 0.5], [p.w / 2 + 0.5, 0]]) addMesh(new THREE.BoxGeometry(dz ? 18 : 2, 30, dz ? 2 : 18), mat(0x5d7ea8), cx + dx, 130, cz + dz, g);
       P.add(g);
-      fadeables.push({ group: g, mats: [stone, slate], box: new THREE.Box3().setFromObject(g) });
+      fadeables.push(fadeable(g));       // (with its own white, so nothing else fades along)
     } else if (p.kind === 'pickup' || p.kind === 'sedan') {
       buildCar(p, P);
     } else if (FUN_BUILD[p.kind]) {
@@ -4762,6 +4769,7 @@ function buildPine(x, z, r, parent, deco = false, inYard = true) {
     star.position.set(x, top + 6, z); g.add(star); XMAS.star = star;
   }
   parent.add(g);
+  if (!deco) fadeables.push(fadeable(g));      // (the Christmas tree shares its light bulbs with the house)
   treeSpots.push({ x, z, r, top: top + 2, inYard });
   return g;
 }
@@ -6892,17 +6900,44 @@ function updateCamera(dt, snap) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
-// Make the house or a tree see-through when it's between the camera and you
-const fadeRay = new THREE.Ray(), tmpV = new THREE.Vector3();
+// Make a house or a tree see-through when it's in the way. Three reasons to fade something:
+//   1. the camera is inside it, or nearly
+//   2. it hides you (or the ground right beside you)
+//   3. it stands closer than you do and covers a good part of the screen, like a big roof beside you
+// Something further away than you never fades, so the house you're driving towards stays solid.
+const FADE = { near: 24, cover: 0.14, keep: 0.07, cols: 9, rows: 6, to: 0.12 };   // cover = share of the screen that starts a fade; it ends below keep (so nothing flickers)
+const fadeRay = new THREE.Ray(), tmpV = new THREE.Vector3(), fadeBox = new THREE.Box3(), fadeP = new THREE.Vector3();
+const fadeDirs = Array.from({ length: FADE.cols * FADE.rows }, () => new THREE.Vector3());
+const FADE_SPOTS = [[0, 35], [0, 8], [0, 62], [-30, 12], [30, 12]];       // spots on and beside you: [sideways, height]
 function updateFading(dt) {
-  const m = G.mower;
-  const target = new THREE.Vector3(m.x, 35, m.y);
-  fadeRay.origin.copy(camera.position);
-  fadeRay.direction.copy(target).sub(camera.position).normalize();
-  const dist = camera.position.distanceTo(target);
+  const m = G.mower, cam = camera.position, gy = hAt(m.x, m.y);
+  fadeP.set(m.x, gy + 30, m.y);
+  const dist = cam.distanceTo(fadeP);
+  // sideways, as the camera sees it
+  const flat = Math.hypot(m.x - cam.x, m.y - cam.z) || 1, sx = -(m.y - cam.z) / flat, sz = (m.x - cam.x) / flat;
+  camera.updateMatrixWorld();
+  let n = 0;
+  for (let i = 0; i < FADE.cols; i++) for (let j = 0; j < FADE.rows; j++)
+    fadeDirs[n++].set((i + 0.5) / FADE.cols * 2 - 1, (j + 0.5) / FADE.rows * 2 - 1, 0.5).unproject(camera).sub(cam).normalize();
+  fadeRay.origin.copy(cam);
+  const hides = (box) => {
+    for (const [side, up] of FADE_SPOTS) {
+      fadeP.set(m.x + sx * side, gy + up, m.y + sz * side);
+      const d = fadeP.distanceTo(cam);
+      fadeRay.direction.copy(fadeP).sub(cam).normalize();
+      if (fadeRay.intersectBox(box, tmpV) && tmpV.distanceTo(cam) < d - 10) return true;
+    }
+    return false;
+  };
+  const covers = (box) => {
+    let c = 0;
+    for (const d of fadeDirs) { fadeRay.direction.copy(d); if (fadeRay.intersectBox(box, tmpV) && tmpV.distanceTo(cam) < dist * 0.9) c++; }
+    return c / fadeDirs.length;
+  };
   for (const f of fadeables) {
-    const hit = !G.finished && fadeRay.intersectBox(f.box, tmpV) && tmpV.distanceTo(camera.position) < dist - 10;
-    const want = hit ? 0.12 : 1;
+    f.hit = !G.finished && !G.inHub && f.box.distanceToPoint(cam) < dist
+      && (fadeBox.copy(f.box).expandByScalar(FADE.near).containsPoint(cam) || hides(f.box) || covers(f.box) > (f.hit ? FADE.keep : FADE.cover));
+    const want = f.hit ? FADE.to : 1;
     f.cur = f.cur === undefined ? 1 : f.cur + (want - f.cur) * (1 - Math.exp(-dt * 8));
     const see = f.cur < 0.98;
     for (const mt of f.mats) {
