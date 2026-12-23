@@ -277,6 +277,79 @@ function twFade(dt) {
   updateFading(dt);
   fadeables.splice(0, fadeables.length, ...yard);
 }
+// Dad's pickup, in the shape of a small American work truck: a square nose with a chrome grille, an upright
+// cab, an open bed and big arched wheels. Built facing +z; 62 wide, 144 long.
+function twPickup(parent, color) {
+  const g = new THREE.Group();
+  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.45, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: ENV * 2.4 });
+  const glassM = new THREE.MeshPhysicalMaterial({ color: 0x1c2630, metalness: 0.3, roughness: 0.05, clearcoat: 1, envMapIntensity: ENV * 3 });
+  const chrome = mat(0xdfe3e8, { roughness: 0.2, metalness: 0.9, envMapIntensity: ENV * 2.5 });
+  const black = mat(0x1a1a1c, { roughness: 0.85 }), alloy = mat(0xaab0b7, { roughness: 0.3, metalness: 0.85, envMapIntensity: ENV * 2 });
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xf4f2ea, emissive: 0x6a6656, roughness: 0.2 });
+  const amber = new THREE.MeshStandardMaterial({ color: 0xe8962a, emissive: 0x3a2000, roughness: 0.3 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xb51a1a, emissive: 0x420707, roughness: 0.3 });
+  const box = (w, h, d, m, x, y, z, round = 1.6) => addMesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(round, w / 2.1, h / 2.1, d / 2.1)), m, x, y, z, g);
+  // a side view (pairs of [length, height], front is +) pushed out to a width
+  const side = (pts, width, material, x = 0, arches = []) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(...pts[0]);
+    for (let i = 1; i < pts.length; i++) {
+      const a = arches.find(k => k.after === i - 1);
+      if (a) { sh.lineTo(a.z - a.r, pts[0][1]); sh.absarc(a.z, pts[0][1], a.r, Math.PI, 0, true); }
+      sh.lineTo(...pts[i]);
+    }
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: width - 2.4, bevelEnabled: true, bevelThickness: 1.2, bevelSize: 1, bevelSegments: 2, curveSegments: 14 });
+    geo.rotateY(-Math.PI / 2); geo.translate((width - 2.4) / 2, 0, 0);
+    return addMesh(geo, material, x, 0, 0, g);
+  };
+  const R = 14, ZF = 45, ZR = -44, low = 11, belt = 37;
+  // wheels, with black arches over them
+  for (const sx of [-1, 1]) for (const z of [ZF, ZR]) {
+    addMesh(new THREE.CylinderGeometry(R, R, 10, 28), black, sx * 26, R, z, g).rotation.z = Math.PI / 2;
+    addMesh(new THREE.CylinderGeometry(R * 0.58, R * 0.58, 10.6, 8), alloy, sx * 26.2, R, z, g).rotation.z = Math.PI / 2;
+    addMesh(new THREE.CylinderGeometry(R * 0.2, R * 0.2, 11.6, 10), chrome, sx * 26.4, R, z, g).rotation.z = Math.PI / 2;
+    const arch = addMesh(new THREE.TorusGeometry(R + 3.4, 1.9, 8, 24, Math.PI), black, sx * 30, low + 1.5, z, g); arch.rotation.y = Math.PI / 2;
+  }
+  // the frame underneath
+  box(34, 7, 124, black, 0, 15, 0);
+  // nose and cab floor: a flat hood and a tall, square front
+  side([[-6, low], [68, low], [69, belt - 6], [66, belt - 1], [30, belt + 2], [-6, belt]], 60, paint, 0, [{ after: 0, z: ZF, r: R + 3 }]);
+  box(40, 2, 28, paint, 0, belt + 1.6, 46, 1);                                   // the raised middle of the hood
+  // cab: glass all round, a painted roof and pillars
+  const top = belt + 24;
+  side([[-6, belt - 1], [30, belt], [19, top], [-5, top]], 52, glassM);
+  box(54, 4, 29, paint, 0, top + 1.4, 6.5, 2);
+  for (const sx of [-1, 1]) {
+    for (const [z0, z1] of [[30, 19.5], [7, 7], [-5, -4.5]]) barC([sx * 26.4, belt, z0], [sx * 26.4, top, z1], 1.5, paint, g);
+    box(1.2, 2, 6, chrome, sx * 30.4, belt - 6, 2, 0.5);                           // door handle
+    box(0.8, 20, 0.8, black, sx * 30.2, 24, -3, 0.3); box(0.8, 20, 0.8, black, sx * 30.2, 24, 26, 0.3);   // door edges
+    box(6, 1.6, 2, black, sx * 31, belt + 1, 27, 0.6);                             // mirror arm
+    box(4, 9, 6, paint, sx * 35, belt + 3, 26, 1.8);
+    box(6, 3, 46, black, sx * 30, 12.5, 2, 1.2);                                   // running board
+  }
+  // the open bed: two sides, a front wall, a tailgate and a ribbed floor
+  for (const sx of [-1, 1]) {
+    side([[-69, low + 7], [-8, low + 7], [-8, belt], [-69, belt]], 6, paint, sx * 27, [{ after: 0, z: ZR, r: R + 3 }]);
+    box(7, 2, 62, black, sx * 27, belt + 1, -38.5, 0.8);                           // the rail on top
+  }
+  box(48, 3, 61, black, 0, 24, -38.5, 0.8);
+  for (let x = -18; x <= 18; x += 9) box(3, 1, 58, black, x, 26, -38.5, 0.4);
+  box(50, 13, 4, paint, 0, belt - 6.5, -9, 1.4);
+  box(50, 18, 4.5, paint, 0, belt - 9, -67, 1.4);
+  box(10, 2.4, 1.4, chrome, 0, belt - 5, -69.6, 0.6);
+  // the face: a big chrome grille with bars, square headlights, a heavy bumper
+  box(32, 15, 2, chrome, 0, 25.5, 69.6, 0.9);
+  for (const y of [21, 25.5, 30]) box(28, 2, 1, black, 0, y, 70.8, 0.4);
+  for (const sx of [-1, 1]) {
+    box(10, 7, 2.4, lamp, sx * 23, 29, 69.4, 1); box(10, 3.4, 2.4, amber, sx * 23, 22.6, 69.4, 0.8);
+    box(5, 13, 2.4, red, sx * 27, 29, -69.6, 0.9);                                  // tail lights
+  }
+  box(62, 8, 6, chrome, 0, 14, 70, 2.4);
+  box(62, 6, 6, chrome, 0, 15, -70, 2);
+  parent.add(g);
+  return g;
+}
 function buildTown() {
   if (TW.group) return;
   const P = TW.group = new THREE.Group();
@@ -480,8 +553,8 @@ function buildTown() {
   twGlue(P);
   // Dad's pickup: the one you drive
   const tg = TW.truckG = new THREE.Group(), inner = new THREE.Group();
-  buildCar({ kind: 'pickup', x: -29, y: -68, w: 58, h: 136, color: 0x2f5a3c }, inner);
-  inner.rotation.y = -Math.PI / 2; tg.add(inner); tg.userData.live = true; scene.add(tg);
+  twPickup(inner, 0x2f5a3c);
+  inner.rotation.y = Math.PI / 2; tg.add(inner); tg.userData.live = true; scene.add(tg);
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 40px "Barlow Semi Condensed"'), document.fonts.load('30px "Gochi Hand"')]).then(() => TW.redraw.forEach(f => f())).catch(() => {});
 }
 
