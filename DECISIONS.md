@@ -4,6 +4,22 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-23: the first minute (Game Studio thread)
+
+- **A new player's first job is a tiny corner of Grandpa's lawn** (`FIRST_LAWN`), about half a minute. His full yard comes from the
+  second visit on. In the old first job the lawn never ended by itself at 100% (219 trimmer edge spots were left), and an early Finish
+  tap or an empty tank gave "Not finished".
+- **It can't be failed.** No gas use, no edges, no Finish button, no clipboard button while mowing. At 90% (`FIRST_DONE`) the last bits
+  cut themselves. The arrow helps from the start, and there is no "overlap" scolding.
+- **It keeps the id `grandpa`**, so pay, tips, stars and new customers run through the same code. Pay and the career save are unchanged.
+  Its records are separate (`v: 'first'`). A half-finished one is saved with `first: true` in `lmg3d_run`.
+- **You start on the grass**, not on the driveway, and the card sits at the top so the lawn is visible.
+- **Counting new players:** `new-1-loaded`, `new-2-first-input`, `new-3-mowing`, `new-4-first-lawn-done`, then `back-next-day` and
+  `back-within-week`. The older `came-back-day-N` skips players who never finished a lawn, so it can't answer "who came back".
+  A new save key, `lmg3d_first_day`, holds the day of the first visit. It stays in the browser.
+- **Notes stay off the website:** `_redirects` (Cloudflare) and `_config.yml` (GitHub Pages) keep notes and tools out. The GitHub
+  repo itself is public, so this is tidiness, not secrecy: never put a secret in the repo.
+
 ### 2026-12-22: release polish pass (Game Studio thread)
 
 - **Every counted blade must have a way in.** The game used to count grass as mowable if the mower fitted

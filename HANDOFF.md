@@ -16,7 +16,7 @@ Line numbers are for `index-3d.html` as of commit `c0e3079`; search for the name
 | Newgrounds | Taken down by a moderator on 11 December, no reason received | Would need a hand upload. Get their answer first. |
 
 - **`main` is the live site.** Anything pushed there reaches players, and every file in the repo can be opened on the
-  site, this one included. Try work in progress on a branch.
+  site, except the notes and tools listed in `_redirects` and `_config.yml`. Try work in progress on a branch.
 - The Daily Yard board is `functions/api/daily.js` (a Cloudflare Pages Function). It needs the D1 database
   `grass-routes-board` bound to the Pages project as `DB`. The table creates itself.
 - Visitor counting is GoatCounter (`grass-routes.goatcounter.com`), only on pages.dev, never in portal copies.
@@ -111,7 +111,7 @@ Tools count as unlocked when their id is in `career.owned` (the blade is `career
 5. Write `name` and `story` with `txt`, and add the Spanish to `lang/es.js`.
 6. Run the robot on it: `node tools/robot.cjs your-id`.
 
-If you later change a yard's layout, give it a `v` (or raise it), so old records on it start fresh. Grandpa stays first: brand-new players land in `YARDS[0]`.
+If you later change a yard's layout, give it a `v` (or raise it), so old records on it start fresh. Brand-new players land in `FIRST_LAWN`, a tiny one-time version of Grandpa's yard.
 
 ### Add another kind of job (leaves, snow)
 
@@ -127,7 +127,8 @@ Never rename a key, a yard id, a mower id or a helper id without upgrading old s
 | Key | Holds |
 |---|---|
 | `lmg3d_career` | The business. `v: 2`; version 1 is upgraded on loading. A save with any other `v` is ignored, so **never raise `v` without an upgrade step** |
-| `lmg3d_run` | A half-finished lawn (`v: 1`), saved every 12 seconds |
+| `lmg3d_run` | A half-finished lawn (`v: 1`), saved every 12 seconds. `first: true` = the tiny first lawn |
+| `lmg3d_first_day` | The day of a new player's first visit (since 23 December 2026), to count who comes back |
 | `lmg3d_best_<yard>` and `lmg3d_score_<yard>` | Best run and best score, with `_v<version>` added for changed yards |
 | `lmg3d_yard1_best` | Mrs. Peterson's best run. An old name, handled in `bestKeyOf`; keep it |
 | `lmg3d_best_my_<slot>`, `lmg3d_myyards` | Yards made in the editor, and their records |
