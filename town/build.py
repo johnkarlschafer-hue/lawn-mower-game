@@ -64,6 +64,8 @@ def world():
     import re
     packed = re.sub(r'<link rel="manifest"[^>]*>\s*', '', packed)
     if 'cdn.jsdelivr.net' in packed: sys.exit('A jsdelivr link is left in index-3d.html: update tools/portal_build.py.')
+    if DEMO:        # (a private Claude demo page wants a short description of itself)
+        packed = packed.replace('</title>', '</title>\n<meta name="claude:search" content="Odd Jobs Town is a small 3D town you drive around in a pickup truck. Each sign is an odd job that opens a game: mowing lawns, raking leaves, cleaning windows, baking, weeding, beach treasure and hauling hay. All jobs pay into one wallet with one tool shop. It looks like a sunny toy neighborhood with paper menus.">', 1)
     open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(packed)
     for d in ('lang', 'fonts'): shutil.copytree(os.path.join(ROOT, d), os.path.join(OUT, d))
     shutil.copy(os.path.join(TOWN, 'town-es.js'), os.path.join(OUT, 'lang', 'town-es.js'))
