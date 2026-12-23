@@ -45,3 +45,13 @@ Choices made while working on the game, newest first, with the reason. Dates are
 A robot (Playwright, kept outside the repo) mowed yards to the end with the game's own driving code, a
 second script compared the counted grass with an independent drivable-path check for every yard and
 mower, and a third walked the menus at 844x390, 667x375 and 390x844 in English and Spanish.
+
+## Odd Jobs Town in 3D (2026-12-23, Game Studio)
+
+The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The short version:
+
+- 2026-12-23 The town and the 3D leaf job live in `town/world3d.js`. `town/build.py` pastes that file onto the end of the game's script, so `index-3d.html` is not edited and the live site is not touched. Why: `main` is the live game, and the town is not ready for players.
+- 2026-12-23 The build swaps three lines of the game (the start line, the starting money, the Spanish script line) and stops with an error if one of them has changed. Why: a silent miss would give a town with a broken wallet.
+- 2026-12-23 Each job is its own unit (John's rule): `python3 town/build.py --leaf` makes Leaf Me Alone 3D alone, with its own save and no town wallet. The wallet (`town/town.js`) only listens to what games save.
+- 2026-12-23 The leaf job keeps its own save keys (`leafme_career`, `leaf3d_best_<yard>`), not `lmg...`. Why: the same save works for the 2D and 3D leaf game. If a site's cloud save copies only `lmg` keys, add these there.
+- 2026-12-23 The town stays on branch `claude/project-thread-flm4x6` until John has played it. Merging to `main` would put `town/` files on the live site, though not into the game.
