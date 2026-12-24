@@ -97,8 +97,8 @@ function twInfo(id) {
     border: 2px solid #6e5230; border-radius: 4px; background: #8fb36a; box-shadow: 2px 2px 0 rgba(0,0,0,.3); }
   body.intown #twMini { display: block; }
   body.twcard #twMini, body.twframe #twMini { display: none; }
-  #twGo { position: fixed; left: 50%; top: calc(52px + env(safe-area-inset-top));                  /* up top, so it never covers the trailer */ transform: translateX(-50%); z-index: 7; display: none;
-    font-family: var(--print); font-size: 21px; font-weight: 700; padding: 8px 20px 9px; max-width: 46vw; line-height: 1.1;
+  #twGo { position: fixed; left: max(8px, env(safe-area-inset-left)); top: calc(112px + env(safe-area-inset-top)); z-index: 7; display: none;   /* at the side: the middle is where you're driving */
+    font-family: var(--print); font-size: 21px; font-weight: 700; padding: 8px 20px 9px; max-width: 40vw; line-height: 1.1; text-align: left;
     background: #dff0c8; border: 3px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); color: var(--ink); }
   #twGo small { display: block; font-family: var(--hand); font-weight: 400; font-size: 17px; color: var(--green); }
   #twGo.show { display: block; }
@@ -125,6 +125,7 @@ function twInfo(id) {
     #twCard { padding: 8px 14px 10px; } #twCard h1 { font-size: 22px; } #twCard p, #twCard table, #twCard .row { font-size: 14.5px; }
     #twCard .btns .big { font-size: 18px; } #twGo { font-size: 18px; padding: 5px 16px 6px; } #twGo small { font-size: 15px; }
   }
+  @media (max-height: 430px) { #twGo { top: calc(98px + env(safe-area-inset-top)); } }
   #twFrame { position: fixed; inset: 0; z-index: 60; background: #22332b; display: none; }
   #twFrame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   body.twframe #twFrame { display: block; }
