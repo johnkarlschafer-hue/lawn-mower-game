@@ -25,7 +25,7 @@ import portal_build as PB
 # folder in games/, repo folder, branch
 GAMES = [
     ('pane-relief', 'pane-relief', 'origin/claude/project-thread-uleipd'),
-    ('bale-out', 'bale-out', 'origin/claude/project-thread-xj85cb'),
+    ('bale-out', 'bale-out', 'origin/claude/project-thread-6x2jj0'),
     ('tide-and-seek', 'tide-and-seek', 'origin/claude/project-thread-jdmm0f'),
     ('dough-nut', 'dough-nut', 'origin/claude/project-thread-jcp4xs'),
     ('weed-it-and-reap', 'weed-it-and-reap', 'origin/claude/project-thread-puowkh'),
