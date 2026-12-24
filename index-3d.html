@@ -783,7 +783,6 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -1827,6 +1826,12 @@ function makeCutLawn(S, seed, base, sheen, grains, clips) {
 // =====================================================================
 //  3D SETUP: renderer, scene, camera, lights
 // =====================================================================
+// three.js mixes in the haze after the film color curve when it draws straight to the screen (Low graphics), so far land
+// wouldn't match the sky there. Swap the two steps around.
+for (const k of ['basic', 'lambert', 'phong', 'standard', 'physical', 'points', 'sprite']) {
+  const L = THREE.ShaderLib[k], fog = '#include <fog_fragment>', tone = '#include <tonemapping_fragment>';
+  if (L && L.fragmentShader.includes(fog)) L.fragmentShader = L.fragmentShader.replace(fog, '').replace(tone, fog + '\n\t' + tone);
+}
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view'), antialias: true });
 // if the phone runs out of graphics memory, next time start on the lightest graphics setting
 renderer.domElement.addEventListener('webglcontextlost', () => {
@@ -1846,27 +1851,91 @@ const scene = new THREE.Scene();
 // late afternoon ("golden hour"): the sun is low in the south-west, so the light is warm and the shadows are long.
 // From there, the shadows fall away from you and to the side, not across the driveway.
 const SUN_DIR = new THREE.Vector3(-700, 420, 500).normalize();
-const sky = new Sky();
-sky.scale.setScalar(4500);
-sky.material.uniforms.turbidity.value = 4.6;          // how hazy the air is (a warm summer-evening haze)
-sky.material.uniforms.rayleigh.value = 1.8;           // how blue the sky is
-sky.material.uniforms.mieCoefficient.value = 0.006;   // the glow around the sun
-sky.material.uniforms.mieDirectionalG.value = 0.86;
-sky.material.uniforms.sunPosition.value.copy(SUN_DIR);
-scene.add(sky);
-{
-  const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), s2 = new Sky();
-  s2.scale.setScalar(1000);
-  for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) s2.material.uniforms[k].value = sky.material.uniforms[k].value;
-  s2.material.uniforms.sunPosition.value.copy(SUN_DIR);
-  envScene.add(s2);
-  // a hint of green bouncing up from the lawn
-  const bounce = new THREE.Mesh(new THREE.CircleGeometry(900, 32), new THREE.MeshBasicMaterial({ color: 0x3a5a2a, side: THREE.DoubleSide }));
-  bounce.rotation.x = -Math.PI / 2; bounce.position.y = -10; envScene.add(bounce);
-  scene.environment = pm.fromScene(envScene, 0.02).texture;
-  pm.dispose();
+// A big dome: blue overhead, pale and warm toward the horizon, a soft glow round the sun, and drifting summer clouds.
+// skyLook() paints it for the weather. "low" (the color at the horizon) must be the same as the fog, so the land melts into it.
+// It also lights the whole scene and is what shiny things reflect (scene.environment).
+function fluffTex() {                                   // soft cloud noise that repeats without a seam
+  const N = 256, data = new Uint8Array(N * N * 4), rnd = seeded(41), out = new Float32Array(N * N);
+  let amp = 0.5, sum = 0;
+  for (let cells = 4; cells <= 64; cells *= 2, amp *= 0.52) {
+    const g = Float32Array.from({ length: cells * cells }, () => rnd()), k = cells / N; sum += amp;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = x * k, fy = y * k, x0 = Math.floor(fx), y0 = Math.floor(fy); let u = fx - x0, v = fy - y0;
+      u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+      const x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
+      out[y * N + x] += amp * ((g[y0 * cells + x0] * (1 - u) + g[y0 * cells + x1] * u) * (1 - v) + (g[y1 * cells + x0] * (1 - u) + g[y1 * cells + x1] * u) * v);
+    }
+  }
+  for (let i = 0; i < N * N; i++) { data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = out[i] / sum * 255; data[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
 }
-scene.fog = new THREE.Fog(0xc9dce8, 900, 2600);
+const SKY_LOOK = {
+  sun:  { top: 0x2f78c8, mid: 0x8fbfe6, low: 0xf1dfc6, glow: 0xffd9a0, glowAmt: 0.6, cloud: 0xfffaf0, shade: 0xaebdd2, clouds: 0.5 },
+  rain: { top: 0x76838f, mid: 0x8b97a2, low: 0x9aa6b0, glow: 0x9aa6b0, glowAmt: 0, cloud: 0xa9b3bc, shade: 0x5f6b77, clouds: 0.95 },
+  snow: { top: 0x4a86c8, mid: 0xa9c6e4, low: 0xdfe7f1, glow: 0xffe6c4, glowAmt: 0.5, cloud: 0xffffff, shade: 0xb4c3d8, clouds: 0.5 },
+};
+const sky = new THREE.Mesh(new THREE.SphereGeometry(4300, 32, 20), new THREE.ShaderMaterial({
+  uniforms: { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, cloud: { value: new THREE.Color() },
+    shade: { value: new THREE.Color() }, glowAmt: { value: 0 }, clouds: { value: 0 }, sunDir: { value: SUN_DIR }, noise: { value: fluffTex() }, time: { value: 0 } },
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec3 vD; uniform vec3 top, mid, low, glow, cloud, shade, sunDir; uniform float glowAmt, clouds, time; uniform sampler2D noise;
+    float fluff(vec2 p) { return texture2D(noise, p).r * 0.7 + texture2D(noise, p * 3.3 + 0.37).r * 0.3; }
+    void main() {
+      vec3 d = normalize(vD); float h = max(d.y, 0.0);
+      vec3 c = mix(low, mid, smoothstep(0.0, 0.16, h)); c = mix(c, top, smoothstep(0.08, 0.7, h));
+      float s = max(dot(d, sunDir), 0.0);
+      c = mix(c, glow, glowAmt * (0.4 * pow(s, 6.0) + 0.6 * pow(s, 80.0)));
+      vec2 p = d.xz / (h + 0.12) * 0.1 + time * vec2(0.0007, 0.0004);          // the clouds lie on a flat layer high up
+      float n = fluff(p), edge = 0.66 - clouds * 0.3;
+      float k = smoothstep(edge, edge + 0.13, n) * smoothstep(0.015, 0.13, h);
+      float lit = clamp(0.62 + (n - fluff(p + sunDir.xz * 0.035)) * 3.2, 0.0, 1.0);   // the side toward the sun is bright
+      c = mix(c, mix(shade, cloud, lit), k * 0.92);
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }));
+sky.frustumCulled = false; sky.renderOrder = -3; sky.userData.noAO = true; sky.position.set(320, 0, 224);
+scene.add(sky);
+// Far hills and woods along the horizon, pale in the haze, instead of the land just ending. One wide picture on a ring
+// around everything: a single piece to draw. It belongs to the sky, so it moves along with it.
+const farHills = (() => {
+  const W = 2048, H = 256, c = canvas2d(W, H), x = c.getContext('2d'), rnd = seeded(61);
+  const ridge = (base, amp, waves) => { const ph = waves.map(() => rnd() * 7); return (px) => base + amp * waves.reduce((t, k, i) => t + Math.sin(px / W * Math.PI * 2 * k + ph[i]) / (i + 1), 0); };
+  const layer = (col, top) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, H); for (let px = 0; px <= W; px += 4) x.lineTo(px, H - top(px)); x.lineTo(W, H); x.fill(); };
+  layer('#b4c6cd', ridge(150, 28, [2, 5, 9, 17]));             // the far hills
+  layer('#9db79f', ridge(112, 20, [3, 7, 13, 22]));            // nearer, greener ones
+  const woods = ridge(74, 8, [4, 9, 15]);
+  layer('#77986f', woods);                                     // the woods at their foot, with round treetops
+  for (let px = 0; px < W; px += 5 + rnd() * 7) { const R = 5 + rnd() * 7; x.fillStyle = rnd.pick(['#77986f', '#7fa176', '#708f69']); x.beginPath(); x.arc(px, H - woods(px) + 2, R, 0, 7); x.fill(); }
+  const g = x.createLinearGradient(0, H - 46, 0, H - 6); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+  x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(0, H - 58, W, 58);   // their feet disappear in the haze over the land
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(3300, 3300, 620, 48, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
+  m.position.y = 620 / 2 - 150; m.renderOrder = -2; m.userData.noAO = true;
+  sky.add(m);
+  return m;
+})();
+const skyEnv = {};
+function skyLook(name) {
+  const L = SKY_LOOK[name], u = sky.material.uniforms;
+  for (const k of ['top', 'mid', 'low', 'glow', 'cloud', 'shade']) u[k].value.set(L[k]);
+  u.glowAmt.value = L.glowAmt; u.clouds.value = L.clouds;
+  farHills.material.color.set(name === 'rain' ? 0x9fa9b0 : name === 'snow' ? 0xe6ecf6 : 0xffffff);
+  if (!skyEnv[name]) {
+    const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), dome = new THREE.Mesh(sky.geometry, sky.material);
+    // the ground bounces some light back up: green from the lawn, white from the snow
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(4000, 32), new THREE.MeshBasicMaterial({ color: name === 'snow' ? 0xb9c4d6 : 0x4a6a34 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -40; es.add(dome, ground);
+    skyEnv[name] = pm.fromScene(es, 0.02, 1, 9000).texture;
+    pm.dispose(); ground.geometry.dispose(); ground.material.dispose();
+  }
+  scene.environment = skyEnv[name];
+}
+skyLook('sun');
+scene.fog = new THREE.Fog(SKY_LOOK.sun.low, 900, 2600);
 const ENV = 0.3;    // how strong that all-around sky light is
 
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 1, 6000);
@@ -2322,10 +2391,39 @@ function stampMask(x, y, light, ghost) {
 // ---------------------------------------------------------------------
 const timeU = { value: 0 };
 const grassLen = { value: 1 };   // 1 = normal; bigger when the customer waited too long and the grass is long
-let grassMesh = null, tuftCount = 0, outerGrass = null, outerCount = 0;
+// The lawn is planted in square tiles, so the graphics card can skip the ones behind the camera or off the screen.
+// grassMesh (your yard) and outerGrass (outside the fence) are groups of tiles.
+let grassMesh = null, outerGrass = null;
+const GRASS_TILE = 150;
+function plantGrass(tufts, geo, gm) {                  // tufts: [x, z, matrix, r, g, b], already shuffled
+  const group = new THREE.Group(), tiles = new Map(), col = new THREE.Color();
+  for (const t of tufts) {
+    const key = Math.floor(t[0] / GRASS_TILE) + ',' + Math.floor(t[1] / GRASS_TILE);
+    if (!tiles.has(key)) tiles.set(key, []);
+    tiles.get(key).push(t);
+  }
+  for (const list of tiles.values()) {
+    const m = new THREE.InstancedMesh(geo, gm, list.length);
+    list.forEach((t, i) => { m.setMatrixAt(i, t[2]); m.setColorAt(i, col.setRGB(t[3], t[4], t[5], THREE.LinearSRGBColorSpace)); });
+    m.computeBoundingSphere(); m.boundingSphere.radius += 4;
+    m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.tufts = list.length;
+    group.add(m);
+  }
+  scene.add(group);
+  return group;
+}
+function pullGrass(group) { scene.remove(group); for (const m of group.children) m.dispose(); }
+// how many tufts each tile shows: fewer on lower graphics, and gradually fewer far away, where you can't tell
+function thinGrass() {
+  const q = QUALITY[qLevel].grass, cam = camera.position;
+  for (const group of [grassMesh, outerGrass]) if (group) for (const m of group.children) {
+    const d = m.boundingSphere.center.distanceTo(cam);
+    m.count = Math.ceil(m.userData.tufts * q * clamp(1.25 - d / 1100, 0.35, 1));
+  }
+}
 function buildGrass(cells) {
-  if (grassMesh) { scene.remove(grassMesh); grassMesh.geometry.dispose(); grassMesh.material.dispose(); grassMesh.dispose(); }
-  if (outerGrass) { scene.remove(outerGrass); outerGrass.dispose(); outerGrass = null; }
+  if (grassMesh) { const old = grassMesh.children[0]; if (old) { old.geometry.dispose(); old.material.dispose(); } pullGrass(grassMesh); }
+  if (outerGrass) { pullGrass(outerGrass); outerGrass = null; }
   const rnd = seeded(77);
   // one tuft = 4 thin, curved, pointed blades
   const pos = [], col = [], idx = [];
@@ -2412,22 +2510,16 @@ function buildGrass(cells) {
     }
   }
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-  tuftCount = spots.length;
   addClouds(gm);   // the cloud shadows dim the grass blades too
-  grassMesh = new THREE.InstancedMesh(geo, gm, tuftCount);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const tint = new THREE.Color();
-  spots.forEach(([x, z], i) => {
+  const tufts = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  spots.forEach(([x, z]) => {
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
     const s = 0.8 + rnd() * 0.45;
     m4.compose(v.set(x, hAt(x, z), z), q, sc.set(s, s * (0.85 + rnd() * 0.3), s));
-    grassMesh.setMatrixAt(i, m4);
     const k = 0.8 + rnd() * 0.4;   // some tufts a little lighter or darker
-    grassMesh.setColorAt(i, tint.setRGB(k * (0.92 + rnd() * 0.16), k, k * (0.9 + rnd() * 0.2), THREE.LinearSRGBColorSpace));
+    tufts.push([x, z, m4.clone(), k * (0.92 + rnd() * 0.16), k, k * (0.9 + rnd() * 0.2)]);
   });
-  grassMesh.frustumCulled = false;
-  grassMesh.receiveShadow = true;
-  scene.add(grassMesh);
+  grassMesh = plantGrass(tufts, geo, gm);
 
   // ---- the neighbors' lawns: real grass blades in a wide band all round the outside of the fence too
   //      (same blades, a little duller). Thick near the fence, thinning out further away, where the
@@ -2444,24 +2536,162 @@ function buildGrass(cells) {
     outer.push([px, pz, 1 + Math.min(1, d / B) * 0.6]);                               // further out: fewer, bigger tufts
   }
   for (let i = outer.length - 1; i > 0; i--) { const j = Math.floor(orng() * (i + 1)); [outer[i], outer[j]] = [outer[j], outer[i]]; }
-  outerCount = outer.length;
-  outerGrass = new THREE.InstancedMesh(geo, gm, Math.max(1, outerCount));
-  outer.forEach(([x, z, big], i) => {
+  const outerTufts = [];
+  outer.forEach(([x, z, big]) => {
     q.setFromAxisAngle(up, orng() * Math.PI * 2);
     const s = (0.8 + orng() * 0.45) * big;
     m4.compose(v.set(x, hAt(x, z), z), q, sc.set(s, s * (0.85 + orng() * 0.3), s));
-    outerGrass.setMatrixAt(i, m4);
     const k = 0.72 + orng() * 0.32;
-    outerGrass.setColorAt(i, tint.setRGB(k * 0.9, k * 0.92, k * 0.82, THREE.LinearSRGBColorSpace));
+    outerTufts.push([x, z, m4.clone(), k * 0.9, k * 0.92, k * 0.82]);
   });
-  outerGrass.frustumCulled = false;
-  outerGrass.receiveShadow = true;
-  scene.add(outerGrass);
+  outerGrass = plantGrass(outerTufts, geo, gm);
 }
 
 // =====================================================================
 //  SCENERY
 // =====================================================================
+// ---- one big mesh instead of a thousand little ones ----
+// A yard is built from one to two thousand small pieces (every fence post, branch, flower and shutter is its own mesh),
+// and the mower and the worker from a hundred more. The graphics chip is asked to draw each one separately, twice a
+// frame (the picture, then the shadows), and phones are slow at that. So once something is built, all its pieces with
+// the same kind of surface are glued into one mesh, with each piece's color stored in its corners. It looks the same.
+//   batchStatic(groups)  the yard and the neighborhood. None of it moves.
+//   glueModel(model)     the mower and the worker, joint by joint, so the legs, arms and handle still move.
+// Left alone: anything see-through, and anything with userData.live = true (set that on a piece that must move or change).
+// Things that fade (see updateFading) are only glued to pieces of the same thing. Add ?batch=off to the address to compare.
+// (The same idea as in Snow Way Out.)
+const BATCH = { on: !/[?&]batch=off/.test(location.search), before: 0, after: 0 };
+const canGlue = (o) => {
+  const m = o.material, g = o.geometry;
+  return o.isMesh && !o.isInstancedMesh && o.visible && !o.children.length && m && !Array.isArray(m) && !m.transparent && !(m.alphaTest > 0) && m.opacity === 1 && !!g.attributes.position && !!g.attributes.normal;
+};
+// a surface whose color can move into the corners: no pictures on it except the main one
+const plainMat = (m) => (m.type === 'MeshStandardMaterial' || m.type === 'MeshPhysicalMaterial')
+  && !(m.normalMap || m.alphaMap || m.emissiveMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.bumpMap || m.transmission);
+// two materials with the same kind differ only in color
+const matKind = (m) => [m.type, m.map ? m.map.uuid : '', m.roughness, m.metalness, m.clearcoat, m.clearcoatRoughness, m.side, m.envMapIntensity, m.flatShading, m.emissive.getHex(), m.emissiveIntensity,
+  m.polygonOffset, m.depthWrite, m.customProgramCacheKey()].join();
+// a copy that keeps the shader changes (three.js leaves those out)
+const cloneMat = (m) => Object.assign(m.clone(), { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey });
+// lots: [{ into, bake, list }], every list has pieces of one kind. Makes one mesh of each list and puts it in the group "into".
+// bake = the colors move into the corners, on a white copy of the material (so other things with that material keep theirs).
+function glueLots(lots) {
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3(), m4 = new THREE.Matrix4(), inv = new THREE.Matrix4(), white = new THREE.Color(1, 1, 1);
+  const whites = new Map();
+  for (const { into, bake, list } of lots) {
+    if (list.length < 2) continue;
+    const first = list[0]; let M = first.material;
+    if (bake) {
+      const kind = matKind(M) + (into.userData.fades ? into.uuid : '');         // (things that fade each need their own)
+      if (!whites.has(kind)) { const w = cloneMat(M); w.color.setRGB(1, 1, 1); w.vertexColors = true; whites.set(kind, w); }
+      M = whites.get(kind);
+    }
+    let nv = 0, ni = 0;
+    for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = M.map ? new Float32Array(nv * 2) : null, col = M.vertexColors ? new Float32Array(nv * 3) : null;
+    const ix = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let at = 0, ai = 0;
+    into.updateWorldMatrix(true, false); inv.copy(into.matrixWorld).invert();
+    for (const o of list) {
+      const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, n = P.count;
+      const c = bake ? o.material.color : white, C = o.material.vertexColors && g.attributes.color;
+      m4.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m4);
+      for (let i = 0, k = at * 3; i < n; i++, k += 3) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m4); pos[k] = v.x; pos[k + 1] = v.y; pos[k + 2] = v.z;
+        v.fromBufferAttribute(N, i).applyNormalMatrix(nm); nor[k] = v.x; nor[k + 1] = v.y; nor[k + 2] = v.z;
+        if (col) { col[k] = c.r * (C ? C.getX(i) : 1); col[k + 1] = c.g * (C ? C.getY(i) : 1); col[k + 2] = c.b * (C ? C.getZ(i) : 1); }
+        if (uv && U) { uv[(at + i) * 2] = U.getX(i); uv[(at + i) * 2 + 1] = U.getY(i); }
+      }
+      const a0 = ai, len = g.index ? g.index.count : n;
+      for (let i = 0; i < len; i++) ix[ai++] = at + (g.index ? g.index.getX(i) : i);
+      if (m4.determinant() < 0) for (let i = a0; i < ai; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; }   // (a mirrored piece: its faces must still point outward)
+      at += n;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(ix, 1));
+    for (const o of list) { o.geometry.dispose(); o.parent.remove(o); }
+    const mesh = new THREE.Mesh(geo, M);
+    mesh.castShadow = first.castShadow && !lots.noShadow?.has(first); mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
+    if (first.userData.noAO) mesh.userData.noAO = true;
+    into.add(mesh); mesh.updateMatrixWorld(true);
+    BATCH.before += list.length; BATCH.after++;
+  }
+}
+function batchStatic(groups) {
+  BATCH.before = BATCH.after = 0;
+  if (!BATCH.on) return;
+  const fading = new Map(); fadeables.forEach((f, i) => { for (const m of f.mats) fading.set(m, i); });
+  const ok = (o) => { if (!canGlue(o) || o === XMAS.star) return false; for (let a = o; a; a = a.parent) if (a.userData.live || !a.visible) return false; return true; };
+  for (const f of fadeables) f.group.userData.fades = true;
+  for (const grp of groups) grp.updateMatrixWorld(true);
+  // pieces whose shadow can't land anywhere we look are glued apart, so the shadow picture skips them
+  sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.updateMatrices(sun);
+  const lit = sun.shadow.getFrustum(), ball = new THREE.Sphere(), lots = new Map(), noShadow = new Set();
+  groups.forEach((grp, gi) => grp.traverse(o => {
+    if (!ok(o)) return;
+    const m = o.material, g = o.geometry, bake = plainMat(m), fade = fading.get(m);
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+    // four quarters around the middle of the yard, so the parts behind the camera can still be skipped
+    const where = ball.radius > 1200 ? 'long' : (ball.center.x > YARD_W / 2 ? 'E' : 'W') + (ball.center.z > YARD_H / 2 ? 'S' : 'N');
+    const cast = o.castShadow && lit.intersectsSphere(ball); if (!cast) noShadow.add(o);
+    const key = [gi, fade ?? where, bake ? matKind(m) : m.uuid, cast, o.receiveShadow, !!o.userData.noAO, o.renderOrder].join('|');
+    if (!lots.has(key)) lots.set(key, { into: fade === undefined ? grp : fadeables[fade].group, bake, list: [] });
+    lots.get(key).list.push(o);
+  }));
+  glueLots(Object.assign([...lots.values()], { noShadow }));
+  glueLeaves(groups, lit);
+  for (const f of fadeables) f.mats = fadeable(f.group).mats;                    // (the glued pieces have materials of their own)
+}
+// the leaves of all the trees in one part of the neighborhood become one set of leaf cards, each with its own tree's color
+function glueLeaves(groups, lit) {
+  const lots = new Map(), ball = new THREE.Sphere(), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  groups.forEach((grp, gi) => grp.traverse(o => {
+    if (!o.userData.leaves) return;
+    o.updateWorldMatrix(true, false); o.computeBoundingSphere(); ball.copy(o.boundingSphere).applyMatrix4(o.matrixWorld);
+    const key = gi + (ball.center.x > YARD_W / 2 ? 'E' : 'W') + (ball.center.z > YARD_H / 2 ? 'S' : 'N') + lit.intersectsSphere(ball);
+    if (!lots.has(key)) lots.set(key, { grp, cast: lit.intersectsSphere(ball), list: [] });
+    lots.get(key).list.push(o);
+  }));
+  for (const { grp, cast, list } of lots.values()) {
+    const first = list[0], M = cloneMat(first.material); M.color.setRGB(1, 1, 1);
+    const all = new THREE.InstancedMesh(first.geometry, M, list.reduce((n, o) => n + o.count, 0));
+    let k = 0;
+    for (const o of list) {
+      for (let i = 0; i < o.count; i++, k++) {
+        o.getMatrixAt(i, m4); all.setMatrixAt(k, m4.premultiply(o.matrixWorld));
+        o.getColorAt(i, col); all.setColorAt(k, col.multiply(o.material.color));
+      }
+      o.parent.remove(o); o.dispose();
+    }
+    all.castShadow = cast; all.receiveShadow = true; all.userData.noAO = true;
+    all.computeBoundingSphere(); grp.add(all);                     // (the groups themselves never move)
+  }
+}
+function glueModel(g) {
+  if (!BATCH.on) return;
+  const ud = g.userData, K = ud.kid, H = ud.handle, before = BATCH.before, after = BATCH.after;
+  const joints = new Set([g, ud.mower, ud.worker, ...ud.legs, ...ud.knees]);
+  if (ud.spinner) joints.add(ud.spinner);
+  if (H) { joints.add(H.P); joints.add(H.Q); }
+  if (K) { for (const j of [K.upper, K.fixed, K.dyn]) joints.add(j); for (const a of K.arms) for (const j of [a.b1, a.b2, a.jE, a.hand]) joints.add(j); }
+  const own = new Set(ud.paint);                              // (the mower's paint is changed later, see styleMower)
+  const lots = new Map();
+  g.updateMatrixWorld(true);
+  g.traverse(o => {
+    if (joints.has(o) || !canGlue(o)) return;
+    let j = o.parent; while (!joints.has(j)) { if (j.userData.live || !j.visible) return; j = j.parent; }
+    const m = o.material, bake = plainMat(m) && !own.has(m);
+    const key = [j.uuid, bake ? matKind(m) : m.uuid, o.castShadow, o.receiveShadow, !!o.userData.noAO, o.renderOrder].join('|');
+    if (!lots.has(key)) lots.set(key, { into: j, bake, list: [] });
+    lots.get(key).list.push(o);
+  });
+  glueLots([...lots.values()]);
+  BATCH.before = before; BATCH.after = after;
+}
 const fadeables = [];   // buildings that turn see-through when they stand between you and the camera: { group, mats, box }, see updateFading (never trees)
 // everything in a group fades together (or a white window frame would hang in the air when the house is gone)
 function fadeable(group) {
@@ -2840,6 +3070,7 @@ function buildTree(x, z, r, rnd, mulch, parent = scene) {
   }
   cards.count = i;
   cards.castShadow = true; cards.receiveShadow = true;
+  cards.userData.leaves = true;            // (glued to the other trees' leaves, see glueLeaves)
   cards.userData.noAO = true;              // (the contact shading can't see the see-through parts of the cards)
   g.add(cards);
   g.userData.tree = [x, z];
@@ -2948,7 +3179,7 @@ function buildHood() {
   sun.target.position.set(W / 2, 0, H / 2);
   Object.assign(sun.shadow.camera, { left: -560 * k, right: 560 * k, top: 560 * k, bottom: -560 * k, near: 100, far: 2200 * k });
   sun.shadow.camera.updateProjectionMatrix();
-  scene.fog.near = 900 * k; scene.fog.far = 2600 * k;
+  scene.fog.near = 900 * k; scene.fog.far = 6000 * k;
 }
 
 // Flower beds: stone edging, mulch, little plants with flowers
@@ -3006,7 +3237,7 @@ function buildDriveway() {
   ctx.fillStyle = 'rgba(110,107,101,0.25)'; ctx.beginPath(); ctx.ellipse(d.w / 2 + 4, 46, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
   // a slab of concrete with softly rounded edges, sitting a little above the soil
   const geo = HG.on ? new THREE.BoxGeometry(d.w, 3, len, 1, 1, Math.ceil(len / 12)) : new RoundedBoxGeometry(d.w, 3, len, 2, 1.2);
-  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: texFrom(c), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const m = new THREE.Mesh(geo, mat(0xffffff, { map: texFrom(c), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   m.position.set(d.x + d.w / 2, -0.6, d.y + len / 2);
   m.receiveShadow = true;
   yardGroup.add(m);
@@ -4069,6 +4300,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   g.userData.worker = wg;
   if (ghost) g.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
   parent.add(g);
+  if (!ghost) glueModel(g);
   return g;
 }
 function disposeModel(obj) {
@@ -4861,13 +5093,14 @@ function setWeather(w) {
   const wet = w === 'rain';
   rain.visible = wet;
   snowFall.visible = w === 'snow';
-  scene.fog.near = 900; scene.fog.far = 2600;
+  skyLook(wet ? 'rain' : w === 'snow' ? 'snow' : 'sun');
+  scene.fog.near = 900; scene.fog.far = 6000;
   if (w === 'snow') {
     // a crisp winter afternoon: cool white light, a soft blue-white haze
     sun.intensity = 2.3; sun.color.set(0xfff0dc);
     hemi.color.set(0xe2ecff); hemi.intensity = 0.5;
     renderer.toneMappingExposure = 0.86;
-    scene.fog.color.set(0xdfe7f1); scene.fog.near = 700; scene.fog.far = 2300;
+    scene.fog.color.set(SKY_LOOK.snow.low); scene.fog.near = 700; scene.fog.far = 2300;
     grade.uniforms.warmth.value = -0.02;
     grade.uniforms.saturation.value = 1.06;
     grade.uniforms.contrast.value = 1.05;
@@ -4876,11 +5109,11 @@ function setWeather(w) {
   }
   // sunny days: warm golden late-afternoon light and haze. Rainy days: flat and grey.
   sun.intensity = wet ? 0.9 : 3.4;
-  sun.color.set(wet ? 0xdfe6ee : 0xffc489);
-  hemi.color.set(wet ? 0xdcecff : 0xffdcbc); hemi.intensity = wet ? 0.24 : 0.3;
-  renderer.toneMappingExposure = wet ? 0.7 : 0.95;
-  scene.fog.color.set(wet ? 0x9aa6b0 : 0xf3d6b4);
-  grade.uniforms.warmth.value = wet ? 0 : 0.075;
+  sun.color.set(wet ? 0xdfe6ee : 0xffd6a3);
+  hemi.color.set(wet ? 0xdcecff : 0xf2ecff); hemi.intensity = wet ? 0.95 : 0.62;
+  renderer.toneMappingExposure = wet ? 1.0 : 1.04;
+  scene.fog.color.set(SKY_LOOK[wet ? 'rain' : 'sun'].low);
+  grade.uniforms.warmth.value = wet ? 0 : 0.035;
   grade.uniforms.saturation.value = wet ? 1.0 : 1.04;
   grade.uniforms.contrast.value = wet ? 1.04 : 1.05;
   grade.uniforms.vignette.value = wet ? 0.32 : 0.4;
@@ -5044,6 +5277,7 @@ function loadYard(id) {
   COLS = YARD_W / CELL; ROWS = YARD_H / CELL;
   cellsTemplate = new Uint8Array(COLS * ROWS);
   G.cells = new Uint8Array(COLS * ROWS);
+  sky.position.set(YARD_W / 2, 0, YARD_H / 2);
   buildHeights(); buildHillShade(); makeMask(); sizeGround(); sizeMini();
   // 1. clear out the old house, trees, beds, driveway, fence and neighborhood
   for (const grp of [yardGroup, hoodGroup]) {
@@ -5067,6 +5301,7 @@ function loadYard(id) {
   buildFallenLeaves();
   if (HG.on) drapeScenery();
   buildHillLand();
+  batchStatic([yardGroup, hoodGroup]);
   spawnBirds();
   // 3. work out which cells are grass, and the medal times
   cellsTemplate.fill(0); grassTotal = 0;
@@ -5085,8 +5320,6 @@ function loadYard(id) {
     * (1 + OBSTACLE_PACE * ((YARD.trees || []).length + (YARD.beds || []).length + (YARD.props || []).length));
   for (const k of ['gold', 'silver', 'bronze']) medalT[k] = Math.round(robotT * MEDALS[k] * (YARD.medalEase || 1));
   buildGrass(cellsTemplate);
-  grassMesh.count = Math.floor(tuftCount * QUALITY[qLevel].grass);   // (QUALITY is set up further down)
-  if (outerGrass) outerGrass.count = Math.floor(outerCount * QUALITY[qLevel].grass);
 }
 
 const G = { cells: new Uint8Array(COLS * ROWS), ghostShown: true, inHub: true, mower: { x: 0, y: 0, rot: 0 } };
@@ -6128,21 +6361,26 @@ const QUALITY = [
   { name: txt`Medium`, pr: 1,    grass: 0.6, post: true, bloom: false },
   { name: txt`Low`,    pr: 0.75, grass: 0.3, post: false, bloom: false }
 ];
+// On Auto, a phone starts out sharper than its level says and only loses that if it can't keep up (see checkSpeed):
+// a slightly softer picture is less of a loss than fewer blades of grass.
+let sharp = 0;                          // which of these it is on now
+const SHARP = window.matchMedia('(pointer: coarse)').matches ? [1.5, 1.25, 1] : [1];
+const sharpOf = () => Math.min(window.devicePixelRatio || 1, Math.max(QUALITY[qLevel].pr, qAuto && qLevel < 2 ? SHARP[sharp] : qAuto && qLevel === 2 && SHARP.length > 1 ? 1 : 0));
 let qLevel = 0, qAuto = true;
 try { const q = localStorage.getItem('lmg3d_quality'); if (q !== null) { qLevel = +q; qAuto = false; } } catch (e) {}
 // "Auto" on phones and tablets: start on Medium (no glow effect, normal sharpness), and on Low for phones with
 // few processor cores or little memory. It still drops a level by itself if the game runs slowly.
-if (qAuto && window.matchMedia('(pointer: coarse)').matches) {
+function autoLevel() {
+  if (!window.matchMedia('(pointer: coarse)').matches) return 0;
   const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
-  qLevel = cores <= 4 || mem <= 3 ? 2 : 1;
+  return cores <= 4 || mem <= 3 ? 2 : 1;
 }
+if (qAuto) qLevel = autoLevel();
 function applyQuality() {
   const q = QUALITY[qLevel];
   try { perfMark('quality-' + qLevel); } catch (e) {}
-  renderer.setPixelRatio(q.pr);
+  renderer.setPixelRatio(sharpOf());
   resize();
-  if (grassMesh) grassMesh.count = Math.floor(tuftCount * q.grass);
-  if (outerGrass) outerGrass.count = Math.floor(outerCount * q.grass);
   bloom.enabled = q.bloom;
   gtao.enabled = !!q.ao;
 }
@@ -6155,6 +6393,7 @@ function checkSpeed(dt) {
   if (fpsMeter.t < 3) return;
   const fps = fpsMeter.frames / fpsMeter.t;
   fpsMeter.t = 0; fpsMeter.frames = 0;
+  if (fps < 45 && qLevel < 2 && sharp < SHARP.length - 1) { perfMark('graphics-lowered'); sharp++; applyQuality(); return; }
   if (fps < 40) {
     perfMark('graphics-lowered');
     qLevel++;
@@ -6255,7 +6494,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000);
   const gap = (now - lastT) / 1000, t0 = performance.now();
   lastT = now;
-  timeU.value = now / 1000;
+  timeU.value = sky.material.uniforms.time.value = now / 1000;
   checkSpeed((now - (frame.prev || now)) / 1000); frame.prev = now;
   update(dt);
   updateBirds(dt);
@@ -6268,6 +6507,7 @@ function frame(now) {
   updateWinter(dt);
   updateCamera(dt, false);
   if (TITLE.on) titleCamera(dt);
+  thinGrass();
   updateFading(dt);
   updateTiltDbg();
   drawMini();
@@ -6921,6 +7161,7 @@ function updateCamera(dt, snap) {
 // roof, not the box around them. Two hidden spots start a fade and it lasts until none is hidden, so nothing flickers
 // and a thin post passing by does nothing.
 const FADE = { start: 2, to: 0.12 };
+let fadeTick = 0;
 const fadeRay = new THREE.Raycaster(), tmpV = new THREE.Vector3(), fadeP = new THREE.Vector3(), fadeHits = [];
 const FADE_SPOTS = [[0, 14], [18, 12], [-40, 25], [-40, 45], [-40, 66]];       // [ahead of the mower's middle, height]: mower, front of it, legs, chest, head
 function updateFading(dt) {
@@ -6939,8 +7180,9 @@ function updateFading(dt) {
     for (const mt of f.mats) mt.side = mt.userData.side;
     return n;
   };
-  for (const f of fadeables) {
-    f.hit = on && hiddenSpots(f) >= (f.hit ? 1 : FADE.start);
+  fadeTick++;
+  fadeables.forEach((f, i) => {
+    if (!on) f.hit = false; else if ((fadeTick + i) % 4 === 0) f.hit = hiddenSpots(f) >= (f.hit ? 1 : FADE.start);   // (take turns: looking at one building every frame is plenty)
     const want = f.hit ? FADE.to : 1;
     f.cur = f.cur === undefined ? 1 : f.cur + (want - f.cur) * (1 - Math.exp(-dt * 8));
     const see = f.cur < 0.98;
@@ -6949,7 +7191,7 @@ function updateFading(dt) {
       mt.opacity = see ? f.cur : 1;
       mt.depthWrite = !see;
     }
-  }
+  });
 }
 
 // =====================================================================
@@ -8538,7 +8780,7 @@ function showTitle(page = 'main') {
     const [k, v] = b.dataset.set.split('|');
     if (k === 'sound' && (v === 'on') !== SFX.on) SFX.toggle();
     if (k === 'gfx') {
-      if (v === 'auto') { qAuto = true; qLevel = 0; try { localStorage.removeItem('lmg3d_quality'); } catch (err) {} }
+      if (v === 'auto') { qAuto = true; qLevel = autoLevel(); sharp = 0; try { localStorage.removeItem('lmg3d_quality'); } catch (err) {} }
       else { qAuto = false; qLevel = +v; try { localStorage.setItem('lmg3d_quality', qLevel); } catch (err) {} }
       applyQuality();
     }
