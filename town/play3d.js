@@ -344,6 +344,7 @@ if (DAYS) {
   twJobs = function () {
     _jobs();
     const card = $('twCard'), h = card.querySelector('h1');
+    card.querySelectorAll('[data-site]').forEach(b => { const need = jobNeeds(b.dataset.site); if (need) b.outerHTML = `<span style="font-family:var(--hand);color:var(--pencil)">${txt`needs: ${need.name}`}</span>`; });
     h.insertAdjacentHTML('afterend', `${storyBar()}<h3>${txt`Today`}</h3>${dayList()}<div class="btns"><button data-endday>${txt`End the day`}</button></div><h3>${txt`Everywhere`}</h3>`);
     dayWire(card);
   };

@@ -102,6 +102,11 @@ function twInfo(id) {
     background: #dff0c8; border: 3px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); color: var(--ink); }
   #twGo small { display: block; font-family: var(--hand); font-weight: 400; font-size: 17px; color: var(--green); }
   #twGo.show { display: block; }
+  #twBlow { position: fixed; right: calc(128px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 8; display: none; width: 84px; height: 84px; border-radius: 50%;
+    font-family: var(--print); font-weight: 800; font-size: 17px; line-height: 1.05; color: var(--ink); background: var(--paper, #f7f0dc); border: 4px solid var(--pencil); touch-action: none; }
+  body.inleaf #twBlow.show { display: block; }
+  body.twcard #twBlow { display: none !important; }
+  #twBlow.on { background: #dff0c8; border-color: var(--green); }
   #twCard { z-index: 30; text-align: left; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow-y: auto; box-sizing: border-box;
     width: min(560px, 94vw); min-width: 0; top: 50%; padding: 12px 18px 14px; }
   #twCard h1 { margin: 0 34px 4px 0; font-size: 28px; }
@@ -138,6 +143,7 @@ function twInfo(id) {
     <button id="twJobs">${txt`Jobs`}</button><button id="twSound" class="quiet"></button><button id="twFs" class="quiet">${ic('full')}</button>`);
   add('canvas', 'twMini', '').width = 300; $('twMini').height = 216;
   add('button', 'twGo', '');
+  add('button', 'twBlow', '');
   add('div', 'twCard', '', 'card hidden');
   add('div', 'twFrame', '');
 }
@@ -497,7 +503,7 @@ function buildTown() {
     });
     block(x - 4, z - 4, w + 8, h + 8);
   };
-  const tree = (x, z, r, autumn) => { const keep = AUTUMN; AUTUMN = autumn ? 1 : 0; own(() => buildTree(x, z, r, rnd, false, false, P)); AUTUMN = keep; round(x, z, 9); };
+  const tree = (x, z, r, autumn) => { const keep = AUTUMN; AUTUMN = autumn ? 1 : 0; buildTree(x, z, r, rnd, false, P); AUTUMN = keep; round(x, z, 9); };
   const board = (lines, x, y, z, w, h, bg = '#f6eed6', fg = '#2a2a33', rotY = 0) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: twSignTex(lines, bg, fg), roughness: 0.8, side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.rotation.y = rotY; m.userData.live = true; P.add(m); signs.push(m); return m;
@@ -540,7 +546,7 @@ function buildTown() {
     pond.rotation.x = -Math.PI / 2; pond.position.set(300, 0.15, 330); pond.receiveShadow = true; P.add(pond);
     const snow = new THREE.Mesh(new THREE.CircleGeometry(210, 40), mat(0xf2f5f7, { roughness: 1 }));
     snow.rotation.x = -Math.PI / 2; snow.position.set(300, 0.05, 330); snow.receiveShadow = true; P.add(snow);
-    for (const [x, z, r] of [[140, 200, 30], [460, 180, 26], [120, 420, 24], [330, 130, 34]]) { own(() => buildPine(x, z, r, P, false, false)); round(x, z, 10); }
+    for (const [x, z, r] of [[140, 200, 30], [460, 180, 26], [120, 420, 24], [330, 130, 34]]) { buildPine(x, z, r, P, false, false); round(x, z, 10); }
     TW.blocks.push({ x: 215, y: 245, w: 170, h: 170 });
   }
 
@@ -632,7 +638,7 @@ function buildTown() {
   for (let k = 0; k < 26; k++) {
     const a = k / 26 * Math.PI * 2, x = TW.w / 2 + Math.cos(a) * (TW.w / 2 + 160 + rnd() * 200), z = Math.min(2150, 1100 + Math.sin(a) * (1300 + rnd() * 200));
     if (z > 2150 || TW_ROADS.some(r => x > r.x - 60 && x < r.x + r.w + 60 && z > r.z - 60 && z < r.z + r.h + 60)) continue;
-    own(() => buildTree(x, z, 30 + rnd() * 16, rnd, false, false, P));
+    buildTree(x, z, 30 + rnd() * 16, rnd, false, P);
   }
 
   // ---- every job: a ring painted on the road where you stop, and its name floating above ----
@@ -896,6 +902,13 @@ function twShop() {
   }));
 }
 $('twGo').addEventListener('click', () => twOpenSite(TW.near));
+function leafAir(on) {
+  LF.air = on;
+  $('twBlow').classList.toggle('on', on);
+  $('twBlow').innerHTML = on ? txt`Blower<br>ON` : txt`Blower<br>OFF`;
+}
+$('twBlow').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); leafAir(!LF.air); });
+window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && TW.mode === 'leaf' && LF.tool === 'blower' && !twCardOpen()) { e.preventDefault(); leafAir(!LF.air); } });
 $('twJobs').addEventListener('click', () => twJobs());
 $('twSound').addEventListener('click', () => { SFX.toggle(); twSoundBtn(); });
 $('twFs').addEventListener('click', () => { toggleFullscreen(); setTimeout(() => $('twFs').classList.toggle('hidden', FS.on()), 400); });
@@ -903,12 +916,12 @@ $('twFs').addEventListener('click', () => { toggleFullscreen(); setTimeout(() =>
 // ---------------------------------------------------------------------
 //  3. LEAF ME ALONE IN 3D: the same leaf rules as the 2D game (game/leaves.js in the leaf-me-alone repo),
 //     in Grass Routes' yards. You walk the way you mow: GO, and steer. The rake trails behind you and pulls
-//     the leaves along; the blower blows where you face and rests while you face away from the tarp.
+//     the leaves along; the blower (a switch) blows a steady stream straight ahead.
 // ---------------------------------------------------------------------
 const LEAF = {
   count: 300, doneAt: 0.92, blowerPrice: 40, medalBonus: { gold: 10, silver: 5, bronze: 0 },
   walk: 118, back: 70, turn: 3.3, body: 8,                 // the worker on foot
-  blower: { range: 210, halfAngle: 0.7, power: 950, nozzle: 14, spread: 0, edge: 0.8, gather: 0.9, aim: 0.85, face: 0.6, hop: 160 },
+  blower: { range: 160, halfAngle: 0.6, speed: 170, grip: 9, funnel: 2, nozzle: 14, hop: 170, ignore: 0.45 },   // one steady stream: same push everywhere in it
   rake: { reach: 28, half: 31, depth: 16, funnel: 4 },
   leaf: { radius: 5, drag: 3.3, bounce: 0.35, flutter: 0.9, gap: 9, fence: 22, slip: 520 },
   gust: { every: [24, 40], secs: 2.2, push: 130 }          // now and then the wind scatters the loose leaves
@@ -974,7 +987,7 @@ function leafCard() {
     return `<div class="row"><div class="nm">${twEsc(y.name)}<small>${open ? (best ? `<i class="medal" style="background:${medalCol[medal]}"></i>${txt`best ${Math.round(best)}s`}` : c.done.includes(d.id) ? txt`cleared` : txt`the leaves are waiting`) : txt`clear the yard before first`}</small></div>
       <div class="pr">$${d.pay}</div>${open && !dayWhyNot('leaf') ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
   }).join('');
-  const el = twCard(`<h1>Leaf Me Alone</h1>${dayWhyNot('leaf') ? `<p style="font-weight:700">${dayWhyNot('leaf')}</p>` : ''}<p>${tool === 'blower' ? txt`Get behind the leaves and point at the tarp: that is when the blower runs, and the leaves head for it.`
+  const el = twCard(`<h1>Leaf Me Alone</h1>${dayWhyNot('leaf') ? `<p style="font-weight:700">${dayWhyNot('leaf')}</p>` : ''}<p>${tool === 'blower' ? txt`Get behind the leaves, point at the tarp and switch the blower on. The leaves slide the way you face.`
       : txt`The rake trails behind you. Walk through the leaves and on across the blue tarp to drop them there.`}</p>${rows}
     <div class="btns">${c.owned.includes('blower') ? `<button data-tool>${tool === 'blower' ? txt`Use the rake instead` : txt`Use the leaf blower`}</button>`
       : `<button data-buyb ${twMoney() < LEAF.blowerPrice ? 'disabled' : ''}>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>`}</div>`);
@@ -1039,24 +1052,21 @@ class Leaf3Sim {
         if ((rest[i] -= dt) <= 0) state[i] = 2;
         continue;
       }
-      let ax = 0, ay = 0;
+      let ax = 0, ay = 0, blown = false;
       const dx = x[i] - nx, dy = y[i] - ny, d2 = dx * dx + dy * dy;
-      if (blowing && d2 < R2) {                 // the blower: a cone of air in front of the nozzle, strongest close up
-        const d = Math.sqrt(d2) || 1, along = (dx * c + dy * s) / d, close = d < 26;
-        if (along > cosHalf || close) {
-          const edge = close ? 1 : B.edge + (1 - B.edge) * (along - cosHalf) / (1 - cosHalf), f = B.power * (1 - d / range) * edge * light[i];
-          const side = close ? 0 : (dy * c - dx * s) / d * B.gather;
-          let ux = c * (1 - B.spread) + dx / d * B.spread + s * side, uy = s * (1 - B.spread) + dy / d * B.spread - c * side;
-          // helping hand: when you blow roughly towards the tarp, each leaf leans its way there
-          const hx = tcx - x[i], hy = tcy - y[i], hd = Math.sqrt(hx * hx + hy * hy) || 1, lean = B.aim * Math.max(0, (c * hx + s * hy) / hd);
-          ux += (hx / hd - ux) * lean; uy += (hy / hd - uy) * lean;
-          ax += ux * f; ay += uy * f;
+      if (rest[i] > 0) rest[i] -= dt;            // (just bounced off the fence: the air leaves it alone for a moment)
+      else if (blowing && d2 < R2) {             // the blower: every leaf in the stream slides the way you face, all at one speed
+        const d = Math.sqrt(d2) || 1;
+        if ((dx * c + dy * s) / d > cosHalf || d < 26) {
+          const k = Math.min(1, B.grip * dt);
+          const in_ = (dy * c - dx * s) * B.funnel;                     // and drifts in towards the middle of the stream, so it can be aimed
+          vx[i] += ((c * B.speed + s * in_) / keep - vx[i]) * k; vy[i] += ((s * B.speed - c * in_) / keep - vy[i]) * k; blown = true;
         }
       }
       if (windy) { const w = light[i] * (0.8 + 0.2 * Math.sin(phase[i] + time * 6)); ax += wx * w; ay += wy * w; }
       const sp2 = vx[i] * vx[i] + vy[i] * vy[i];
-      if (sp2 > 500) { const side = Math.sin(phase[i] + time * 8) * L.flutter; ax += -vy[i] * side; ay += vx[i] * side; }
-      if (ax !== 0 || ay !== 0 || sp2 > 1) {
+      if (sp2 > 500 && !blown) { const side = Math.sin(phase[i] + time * 8) * L.flutter; ax += -vy[i] * side; ay += vx[i] * side; }
+      if (blown || ax !== 0 || ay !== 0 || sp2 > 1) {
         vx[i] = (vx[i] + ax * dt) * keep; vy[i] = (vy[i] + ay * dt) * keep;
         x[i] += vx[i] * dt; y[i] += vy[i] * dt;
         rot[i] += (vx[i] * 0.016 + vy[i] * 0.011) * dt * (i % 2 ? 1 : -1) * 3;
@@ -1071,9 +1081,10 @@ class Leaf3Sim {
       const bx = x[i] - p.x, by = y[i] - p.y, b2 = bx * bx + by * by;      // your feet nudge leaves out of the way
       if (b2 < bodyR * bodyR && b2 > 0.01) { const b = Math.sqrt(b2); x[i] = p.x + bx / b * bodyR; y[i] = p.y + by / b * bodyR; }
       // blown into the fence, a leaf hops back out a little, so it is never stuck where you cannot get behind it
-      if ((ax !== 0 || ay !== 0) && blowing && (x[i] < x0 || x[i] > x1 || y[i] < y0 || y[i] > y1)) {
-        if (x[i] < x0 || x[i] > x1) { vx[i] = (x[i] < x0 ? 1 : -1) * B.hop; vy[i] += Math.sign(tcy - y[i]) * L.slip * dt; x[i] = clamp(x[i], x0, x1); }
-        if (y[i] < y0 || y[i] > y1) { vy[i] = (y[i] < y0 ? 1 : -1) * B.hop; vx[i] += Math.sign(tcx - x[i]) * L.slip * dt; y[i] = clamp(y[i], y0, y1); }
+      if (blown && (x[i] < x0 || x[i] > x1 || y[i] < y0 || y[i] > y1)) {
+        if (x[i] < x0 || x[i] > x1) { vx[i] = (x[i] < x0 ? 1 : -1) * B.hop; x[i] = clamp(x[i], x0, x1); }
+        if (y[i] < y0 || y[i] > y1) { vy[i] = (y[i] < y0 ? 1 : -1) * B.hop; y[i] = clamp(y[i], y0, y1); }
+        rest[i] = B.ignore;
       }
       if (x[i] < x0) { x[i] = x0; vx[i] = Math.abs(vx[i]) * L.bounce; } else if (x[i] > x1) { x[i] = x1; vx[i] = -Math.abs(vx[i]) * L.bounce; }
       if (y[i] < y0) { y[i] = y0; vy[i] = Math.abs(vy[i]) * L.bounce; } else if (y[i] > y1) { y[i] = y1; vy[i] = -Math.abs(vy[i]) * L.bounce; }
@@ -1082,7 +1093,7 @@ class Leaf3Sim {
         const hit = lfPushOut(o, yard.blocks[b], L.radius);
         if (hit) {
           x[i] = o.x; y[i] = o.y;
-          const slip = ax !== 0 || ay !== 0 ? L.slip * dt : 0;   // blown against a wall it slips along it towards the tarp, so it never stays pinned
+          const slip = blown || ax !== 0 || ay !== 0 ? L.slip * dt : 0;   // blown against a wall it slips along it towards the tarp, so it never stays pinned
           if (hit === 'x') { vx[i] *= -L.bounce; vy[i] += Math.sign(tcy - y[i]) * slip; } else { vy[i] *= -L.bounce; vx[i] += Math.sign(tcx - x[i]) * slip; }
         }
       }
@@ -1146,6 +1157,7 @@ function leafYard(def) {
 
 function leafStart(id) {
   const def = LEAF_YARDS.find(d => d.id === id) || LEAF_YARDS[0], c = leafCareer();
+  leafAir(false);
   LF.def = def; LF.tool = c.owned.includes('blower') && c.tool === 'blower' ? 'blower' : 'rake';
   twCloseCard();
   if (TW.mode === 'town') leaveTown();
@@ -1198,7 +1210,7 @@ function leafStart(id) {
   SFX.setProfile('trimmer'); SFX.engine(false);
   leafHud(); leafDraw(0);
   updateCamera(0, true);
-  note(LF.tool === 'blower' ? txt`Get behind the leaves and point at the blue tarp. The blower only runs when you face it.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
+  note(LF.tool === 'blower' ? isPhone ? txt`Get behind the leaves, point at the blue tarp and tap the blower button.` : txt`Get behind the leaves, point at the blue tarp and press Space to blow.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
 }
 // the worker with a rake or a leaf blower (Grass Routes' own worker, the one who holds the string trimmer)
 function leafModel() {
@@ -1290,13 +1302,12 @@ function leafUpdate(dt) {
     m.x = nx; m.y = ny;
   }
   const moved = Math.hypot(m.x - px, m.y - py);
-  // the tool: the rake pulls while you walk forward; the blower blows unless you face away from the tarp
-  const toTarp = Math.atan2(T.y + T.h / 2 - m.y, T.x + T.w / 2 - m.x), facing = Math.cos(wrapAngle(toTarp - m.rot));
-  const onTarp = m.x > T.x && m.x < T.x + T.w && m.y > T.y && m.y < T.y + T.h;
-  const blow = LF.tool === 'blower' && G.started && (facing > LEAF.blower.face || onTarp);
+  // the tool: the rake pulls while you walk forward; the blower blows all the time, straight ahead
+  const blow = LF.tool === 'blower' && G.started && LF.air;
+  $('twBlow').classList.toggle('show', LF.tool === 'blower' && !G.finished && !twCardOpen());
   // a gust of wind now and then
   let wind = null;
-  if (G.started && (LF.gustT -= dt) < 0) {
+  if (G.started && LF.tool === 'rake' && (LF.gustT -= dt) < 0) {
     if (!LF.gust) { const a = Math.random() * 6.283; LF.gust = { ax: Math.cos(a) * LEAF.gust.push, ay: Math.sin(a) * LEAF.gust.push, t: LEAF.gust.secs }; note(txt`A gust of wind!`, '#ffab7a'); SFX.noiseHit(1.8, 500, 0.12); }
     wind = LF.gust;
     if ((LF.gust.t -= dt) <= 0) { LF.gust = null; LF.gustT = LEAF.gust.every[0] + Math.random() * (LEAF.gust.every[1] - LEAF.gust.every[0]); }

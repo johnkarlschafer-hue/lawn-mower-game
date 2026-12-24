@@ -95,3 +95,11 @@ The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The shor
 - 2026-12-23 The leaf job keeps its own save keys (`leafme_career`, `leaf3d_best_<yard>`), not `lmg...`. Why: the same save works for the 2D and 3D leaf game. If a site's cloud save copies only `lmg` keys, add these there.
 - 2026-12-23 The town stays on branch `claude/project-thread-flm4x6` until John has played it. Merging to `main` would put `town/` files on the live site, though not into the game.
 - 2026-12-24 A reason to drive (town/play3d.js): each town day has three jobs with a $20 bonus, the first day is always lawn, leaves and windows, there is no timer and nothing to lose. Arrows on the road, a pin and a note in the corner lead to the job; 14 coins worth $1 lie on the streets each day. Why: without a goal the town was only a long menu.
+
+## 2026-12-24: the town gets a story (John picked "build this plan")
+- Goal: your own shop on Main Street. One thing to buy next, at the Tool shop, and each one opens a job: ladder $60 (windows), apron $90 (bakery), fork $120 (garden), detector $150 (beach), hay sides $200 (hay), shop $500. Lawns and leaves are open from the start. Prices are first guesses.
+- Each job has 2 goes a day. A "go" is pay arriving (pays within 40 seconds count once). You stay in a job until you leave or its goes are used up. You end the day from the Jobs list or the corner note.
+- This replaces "3 jobs a day with a $20 bonus". The save is `town_story`.
+- The shop itself is only a purchase and a message for now; a shop building you can see is on the later list.
+- Leaf blower: a BLOWER on/off button (Space on a keyboard). One stream, same push everywhere in it, leaves slide the way you face and drift to its middle. No wind gusts while you use it. A button, not always on, so walking round the leaves doesn't scatter them.
+- See-through: the camera thread's new rule (only what is really between camera and player). Town trees are never see-through.
