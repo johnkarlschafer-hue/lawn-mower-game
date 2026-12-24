@@ -4,6 +4,18 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-24: the handle stays down, and buildings fade only when they hide you (John)
+
+- **The push-mower handle stays down when he walks in a line**, both hands on it, arms out. Before, it tipped nearly upright all
+  the way along every fence. It now tips up a little (`KIDSTEP.raiseMax`), and only while the mower is really turning. A grip that
+  pokes through a fence for a moment is better than an upright handle.
+- He stands a step further back, so his arms are out. Uphill he leans in and his elbows bend (`hillLean`, `elbowAt`).
+- **A building fades only when it stands between the camera and you.** Being close to it, or it filling the screen beside you, is no
+  reason any more (this replaces those two rules from 2026-12-23). `updateFading` tests the real walls and roof, not the box around them.
+- **Trees never fade.** They can hide you for a moment (about 4% of random views). John isn't sure they ever need to fade.
+- Checked with 4,800 random views over 12 yards: buildings faded for no reason in 1,458 before and 0 now, and a building left solid
+  hid the player in 0.
+
 ### 2026-12-23: nothing big may block the view (Game Studio thread)
 
 - John's daughter got a roof across most of her screen in the unicorn yard. The old rule faded a building only when it was exactly

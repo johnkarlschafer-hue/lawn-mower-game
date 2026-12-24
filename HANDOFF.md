@@ -92,7 +92,7 @@ There are no scenes: one loop calls `update(dt)`, and the screens are HTML cards
 | Days and summers | `SUMMER` (7809), `easyWeek`, `rollDay` (7898), `nextDay` |
 | Starting a job | `startJob` (7558), then `newRun` (5192) |
 | Driving and cutting | `update` (6288), `mowAt` (6683), `reachable` (5081: which grass counts) |
-| Kid and handle poses | `kidPose` (5497) |
+| Kid and handle poses | `kidPose` (5531) |
 | Phone controls, controllers | `phoneInput` (5998), `padDrive` (5764) |
 | Title, first visit | `showTitle` (8323), `FIRST_VISIT` (9292), `firstStraightIn` (8505) |
 | Daily Yard, yard editor | `dailyDesign` (8716), `ED` (8561) |
