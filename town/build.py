@@ -14,7 +14,7 @@ the 3D Leaf Me Alone, and a frame the 2D games open in. Grass Routes' index-3d.h
 The other games are read from folders next to this one (../pane-relief and so on), on the branch named in GAMES
 (no checkout needed: git archive reads the branch). Each game page gets two lines at the very top of <head>:
 window.__PORTAL = 'town' and town.js. The games' own code is not changed."""
-import io, os, shutil, subprocess, sys, tarfile
+import io, os, re, shutil, subprocess, sys, tarfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOWN = os.path.join(ROOT, 'town')
@@ -61,13 +61,13 @@ def world():
         html = html.replace('<title>', '<title>Leaf Me Alone · ', 1)
     else:
         # a brand-new Grass Routes business starts with the town wallet's money, not its own $15
-        html = swap(html, "money: BIZ.startMoney,", "money: window.TOWN ? TOWN.startMoney(BIZ.startMoney) : BIZ.startMoney,", 'newCareer')
-        first = ("<script>window.__PORTAL = 'town'; window.__TOWN_HERE = 'grass';" + (' window.__COFFEE = false;' if PLAY else '') + "</script>\n"
-                 '<script src="town.js"></script>\n')
+        first = "<script>window.__PORTAL = 'town';" + (' window.__COFFEE = false;' if PLAY else '') + "</script>\n"
     html = swap(html, '<script src="lang/es.js"></script>', first + '<script src="lang/es.js"></script>\n<script src="lang/town-es.js"></script>', 'the language line')
+    if not LEAF:                                    # the town shows whole dollars everywhere (the price of a litre of gas keeps its cents)
+        html = html.replace("'$' + v.toFixed(2)", "'$' + Math.round(v)")
+        html = re.sub(r'\$\$\{((?![^}]*gasPrice)[^{}]*?)\.toFixed\(2\)\}', r'$${Math.round(\1)}', html)
     packed = PB.bundle(html, PB.fetch('three@' + PB.THREE), OUT)
     if not packed: sys.exit('Could not pack the game (esbuild is missing for this computer).')
-    import re
     packed = re.sub(r'<link rel="manifest"[^>]*>\s*', '', packed)
     if 'cdn.jsdelivr.net' in packed: sys.exit('A jsdelivr link is left in index-3d.html: update tools/portal_build.py.')
     if DEMO:        # (a private Claude demo page wants a short description of itself)

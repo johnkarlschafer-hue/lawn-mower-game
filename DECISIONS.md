@@ -101,5 +101,12 @@ The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The shor
 - Each job has 2 goes a day. A "go" is pay arriving (pays within 40 seconds count once). You stay in a job until you leave or its goes are used up. You end the day from the Jobs list or the corner note.
 - This replaces "3 jobs a day with a $20 bonus". The save is `town_story`.
 - The shop itself is only a purchase and a message for now; a shop building you can see is on the later list.
-- Leaf blower: a BLOW button you hold (it walks you too; Space on a keyboard), like the 2D game. One stream, same push everywhere in it, leaves slide the way you face and drift to its middle. No wind gusts while you use it. Held, not always on, so walking round the leaves doesn't scatter them.
+- Leaf blower: no button (John found BLOW buttons "extremely confusing"). It blows by itself while you walk towards the tarp's side and rests otherwise, like the 2D game. One stream, the same push everywhere, leaves drift to its middle, and the white shape on the lawn shows it. No wind gusts with it.
 - See-through: the camera thread's new rule (only what is really between camera and player). Town trees are never see-through.
+
+## 2026-12-24, later: the town is only the map (John changed their mind after playing the story version)
+- Gone: the shared shop goal, the shared wallet, the daily limits, coins and the tool shop menu. Each game keeps its own money, upgrades and progress, and you stay in it until you choose to leave. This replaces the story section above.
+- The seven yards Grass Routes and Leaf Me Alone share are real houses on a new street, Orchard Road, south-east of Main Street. Knock on a door to mow or clear that yard. A mown lawn shows stripes; leaves stay until that yard is cleared.
+- Driving is optional: the Jobs list has Show the way (arrows) and Go (straight there).
+- Money inside the town is shown in whole dollars. The live Grass Routes site is not changed by this.
+- Later list: the rest of Grass Routes' customers as houses, more homes round Main Street, a sign on a house when its job is done.

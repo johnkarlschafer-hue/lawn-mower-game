@@ -22,11 +22,10 @@ const TW = {
   mode: null,                    // 'town' | 'leaf' | null (Grass Routes as usual)
   group: null, truck: null, truckG: null, blocks: [], rounds: [], near: null, frame: null, miniT: 0
 };
-const TOWNW = window.TOWN ? window.TOWN.wallet : { money: 0, log: [] };
 // One codebase, two builds: inside the town the money is the town wallet (town.js); as a game on its own
 // (build.py --leaf sets window.__W3_ONLY = 'leaf') there is no town and the leaf game keeps its own money.
 const W3_ONLY = window.__W3_ONLY || null;
-const twMoney = () => Math.floor(window.TOWN ? (window.TOWN.fresh(), TOWNW.money) : leafCareer().money);
+const twMoney = () => Math.floor(leafCareer().money);                 // the leaf game's own money
 const twJson = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const twKeys = (prefix) => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(prefix)) n++; } catch (e) {} return n; };
 const twEsc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,13 +36,13 @@ const TW_ROADS = [
   { x: 440, z: 535, w: 1790, h: 130 },       // Maple Lane
   { x: 835, z: 535, w: 130, h: 1500 },       // First Avenue
   { x: 2035, z: 535, w: 130, h: 830 },       // Second Avenue
-  { x: 1435, z: 1235, w: 130, h: 960 }       // Beach Road
+  { x: 1435, z: 1235, w: 130, h: 960 },      // Beach Road
+  { x: 1435, z: 1700, w: 1965, h: 130 }      // Orchard Road, where the customers live
 ];
 // ---- the jobs: where you stop (x, z), and what opens ----
 const TW_SITES = [
   { id: 'grass', name: 'Grass Routes', go: txt`Mow lawns`, x: 1090, z: 600, col: '#2f6f22' },
   { id: 'leaf', name: 'Leaf Me Alone', go: txt`Clear leaves`, x: 1700, z: 600, col: '#b3541e' },
-  { id: 'shop', name: txt`Tool shop`, go: txt`Look at tools`, x: 1130, z: 1300, col: '#2a2a33' },
   { id: 'pane', name: 'Pane Relief', go: txt`Clean windows`, x: 1640, z: 1300, col: '#2f6f9f', frame: 'pane-relief' },
   { id: 'dough', name: 'Dough Nut', go: txt`Run the bakery`, x: 2010, z: 1300, col: '#a8457a', frame: 'dough-nut' },
   { id: 'weed', name: 'Weed It and Reap', go: txt`Pull weeds`, x: 900, z: 1760, col: '#5d7a1f', frame: 'weed-it-and-reap' },
@@ -72,7 +71,6 @@ function twInfo(id) {
     bale: () => ({ what: txt`Stack the hay bales on the trailer and drive them to the barn without losing the load.`,
       rows: [[txt`Fields delivered`, twKeys('baleout_scores_')], [txt`Pays`, txt`$20 a new field, $8 again, $3 a bale`]] }),
     snow: () => ({ what: txt`Plow the driveways and push the snow onto the lawns. The plow comes to town with the first snow.`, rows: [] }),
-    shop: () => ({ what: '', rows: [] })
   })[id]();
 }
 
@@ -102,11 +100,6 @@ function twInfo(id) {
     background: #dff0c8; border: 3px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); color: var(--ink); }
   #twGo small { display: block; font-family: var(--hand); font-weight: 400; font-size: 17px; color: var(--green); }
   #twGo.show { display: block; }
-  #twBlow { position: fixed; right: calc(128px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 8; display: none; width: 84px; height: 84px; border-radius: 50%;
-    font-family: var(--print); font-weight: 800; font-size: 17px; line-height: 1.05; color: var(--ink); background: var(--paper, #f7f0dc); border: 4px solid var(--pencil); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  body.inleaf #twBlow.show { display: block; }
-  body.twcard #twBlow { display: none !important; }
-  #twBlow.on { background: #dff0c8; border-color: var(--green); }
   #twCard { z-index: 30; text-align: left; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow-y: auto; box-sizing: border-box;
     width: min(560px, 94vw); min-width: 0; top: 50%; padding: 12px 18px 14px; }
   #twCard h1 { margin: 0 34px 4px 0; font-size: 28px; }
@@ -139,11 +132,10 @@ function twInfo(id) {
   `;
   document.head.appendChild(css);
   const add = (tag, id, html, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; e.innerHTML = html || ''; document.body.appendChild(e); return e; };
-  add('div', 'twBar', `<b class="t">Odd Jobs Town</b><span class="w"><small>${txt`Wallet`}</small><span id="twMoney">$0</span></span><span class="sp"></span>
+  add('div', 'twBar', `<b class="t">Odd Jobs Town</b><span class="sp"></span>
     <button id="twJobs">${txt`Jobs`}</button><button id="twSound" class="quiet"></button><button id="twFs" class="quiet">${ic('full')}</button>`);
   add('canvas', 'twMini', '').width = 300; $('twMini').height = 216;
   add('button', 'twGo', '');
-  add('button', 'twBlow', txt`Hold to<br>BLOW`);
   add('div', 'twCard', '', 'card hidden');
   add('div', 'twFrame', '');
 }
@@ -166,7 +158,6 @@ function twCloseCard(byUser) {
   if (byUser && f) f();
 }
 const twCardOpen = () => !$('twCard').classList.contains('hidden');
-function twShowMoney() { $('twMoney').textContent = '$' + twMoney(); }
 function twSoundBtn() { $('twSound').innerHTML = SFX.on ? ic('sound') : ic('mute'); }
 
 // ---------------------------------------------------------------------
@@ -573,7 +564,7 @@ function buildTown() {
     ring.castShadow = ice.castShadow = true;
     barC([0, -44, 0], [0, -80, 0], 3, mat(0x8a8f96, { metalness: 0.6, roughness: 0.4 }), d, true);
   }
-  for (const [x, z, r] of [[2200, 1480, 26], [1780, 1500, 24], [1700, 1700, 30], [2000, 1750, 34], [2300, 1800, 28], [1250, 1500, 26], [1200, 1800, 32], [1330, 2000, 24], [1750, 2000, 26]]) tree(x, z, r, false);
+  for (const [x, z, r] of [[2200, 1480, 26], [1780, 1500, 24], [1700, 1700, 30], [2000, 1750, 34], [2300, 1800, 28], [1250, 1500, 26], [1200, 1800, 32], [1330, 2000, 24], [1750, 2000, 26]]) if (x < 1600 || x > 3400) tree(x, z, r, false);           // (Orchard Road has its houses there)
 
   // ---- First Avenue: the garden plots (Weed It and Reap) ----
   {
@@ -641,12 +632,14 @@ function buildTown() {
     buildTree(x, z, 30 + rnd() * 16, rnd, false, P);
   }
 
+  if (!W3_ONLY) buildLots(P, own, flat, block);
+
   // ---- every job: a ring painted on the road where you stop, and its name floating above ----
   for (const s of TW_SITES) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(58, 70, 40), new THREE.MeshBasicMaterial({ color: s.locked ? 0xd8dde2 : 0xffe066, transparent: true, opacity: 0.85, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(s.x, 0.6, s.z); ring.userData.live = true; P.add(ring);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: twSignTex([s.name, s.locked ? txt`when winter comes` : s.go], '#f6eed6', s.col), toneMapped: false, depthWrite: false }));
-    sp.scale.set(210, 66, 1); sp.position.set(s.x, 215, s.z + (s.z < 700 ? -150 : s.id === 'dough' || s.id === 'tide' ? 130 : s.id === 'weed' ? 0 : -130));
+    sp.scale.set(s.lot ? 150 : 210, s.lot ? 48 : 66, 1); sp.position.set(s.x, 215, s.z + (s.lot ? (s.lot.n ? -90 : 90) : s.z < 700 ? -150 : s.id === 'dough' || s.id === 'tide' ? 130 : s.id === 'weed' ? 0 : -130));
     if (s.id === 'weed') sp.position.x -= 200;
     sp.userData.live = true; P.add(sp); s.sprite = sp; s.ring = ring;
   }
@@ -699,8 +692,7 @@ function enterTown(spot) {
   scene.fog.near = 1500; scene.fog.far = 4600;
   SFX.setProfile('tractor42');
   if (isPhone && ctrl.mode !== 'touch') setMode('touch');
-  if (window.TOWN) { TOWN.fresh(); career.money = TOWNW.money; TOWN.adopt('grass'); }
-  twShowMoney(); twSoundBtn();
+  twSoundBtn();
   $('twFs').classList.toggle('hidden', !FS.can || FS.app || FS.on());
   TW.near = null; $('twGo').classList.remove('show');
   TW.skyAt = TW.skyAt || sky.position.clone(); sky.position.set(TW.ox + TW.w / 2, 0, TW.oz + TW.h / 2);
@@ -818,12 +810,11 @@ function townMini() {
 function twOpenSite(s) {
   if (!s) return;
   if (TW.mode !== 'town') enterTown(s.id);
-  if (s.id === 'shop') return twShop();
   if (s.id === 'leaf') return leafCard();
   const info = twInfo(s.id);
   const c = twCard(`<h1>${twEsc(s.name)}</h1><p>${info.what}</p>
     ${info.rows.length ? `<table>${info.rows.map(([a, b]) => `<tr><td>${a}</td><td>${twEsc(b)}</td></tr>`).join('')}</table>` : ''}
-    <div class="btns">${dayWhyNot(s.id) ? `<span style="font-family:var(--print);font-weight:700">${dayWhyNot(s.id)}</span>` : s.locked ? `<span style="font-family:var(--hand);font-size:19px;color:var(--pencil)">${txt`Coming when winter comes to town.`}</span>` : `<button class="big" data-go>${s.go} ▶</button>`}</div>`);
+    <div class="btns">${s.locked ? `<span style="font-family:var(--hand);font-size:19px;color:var(--pencil)">${txt`Coming when winter comes to town.`}</span>` : `<button class="big" data-go>${s.go} ▶</button>`}</div>`);
   const go = c.querySelector('[data-go]');
   if (go) go.addEventListener('click', () => { twCloseCard(); if (s.id === 'grass') twGrass(); else twFrame(s); });
 }
@@ -841,7 +832,7 @@ function twFrame(s) {
   const f = document.createElement('iframe');
   f.src = `games/${s.frame}/index.html`; f.allow = 'fullscreen; autoplay; gamepad'; f.title = s.name;
   $('twFrame').appendChild(f);
-  TW.frame = { el: f, site: s, money: twMoney() };
+  TW.frame = { el: f, site: s };
   document.body.classList.add('twframe');
   PAUSE.on = true; PAUSE.drawn = 0;                      // the town stands still (and saves the battery) while you work
   SFX.engine(false); if (SFX.ctx) SFX.ctx.suspend();
@@ -850,24 +841,14 @@ function twFrame(s) {
 }
 function twFrameClose() {
   if (!TW.frame) return;
-  const { el, site, money } = TW.frame;
+  const { el } = TW.frame;
   el.remove(); TW.frame = null;
   document.body.classList.remove('twframe');
   PAUSE.on = false; lastT = performance.now();
   if (SFX.ctx && !document.hidden) SFX.ctx.resume();
   window.focus();
-  twSyncWallet();
-  const d = twMoney() - money;
-  if (d > 0) { note(txt`${site.name} paid $${d} into your wallet`, '#c6f0a8'); SFX.cash(); }
 }
 window.addEventListener('message', (e) => { if (TW.frame && e.source === TW.frame.el.contentWindow && e.data && e.data.town === 'home') twFrameClose(); });
-// another page (a framed game) changed the wallet: Grass Routes' own money follows it
-function twSyncWallet() {
-  if (!window.TOWN) return;
-  TOWN.fresh(); career.money = TOWNW.money; TOWN.adopt('grass'); saveCareer(); twShowMoney();
-}
-window.addEventListener('storage', (e) => { if (e.key === 'town_wallet' && TW.mode === 'town') { TOWN.fresh(); twShowMoney(); } });
-
 // the list of every job (so you never HAVE to drive): tap one to go straight there
 function twJobs() {
   const c = twCard(`<h1>${txt`Jobs in town`}</h1>` + TW_SITES.map(s => `<div class="row"><i class="dot" style="background:${s.locked ? '#d8dde2' : s.col}"></i>
@@ -876,54 +857,20 @@ function twJobs() {
     `<p style="font-size:13.5px;color:var(--pencil);margin-top:8px">${isPhone ? txt`Or drive there: hold GO and drag the pad to steer.` : txt`Or drive there: arrow keys or WASD. Enter opens the job you are parked at.`}</p>`);
   c.querySelectorAll('[data-site]').forEach(b => b.addEventListener('click', () => { const s = twSite(b.dataset.site); twCloseCard(); enterTown(s.id); twOpenSite(s); }));
 }
-const storyShopRow = () => { const it = storyNext(); return `${storyBar()}${it ? `<div class="btns"><button class="big" data-story ${twMoney() < it.price ? 'disabled' : ''}>${txt`Buy`}: ${it.name} · $${it.price}</button></div>` : ''}`; };
-// the tool shop: one wallet buys every game's tools
-function twShop() {
-  const c0 = career, leaf = leafCareer(), money = twMoney();
-  const grass = [];
-  if (c0.mower === 'walk30' || !(c0.upg && c0.upg.blade)) grass.push({ id: 'blade', name: txt`Sharp new blade`, what: txt`Dad's mower walks faster`, price: BIZ.bladePrice, own: !!(c0.upg && c0.upg.blade) });
-  for (const m of MOWERS) if (!m.hidden && m.price > 0) grass.push({ id: m.id, name: m.name.split(' · ')[0], what: m.name.split(' · ')[1] || '', price: m.price, own: c0.owned.includes(m.id), wait: (m.summer || 1) > (c0.summer || 1) ? txt`summer ${m.summer}` : '' });
-  const rows = (game, items) => items.map(it => `<div class="row"><div class="nm">${twEsc(it.name)}<small>${twEsc(it.what)}</small></div><div class="pr">$${it.price}</div>
-    ${it.own ? `<span style="font-family:var(--hand);color:var(--green)">${txt`yours`}</span>` : it.wait ? `<span style="font-size:13px;color:var(--pencil)">${it.wait}</span>`
-      : `<button data-buy="${game}:${it.id}" ${money < it.price ? 'disabled' : ''}>${txt`Buy`}</button>`}</div>`).join('');
-  const names = { grass: 'Grass Routes', leaf: 'Leaf Me Alone', pane: 'Pane Relief', bale: 'Bale Out', dough: 'Dough Nut', weed: 'Weed It and Reap', tide: 'Tide and Seek' };
-  const log = (TOWNW.log || []).slice(0, 4).map(([g, n, what]) => `<li>${twEsc(names[g] || 'Town')}: ${n < 0 ? '-' : '+'}$${Math.abs(Math.round(n))} ${twEsc(what)}</li>`).join('');
-  const c = twCard(`<h1>${txt`Tool shop`}</h1><p>${txt`One wallet for every job in town:`} <b style="color:var(--green)">$${money}</b></p>
-    ${DAYS ? storyShopRow() : ''}<h3>Leaf Me Alone</h3>${rows('leaf', [{ id: 'blower', name: txt`Leaf blower`, what: txt`blows the leaves to the tarp, much faster than the rake`, price: LEAF.blowerPrice, own: leaf.owned.includes('blower') }])}
-    <h3>Grass Routes</h3>${rows('grass', grass)}
-    ${log ? `<h3>${txt`Lately`}</h3><ul class="log">${log}</ul>` : ''}`);
-  const sb = c.querySelector('[data-story]');
-  if (sb) sb.addEventListener('click', () => { const it = storyBuy(); twShowMoney(); if (it) storyOpened(it); });
-  c.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
-    const [game, id] = b.dataset.buy.split(':');
-    if (game === 'grass') { if (buyThing(id)) twSyncWallet(); }
-    else if (leafBuyBlower()) SFX.medal('gold');
-    twShowMoney(); twShop();
-  }));
-}
 $('twGo').addEventListener('click', () => twOpenSite(TW.near));
-function leafAir(on, touch) {
-  LF.air = on; LF.airTouch = on && !!touch;
-  $('twBlow').classList.toggle('on', on);
-}
-$('twBlow').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); try { e.target.setPointerCapture(e.pointerId); } catch (x) {} leafAir(true, true); });
-for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('twBlow').addEventListener(n, () => leafAir(false));
-$('twBlow').addEventListener('contextmenu', (e) => e.preventDefault());
-window.addEventListener('keydown', (e) => { if (e.code === 'Space' && TW.mode === 'leaf' && LF.tool === 'blower' && !twCardOpen()) { e.preventDefault(); leafAir(true); } });
-window.addEventListener('keyup', (e) => { if (e.code === 'Space' && LF.air) leafAir(false); });
-window.addEventListener('blur', () => leafAir(false));
+$('twJobs').addEventListener('click', () => twJobs());
 $('twSound').addEventListener('click', () => { SFX.toggle(); twSoundBtn(); });
 $('twFs').addEventListener('click', () => { toggleFullscreen(); setTimeout(() => $('twFs').classList.toggle('hidden', FS.on()), 400); });
 
 // ---------------------------------------------------------------------
 //  3. LEAF ME ALONE IN 3D: the same leaf rules as the 2D game (game/leaves.js in the leaf-me-alone repo),
 //     in Grass Routes' yards. You walk the way you mow: GO, and steer. The rake trails behind you and pulls
-//     the leaves along; the blower (held) blows a steady stream straight ahead.
+//     the leaves along; the blower blows a steady stream ahead while you walk tarp-wards.
 // ---------------------------------------------------------------------
 const LEAF = {
   count: 300, doneAt: 0.92, blowerPrice: 40, medalBonus: { gold: 10, silver: 5, bronze: 0 },
   walk: 118, back: 70, turn: 3.3, body: 8,                 // the worker on foot
-  blower: { range: 160, halfAngle: 0.6, speed: 170, grip: 9, funnel: 2, nozzle: 14, hop: 170, ignore: 0.45 },   // one steady stream: same push everywhere in it
+  blower: { range: 160, wide: 36, flare: 0.3, speed: 225, grip: 9, funnel: 3, nozzle: 14, hop: 170, ignore: 0.45, on: 0.2, off: -0.25 },   // one steady stream: same push everywhere in it
   rake: { reach: 28, half: 31, depth: 16, funnel: 4 },
   leaf: { radius: 5, drag: 3.3, bounce: 0.35, flutter: 0.9, gap: 9, fence: 22, slip: 520 },
   gust: { every: [24, 40], secs: 2.2, push: 130 }          // now and then the wind scatters the loose leaves
@@ -952,12 +899,11 @@ function lfTex() {
 }
 // the leaf business is saved where the 2D game saves it ("leafme_career"), so the two agree
 function leafCareer() { return { money: 0, owned: ['rake'], done: [], tool: 'rake', ...(twJson('leafme_career') || {}) }; }
-function leafSave(c) { try { localStorage.setItem('leafme_career', JSON.stringify({ ...c, money: window.TOWN ? twMoney() : c.money })); } catch (e) {} }
+function leafSave(c) { try { localStorage.setItem('leafme_career', JSON.stringify({ ...c, money: c.money })); } catch (e) {} }
 function leafBuyBlower() {
   const c = leafCareer();
   if (c.owned.includes('blower')) return false;
-  if (window.TOWN) { if (!TOWN.spend(LEAF.blowerPrice, 'leaf', 'Leaf blower')) return false; twSyncWallet(); }
-  else { if (c.money < LEAF.blowerPrice) return false; c.money -= LEAF.blowerPrice; }
+  if (c.money < LEAF.blowerPrice) return false; c.money -= LEAF.blowerPrice;
   c.owned.push('blower'); c.tool = 'blower'; leafSave(c);
   return true;
 }
@@ -987,15 +933,15 @@ function leafCard() {
     const y = YARDS.find(v => v.id === d.id), open = leafOpen(i, c), best = leafBest(d.id, tool), md = leafMedals(y, tool);
     const medal = best ? (best <= md.gold ? 'gold' : best <= md.silver ? 'silver' : 'bronze') : null;
     return `<div class="row"><div class="nm">${twEsc(y.name)}<small>${open ? (best ? `<i class="medal" style="background:${medalCol[medal]}"></i>${txt`best ${Math.round(best)}s`}` : c.done.includes(d.id) ? txt`cleared` : txt`the leaves are waiting`) : txt`clear the yard before first`}</small></div>
-      <div class="pr">$${d.pay}</div>${open && !dayWhyNot('leaf') ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
+      <div class="pr">$${d.pay}</div>${open ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
   }).join('');
-  const el = twCard(`<h1>Leaf Me Alone</h1>${dayWhyNot('leaf') ? `<p style="font-weight:700">${dayWhyNot('leaf')}</p>` : ''}<p>${tool === 'blower' ? txt`Get behind the leaves, point at the tarp and hold BLOW. The leaves slide the way you face.`
+  const el = twCard(`<h1>Leaf Me Alone</h1><p>${tool === 'blower' ? txt`Walk behind the leaves towards the tarp. The blower runs by itself, and the leaves slide the way you walk.`
       : txt`The rake trails behind you. Walk through the leaves and on across the blue tarp to drop them there.`}</p>${rows}
     <div class="btns">${c.owned.includes('blower') ? `<button data-tool>${tool === 'blower' ? txt`Use the rake instead` : txt`Use the leaf blower`}</button>`
       : `<button data-buyb ${twMoney() < LEAF.blowerPrice ? 'disabled' : ''}>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>`}</div>`);
   el.querySelectorAll('[data-yard]').forEach(b => b.addEventListener('click', () => { twCloseCard(); leafStart(b.dataset.yard); }));
   const t = el.querySelector('[data-tool]'); if (t) t.addEventListener('click', () => { c.tool = tool === 'blower' ? 'rake' : 'blower'; leafSave(c); leafCard(); });
-  const bb = el.querySelector('[data-buyb]'); if (bb) bb.addEventListener('click', () => { if (leafBuyBlower()) { SFX.medal('gold'); twShowMoney(); } leafCard(); });
+  const bb = el.querySelector('[data-buyb]'); if (bb) bb.addEventListener('click', () => { if (leafBuyBlower()) SFX.medal('gold'); leafCard(); });
   if (W3_ONLY) {       // (on its own there is nothing behind this card to go back to)
     el.querySelector('[data-x]').classList.add('hidden');
     el.querySelector('.btns').insertAdjacentHTML('beforeend', `<span style="font-family:var(--print);font-weight:700;color:var(--green);margin-left:auto">$${twMoney()}</span><button class="quiet" data-snd>${SFX.on ? ic('sound') : ic('mute')}</button>`);
@@ -1038,7 +984,7 @@ class Leaf3Sim {
     const { x, y, vx, vy, rot, light, phase, state, rest, n, yard } = this, B = LEAF.blower, L = LEAF.leaf, RK = LEAF.rake, T = yard.tarp;
     this.time += dt; this.caught = 0; this.raked = 0;
     const time = this.time, c = Math.cos(p.angle), s = Math.sin(p.angle), nx = p.x + c * B.nozzle, ny = p.y + s * B.nozzle;
-    const range = B.range, cosHalf = Math.cos(B.halfAngle), R2 = range * range, blowing = p.blow, raking = p.rake;
+    const range = B.range, R2 = 2 * range * range, blowing = p.blow, raking = p.rake;
     const keep = Math.exp(-L.drag * dt), keepTarp = Math.exp(-5 * dt), tcx = T.x + T.w / 2, tcy = T.y + T.h / 2;
     const x0 = L.fence, x1 = yard.w - L.fence, y0 = L.fence, y1 = yard.h - L.fence, bodyR = LEAF.body + 3, o = this._o || (this._o = { x: 0, y: 0 });
     const wx = wind ? wind.ax : 0, wy = wind ? wind.ay : 0, windy = wx !== 0 || wy !== 0;
@@ -1058,8 +1004,8 @@ class Leaf3Sim {
       const dx = x[i] - nx, dy = y[i] - ny, d2 = dx * dx + dy * dy;
       if (rest[i] > 0) rest[i] -= dt;            // (just bounced off the fence: the air leaves it alone for a moment)
       else if (blowing && d2 < R2) {             // the blower: every leaf in the stream slides the way you face, all at one speed
-        const d = Math.sqrt(d2) || 1;
-        if ((dx * c + dy * s) / d > cosHalf || d < 26) {
+        const along = dx * c + dy * s;
+        if (along > -30 && along < range && Math.abs(dy * c - dx * s) < B.wide + B.flare * Math.max(0, along)) {
           const k = Math.min(1, B.grip * dt);
           const in_ = (dy * c - dx * s) * B.funnel;                     // and drifts in towards the middle of the stream, so it can be aimed
           vx[i] += ((c * B.speed + s * in_) / keep - vx[i]) * k; vy[i] += ((s * B.speed - c * in_) / keep - vy[i]) * k; blown = true;
@@ -1159,7 +1105,7 @@ function leafYard(def) {
 
 function leafStart(id) {
   const def = LEAF_YARDS.find(d => d.id === id) || LEAF_YARDS[0], c = leafCareer();
-  leafAir(false);
+  LF.air = false;
   LF.def = def; LF.tool = c.owned.includes('blower') && c.tool === 'blower' ? 'blower' : 'rake';
   twCloseCard();
   if (TW.mode === 'town') leaveTown();
@@ -1212,7 +1158,7 @@ function leafStart(id) {
   SFX.setProfile('trimmer'); SFX.engine(false);
   leafHud(); leafDraw(0);
   updateCamera(0, true);
-  note(LF.tool === 'blower' ? isPhone ? txt`Get behind the leaves, point at the blue tarp and hold BLOW. It walks you forward too.` : txt`Get behind the leaves, point at the blue tarp and hold Space to blow.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
+  note(LF.tool === 'blower' ? txt`Walk behind the leaves towards the blue tarp. The blower runs by itself.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
 }
 // the worker with a rake or a leaf blower (Grass Routes' own worker, the one who holds the string trimmer)
 function leafModel() {
@@ -1233,8 +1179,8 @@ function leafModel() {
     barC([-1, 13, 6], [4, 9, 6], 3.1, black, mg, true);
     barC([-22, 40, 5], [-14, 41, 8], 1.2, black, mg, true);
     // the stream of air, drawn as a pale fan on the grass
-    const B = LEAF.blower, sh = new THREE.Shape(); sh.moveTo(0, 0);
-    for (let a = -B.halfAngle; a <= B.halfAngle + 0.01; a += B.halfAngle / 6) sh.lineTo(Math.cos(a) * B.range * 0.8, Math.sin(a) * B.range * 0.8);
+    const B = LEAF.blower, sh = new THREE.Shape(), far = B.wide + B.flare * B.range;       // exactly the area that moves leaves
+    sh.moveTo(0, -B.wide); sh.lineTo(B.range, -far); sh.lineTo(B.range, far); sh.lineTo(0, B.wide);
     const fan = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, depthWrite: false }));
     fan.rotation.x = Math.PI / 2; fan.position.set(4, 1.6, 0); mg.add(fan); LF.cone = fan;
   }
@@ -1279,9 +1225,7 @@ function leafUpdate(dt) {
     const ph = phoneInput(dt), gp = padDrive();
     if (gp) { turn = gp.turn; drive = gp.drive; } else if (ph) { turn = ph.turn; drive = ph.drive; }
   }
-  const air = LF.tool === 'blower' && LF.air && !twCardOpen();
-  if (air && LF.airTouch && drive === 0) drive = 0.8;            // (holding BLOW walks you forward too)
-  if ((turn !== 0 || drive !== 0 || air) && !G.started) G.started = true;
+  if ((turn !== 0 || drive !== 0) && !G.started) G.started = true;
   if (G.started) G.elapsed += dt;
   G.throttle += (drive - G.throttle) * (1 - Math.exp(-dt / 0.09));
   if (Math.abs(G.throttle) < 0.01 && drive === 0) G.throttle = 0;
@@ -1307,8 +1251,11 @@ function leafUpdate(dt) {
   }
   const moved = Math.hypot(m.x - px, m.y - py);
   // the tool: the rake pulls while you walk forward; the blower blows all the time, straight ahead
-  const blow = air && G.started;
-  $('twBlow').classList.toggle('show', LF.tool === 'blower' && !G.finished && !twCardOpen());
+  // no button (John's call): it blows by itself while you walk towards the tarp's side of the yard, and rests while you
+  // walk away or stand still. Two thresholds, so it does not flicker.
+  const facing = Math.cos(wrapAngle(Math.atan2(T.y + T.h / 2 - m.y, T.x + T.w / 2 - m.x) - m.rot));
+  if (facing > LEAF.blower.on) LF.air = true; else if (facing < LEAF.blower.off) LF.air = false;
+  const blow = LF.tool === 'blower' && G.started && moved > 0.1 && th > 0 && LF.air;
   // a gust of wind now and then
   let wind = null;
   if (G.started && LF.tool === 'rake' && (LF.gustT -= dt) < 0) {
@@ -1335,7 +1282,7 @@ function leafUpdate(dt) {
   ud.knees[1].rotation.z = moved > 0.1 ? -Math.max(0, -Math.cos(G.walk * 0.12)) * 0.75 : 0;
   ud.worker.position.y = moved > 0.1 ? Math.abs(Math.cos(G.walk * 0.12)) * 1.1 : 0;
   if (rake) ud.mower.rotation.z = moved > 0.1 && s.raked ? Math.sin(performance.now() / 90) * 0.02 : 0;
-  if (LF.cone) { LF.cone.visible = blow; LF.cone.material.opacity = 0.07 + 0.05 * Math.sin(performance.now() / 45); }
+  if (LF.cone) LF.cone.material.opacity = blow ? 0.2 + 0.04 * Math.sin(performance.now() / 45) : 0.05;     // clear while it blows, faint while it rests
   leafDraw(); leafHud();
   updateFading(dt);
   if (!LF.said && s.fraction > 0.8 * LEAF.doneAt) { LF.said = true; note(txt`Nearly there: fetch the last few leaves.`, '#fff3a0'); }
@@ -1347,7 +1294,7 @@ function leafFinish() {
   const def = LF.def, t = G.elapsed, md = LF.medal, medal = t <= md.gold ? 'gold' : t <= md.silver ? 'silver' : 'bronze';
   const tip = LEAF.medalBonus[medal], earned = def.pay + tip, c = leafCareer(), first = !c.done.includes(def.id);
   if (first) c.done.push(def.id);
-  if (window.TOWN) { TOWN.earn(earned, 'leaf', YARD.name); twSyncWallet(); } else c.money += earned;
+  c.money += earned;
   leafSave(c);
   const best = twJson('leaf3d_best_' + def.id) || {}, newBest = !best[LF.tool] || t < best[LF.tool];
   if (newBest) { best[LF.tool] = Math.round(t * 10) / 10; try { localStorage.setItem('leaf3d_best_' + def.id, JSON.stringify(best)); } catch (e) {} }
@@ -1355,8 +1302,6 @@ function leafFinish() {
   const i = LEAF_YARDS.indexOf(def), nxt = LEAF_YARDS[i + 1], nextY = nxt && YARDS.find(y => y.id === nxt.id), money = twMoney();
   const canBlow = !c.owned.includes('blower');
   const medalCol = { gold: '#d9a400', silver: '#a9b0b8', bronze: '#b0703a' }, medalName = { gold: txt`Gold`, silver: txt`Silver`, bronze: txt`Bronze` };
-  if (DAYS) dayCheck();
-  const out = !!dayWhyNot('leaf');
   setTimeout(() => {
     if (TW.mode !== 'leaf' || !G.finished) return;
     const el = twCard(`<h1>${txt`Yard cleared!`}</h1>
@@ -1365,9 +1310,8 @@ function leafFinish() {
       <tr><td>${txt`Pay`}${tip ? ' + ' + txt`tip` : ''}</td><td style="color:var(--green)">+$${earned}</td></tr>
       <tr><td>${txt`Wallet`}</td><td>$${money}</td></tr></table>
       ${canBlow ? `<p>${money >= LEAF.blowerPrice ? txt`You can afford the leaf blower now.` : txt`Saving for the leaf blower: $${money} of $${LEAF.blowerPrice}.`}</p>` : ''}
-      ${out ? `<p style="font-weight:700">${txt`That's all the leaf work for today.`}</p>` : ''}
-      <div class="btns">${out ? `<button class="big" data-town>${txt`Drive to another job`} ▶</button>` : `${canBlow && money >= LEAF.blowerPrice ? `<button class="big" data-buyb>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>` : nextY ? `<button class="big" data-next>${txt`Next: ${nextY.name}`} ▶</button>` : `<button class="big" data-again>${txt`Again`} ▶</button>`}
-      ${nextY && !(canBlow && money >= LEAF.blowerPrice) ? `<button data-again>${txt`Again`}</button>` : ''}<button data-town>${W3_ONLY ? txt`Customers` : txt`Back to town`}</button>`}</div>`, () => enterTown('leaf'));
+            <div class="btns">${canBlow && money >= LEAF.blowerPrice ? `<button class="big" data-buyb>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>` : nextY ? `<button class="big" data-next>${txt`Next: ${nextY.name}`} ▶</button>` : `<button class="big" data-again>${txt`Again`} ▶</button>`}
+      ${nextY && !(canBlow && money >= LEAF.blowerPrice) ? `<button data-again>${txt`Again`}</button>` : ''}<button data-town>${W3_ONLY ? txt`Customers` : txt`Back to town`}</button></div>`, () => enterTown('leaf'));
     const on = (sel, fn) => { const b = el.querySelector(sel); if (b) b.addEventListener('click', fn); };
     on('[data-next]', () => { twCloseCard(); leafStart(nxt.id); });
     on('[data-again]', () => { twCloseCard(); leafStart(def.id); });
@@ -1407,13 +1351,12 @@ window.addEventListener('keydown', (e) => {
   const wake = () => { if (SFX.ctx && SFX.ctx.state === 'running') { EV.forEach(n => window.removeEventListener(n, wake, true)); return; } if (!TW.frame) SFX.init(); };
   EV.forEach(n => window.addEventListener(n, wake, true));
 }
-window.__town = { TW, LF, LEAF, enterTown, leafStart, twOpenSite, twSite, twFrame, twFrameClose, twJobs, twShop, leafCard, get sim() { return LF.sim; }, get autumn() { return AUTUMN; }, step: (dt) => update(dt), get career() { return career; } };   // for testing
+window.__town = { TW, LF, LEAF, enterTown, leafStart, twOpenSite, twSite, twFrame, twFrameClose, twJobs, leafCard, get sim() { return LF.sim; }, get autumn() { return AUTUMN; }, step: (dt) => update(dt), get career() { return career; } };   // for testing
 // start in town (unless the page came back in the middle of a lawn)
 if (W3_ONLY) { document.title = 'Leaf Me Alone'; leafMenu(); }
 else if (G.inHub) {
   enterTown();
-  if (DAYS) { if (W3_first || !dayNow.seen) { if (!twCardOpen()) dayMorning(); } }
-  else if (W3_first) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a job. Drive Dad's pickup to one, stop on the yellow ring and tap the button.`}</p>
+  if (W3_first) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a game of its own. Your neighbors live on Orchard Road. Drive there in Dad's pickup, or go straight from the Jobs list.`}</p>
     <p>${isPhone ? txt`Hold GO and drag the pad to steer. REV backs up.` : txt`Arrow keys or WASD to drive. Enter opens the job you are parked at.`}</p>
     <div class="btns"><button class="big" data-ok>${txt`Let's go`} ▶</button><button data-jobs>${txt`Show me the jobs`}</button></div>`);
   const ok = $('twCard').querySelector('[data-ok]'), jb = $('twCard').querySelector('[data-jobs]');
