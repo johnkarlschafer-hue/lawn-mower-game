@@ -101,5 +101,5 @@ The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The shor
 - Each job has 2 goes a day. A "go" is pay arriving (pays within 40 seconds count once). You stay in a job until you leave or its goes are used up. You end the day from the Jobs list or the corner note.
 - This replaces "3 jobs a day with a $20 bonus". The save is `town_story`.
 - The shop itself is only a purchase and a message for now; a shop building you can see is on the later list.
-- Leaf blower: a BLOWER on/off button (Space on a keyboard). One stream, same push everywhere in it, leaves slide the way you face and drift to its middle. No wind gusts while you use it. A button, not always on, so walking round the leaves doesn't scatter them.
+- Leaf blower: a BLOW button you hold (it walks you too; Space on a keyboard), like the 2D game. One stream, same push everywhere in it, leaves slide the way you face and drift to its middle. No wind gusts while you use it. Held, not always on, so walking round the leaves doesn't scatter them.
 - See-through: the camera thread's new rule (only what is really between camera and player). Town trees are never see-through.

@@ -103,7 +103,7 @@ function twInfo(id) {
   #twGo small { display: block; font-family: var(--hand); font-weight: 400; font-size: 17px; color: var(--green); }
   #twGo.show { display: block; }
   #twBlow { position: fixed; right: calc(128px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 8; display: none; width: 84px; height: 84px; border-radius: 50%;
-    font-family: var(--print); font-weight: 800; font-size: 17px; line-height: 1.05; color: var(--ink); background: var(--paper, #f7f0dc); border: 4px solid var(--pencil); touch-action: none; }
+    font-family: var(--print); font-weight: 800; font-size: 17px; line-height: 1.05; color: var(--ink); background: var(--paper, #f7f0dc); border: 4px solid var(--pencil); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   body.inleaf #twBlow.show { display: block; }
   body.twcard #twBlow { display: none !important; }
   #twBlow.on { background: #dff0c8; border-color: var(--green); }
@@ -143,7 +143,7 @@ function twInfo(id) {
     <button id="twJobs">${txt`Jobs`}</button><button id="twSound" class="quiet"></button><button id="twFs" class="quiet">${ic('full')}</button>`);
   add('canvas', 'twMini', '').width = 300; $('twMini').height = 216;
   add('button', 'twGo', '');
-  add('button', 'twBlow', '');
+  add('button', 'twBlow', txt`Hold to<br>BLOW`);
   add('div', 'twCard', '', 'card hidden');
   add('div', 'twFrame', '');
 }
@@ -902,21 +902,23 @@ function twShop() {
   }));
 }
 $('twGo').addEventListener('click', () => twOpenSite(TW.near));
-function leafAir(on) {
-  LF.air = on;
+function leafAir(on, touch) {
+  LF.air = on; LF.airTouch = on && !!touch;
   $('twBlow').classList.toggle('on', on);
-  $('twBlow').innerHTML = on ? txt`Blower<br>ON` : txt`Blower<br>OFF`;
 }
-$('twBlow').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); leafAir(!LF.air); });
-window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && TW.mode === 'leaf' && LF.tool === 'blower' && !twCardOpen()) { e.preventDefault(); leafAir(!LF.air); } });
-$('twJobs').addEventListener('click', () => twJobs());
+$('twBlow').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); try { e.target.setPointerCapture(e.pointerId); } catch (x) {} leafAir(true, true); });
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('twBlow').addEventListener(n, () => leafAir(false));
+$('twBlow').addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('keydown', (e) => { if (e.code === 'Space' && TW.mode === 'leaf' && LF.tool === 'blower' && !twCardOpen()) { e.preventDefault(); leafAir(true); } });
+window.addEventListener('keyup', (e) => { if (e.code === 'Space' && LF.air) leafAir(false); });
+window.addEventListener('blur', () => leafAir(false));
 $('twSound').addEventListener('click', () => { SFX.toggle(); twSoundBtn(); });
 $('twFs').addEventListener('click', () => { toggleFullscreen(); setTimeout(() => $('twFs').classList.toggle('hidden', FS.on()), 400); });
 
 // ---------------------------------------------------------------------
 //  3. LEAF ME ALONE IN 3D: the same leaf rules as the 2D game (game/leaves.js in the leaf-me-alone repo),
 //     in Grass Routes' yards. You walk the way you mow: GO, and steer. The rake trails behind you and pulls
-//     the leaves along; the blower (a switch) blows a steady stream straight ahead.
+//     the leaves along; the blower (held) blows a steady stream straight ahead.
 // ---------------------------------------------------------------------
 const LEAF = {
   count: 300, doneAt: 0.92, blowerPrice: 40, medalBonus: { gold: 10, silver: 5, bronze: 0 },
@@ -987,7 +989,7 @@ function leafCard() {
     return `<div class="row"><div class="nm">${twEsc(y.name)}<small>${open ? (best ? `<i class="medal" style="background:${medalCol[medal]}"></i>${txt`best ${Math.round(best)}s`}` : c.done.includes(d.id) ? txt`cleared` : txt`the leaves are waiting`) : txt`clear the yard before first`}</small></div>
       <div class="pr">$${d.pay}</div>${open && !dayWhyNot('leaf') ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
   }).join('');
-  const el = twCard(`<h1>Leaf Me Alone</h1>${dayWhyNot('leaf') ? `<p style="font-weight:700">${dayWhyNot('leaf')}</p>` : ''}<p>${tool === 'blower' ? txt`Get behind the leaves, point at the tarp and switch the blower on. The leaves slide the way you face.`
+  const el = twCard(`<h1>Leaf Me Alone</h1>${dayWhyNot('leaf') ? `<p style="font-weight:700">${dayWhyNot('leaf')}</p>` : ''}<p>${tool === 'blower' ? txt`Get behind the leaves, point at the tarp and hold BLOW. The leaves slide the way you face.`
       : txt`The rake trails behind you. Walk through the leaves and on across the blue tarp to drop them there.`}</p>${rows}
     <div class="btns">${c.owned.includes('blower') ? `<button data-tool>${tool === 'blower' ? txt`Use the rake instead` : txt`Use the leaf blower`}</button>`
       : `<button data-buyb ${twMoney() < LEAF.blowerPrice ? 'disabled' : ''}>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>`}</div>`);
@@ -1210,7 +1212,7 @@ function leafStart(id) {
   SFX.setProfile('trimmer'); SFX.engine(false);
   leafHud(); leafDraw(0);
   updateCamera(0, true);
-  note(LF.tool === 'blower' ? isPhone ? txt`Get behind the leaves, point at the blue tarp and tap the blower button.` : txt`Get behind the leaves, point at the blue tarp and press Space to blow.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
+  note(LF.tool === 'blower' ? isPhone ? txt`Get behind the leaves, point at the blue tarp and hold BLOW. It walks you forward too.` : txt`Get behind the leaves, point at the blue tarp and hold Space to blow.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
 }
 // the worker with a rake or a leaf blower (Grass Routes' own worker, the one who holds the string trimmer)
 function leafModel() {
@@ -1277,7 +1279,9 @@ function leafUpdate(dt) {
     const ph = phoneInput(dt), gp = padDrive();
     if (gp) { turn = gp.turn; drive = gp.drive; } else if (ph) { turn = ph.turn; drive = ph.drive; }
   }
-  if ((turn !== 0 || drive !== 0) && !G.started) G.started = true;
+  const air = LF.tool === 'blower' && LF.air && !twCardOpen();
+  if (air && LF.airTouch && drive === 0) drive = 0.8;            // (holding BLOW walks you forward too)
+  if ((turn !== 0 || drive !== 0 || air) && !G.started) G.started = true;
   if (G.started) G.elapsed += dt;
   G.throttle += (drive - G.throttle) * (1 - Math.exp(-dt / 0.09));
   if (Math.abs(G.throttle) < 0.01 && drive === 0) G.throttle = 0;
@@ -1303,7 +1307,7 @@ function leafUpdate(dt) {
   }
   const moved = Math.hypot(m.x - px, m.y - py);
   // the tool: the rake pulls while you walk forward; the blower blows all the time, straight ahead
-  const blow = LF.tool === 'blower' && G.started && LF.air;
+  const blow = air && G.started;
   $('twBlow').classList.toggle('show', LF.tool === 'blower' && !G.finished && !twCardOpen());
   // a gust of wind now and then
   let wind = null;

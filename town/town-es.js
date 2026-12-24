@@ -158,11 +158,10 @@
     "Drive to another job, or end the day.": "Ve a otro trabajo, o termina el día.",
     "No more lawns today: drive on": "Hoy no hay más céspedes: sigue",
     "That's all the leaf work for today.": "Por hoy no hay más hojas.",
-    "Get behind the leaves, point at the tarp and switch the blower on. The leaves slide the way you face.": "Ponte detrás de las hojas, apunta a la lona y enciende el soplador. Las hojas se deslizan hacia donde miras.",
-    "Get behind the leaves, point at the blue tarp and tap the blower button.": "Ponte detrás de las hojas, apunta a la lona azul y toca el botón del soplador.",
-    "Get behind the leaves, point at the blue tarp and press Space to blow.": "Ponte detrás de las hojas, apunta a la lona azul y pulsa Espacio para soplar.",
-    "Blower<br>ON": "Soplador<br>SÍ",
-    "Blower<br>OFF": "Soplador<br>NO",
+    "Get behind the leaves, point at the tarp and hold BLOW. The leaves slide the way you face.": "Ponte detrás de las hojas, apunta a la lona y mantén SOPLAR. Las hojas se deslizan hacia donde miras.",
+    "Get behind the leaves, point at the blue tarp and hold BLOW. It walks you forward too.": "Ponte detrás de las hojas, apunta a la lona azul y mantén SOPLAR. También te hace avanzar.",
+    "Get behind the leaves, point at the blue tarp and hold Space to blow.": "Ponte detrás de las hojas, apunta a la lona azul y mantén Espacio para soplar.",
+    "Hold to<br>BLOW": "Mantén<br>SOPLAR",
     "needs: {}": "necesitas: {}"
   };
   for (var k in T) if (es[k] === undefined) es[k] = T[k];
