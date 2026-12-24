@@ -4,6 +4,19 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-24: smoother and prettier (John: "make things smoother and as pretty as possible")
+
+- **Pieces are glued together** once a yard or a mower is built (`batchStatic`, `glueModel`, `glueLeaves`; the idea comes from Snow Way Out).
+  About 300 to 430 drawing orders a frame instead of 1,800 to 3,500. It looks the same; `?batch=off` in the address switches it off to compare.
+  A piece that must move or change after it is built needs `userData.live = true`, and a new joint in `buildMower` must be listed in `glueModel`.
+- **The grass is planted in tiles** (`plantGrass`), so tiles off the screen are skipped, and far tiles show fewer tufts (`thinGrass`).
+- **On Auto, phones start sharper** (`SHARP`: 1.5, then 1.25, then 1) and give up sharpness before grass if they fall under 45 frames a second.
+- **The sky is our own** (`skyLook`, `SKY_LOOK`): blue with drifting clouds and hills on the horizon, one look each for sun, rain and snow. It replaced three.js's Sky,
+  which came out white. `low` in a look must stay the same as the fog color. The haze now matches on Low graphics too.
+- The light is still a warm late afternoon, only less orange, so concrete looks like concrete. Rainy days are brighter.
+- Gusts run through the long grass, water ripples (`waterMat`), and the street has an asphalt picture.
+- None of this touches driving, scoring, money or saves.
+
 ### 2026-12-24: the handle stays down, and buildings fade only when they hide you (John)
 
 - **The push-mower handle stays down when he walks in a line**, both hands on it, arms out. Before, it tipped nearly upright all

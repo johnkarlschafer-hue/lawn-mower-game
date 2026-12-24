@@ -1876,9 +1876,10 @@ const SKY_LOOK = {
   rain: { top: 0x76838f, mid: 0x8b97a2, low: 0x9aa6b0, glow: 0x9aa6b0, glowAmt: 0, cloud: 0xa9b3bc, shade: 0x5f6b77, clouds: 0.95 },
   snow: { top: 0x4a86c8, mid: 0xa9c6e4, low: 0xdfe7f1, glow: 0xffe6c4, glowAmt: 0.5, cloud: 0xffffff, shade: 0xb4c3d8, clouds: 0.5 },
 };
+const fluffU = { value: fluffTex() };                    // (also the wind in the grass and the ripples on water)
 const sky = new THREE.Mesh(new THREE.SphereGeometry(4300, 32, 20), new THREE.ShaderMaterial({
   uniforms: { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, cloud: { value: new THREE.Color() },
-    shade: { value: new THREE.Color() }, glowAmt: { value: 0 }, clouds: { value: 0 }, sunDir: { value: SUN_DIR }, noise: { value: fluffTex() }, time: { value: 0 } },
+    shade: { value: new THREE.Color() }, glowAmt: { value: 0 }, clouds: { value: 0 }, sunDir: { value: SUN_DIR }, noise: fluffU, time: { value: 0 } },
   side: THREE.BackSide, depthWrite: false, fog: false,
   vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `varying vec3 vD; uniform vec3 top, mid, low, glow, cloud, shade, sunDir; uniform float glowAmt, clouds, time; uniform sampler2D noise;
@@ -2058,6 +2059,24 @@ const texFrom = (c, repeat) => {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return t;
+};
+// water: little ripples that drift across it and catch the sun
+const waterMat = (color, extra = {}) => {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.07, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: ENV * 2.4, ...extra });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.rippleTex = fluffU;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D rippleTex;
+        float ripple(vec2 p) { return texture2D(rippleTex, p * 0.011 + cloudTime * vec2(0.02, 0.013)).r + texture2D(rippleTex, p * 0.019 - cloudTime * vec2(0.017, 0.026)).r; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        float rp = ripple(vCloudXZ);
+        vec3 rn = vec3(rp - ripple(vCloudXZ + vec2(1.2, 0.0)), 0.0, rp - ripple(vCloudXZ + vec2(0.0, 1.2)));
+        normal = normalize(normal + (viewMatrix * vec4(rn * 1.6, 0.0)).xyz);
+        diffuseColor.rgb *= 0.8 + 0.45 * smoothstep(0.8, 1.25, rp);            // lighter where the ripples bunch up
+        diffuseColor.rgb += 0.35 * smoothstep(0.035, 0.0, abs(rp - 1.02));      // thin bright lines, like sun on a pool floor`);
+  };
+  return addClouds(m);
 };
 function addMesh(geo, material, x, y, z, parent = scene, shadows = true) {
   const m = new THREE.Mesh(geo, material);
@@ -2459,9 +2478,10 @@ function buildGrass(cells) {
     sh.uniforms.rainbow = rainbowU;
     sh.uniforms.snow = snowU;
     sh.uniforms.hillShade = hillShadeU;
+    sh.uniforms.windTex = fluffU;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D grassMask; uniform sampler2D hillShade; uniform vec2 yardSize; uniform float time; uniform float grassLen; uniform float snow; varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill;`)
+        uniform sampler2D grassMask; uniform sampler2D hillShade; uniform vec2 yardSize; uniform float time; uniform float grassLen; uniform float snow; varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; uniform sampler2D windTex; varying float vGust;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 tuftW = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec4 mk = texture2D(grassMask, vec2(tuftW.x / yardSize.x, 1.0 - tuftW.z / yardSize.y));
@@ -2474,10 +2494,14 @@ function buildGrass(cells) {
         transformed.y *= mix(grassLen * (snow > 0.5 ? 0.45 : 1.0), 0.13, vCut);   // mowed: short stubble (snow: low, lumpy drifts)
         float sway = sin(time * 1.7 + tuftW.x * 0.045 + tuftW.z * 0.06) + 0.5 * sin(time * 3.1 + tuftW.z * 0.11);
         transformed.x += sway * 0.6 * hgt * hgt * (1.0 - vCut) * (1.0 - snow);   // a gentle breeze (snow doesn't sway)
+        // now and then a gust runs across the long grass: it bends over and shows its lighter side
+        float gust = texture2D(windTex, tuftW.xz * 0.0011 - time * vec2(0.034, 0.012)).r;
+        vGust = smoothstep(0.46, 0.7, gust) * (1.0 - vCut) * (1.0 - snow);
+        transformed.x += vGust * 2.6 * hgt * hgt; transformed.y *= 1.0 - vGust * 0.14;
       `);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; uniform float rainbow; uniform float snow;`)
+        varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; varying float vGust; uniform float rainbow; uniform float snow;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 stripe = mix(vec3(0.06, 0.2, 0.04), vec3(0.24, 0.4, 0.15), smoothstep(0.35, 0.65, vLight));
         if (rainbow > 0.5) {
@@ -2486,7 +2510,7 @@ function buildGrass(cells) {
         }
         if (snow > 0.5) diffuseColor.rgb = mix(vec3(0.9, 0.93, 0.98), stripe * vec3(0.8, 0.92, 0.84), vCut);
         else diffuseColor.rgb = mix(diffuseColor.rgb, stripe, vCut * (rainbow > 0.5 ? 0.95 : 0.7));
-        diffuseColor.rgb *= vHill;`)
+        diffuseColor.rgb *= vHill * (1.0 + 0.5 * vGust);`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // light blades like the ground`);
   };
@@ -3168,7 +3192,16 @@ function buildHood() {
     addMesh(new RoundedBoxGeometry(6000, 2, 34, 2, 0.8), mat(0xffffff, { map: t, roughness: 0.9 }), W / 2, -0.5, H + 21, P, false).receiveShadow = true;   // (a little lower than the driveway, so they don't flicker where they cross)
   }
   addMesh(new RoundedBoxGeometry(6000, 5, 6, 2, 2), mat(0xb5b1a7, { roughness: 0.9 }), W / 2, 1.5, H + 40, P, false).receiveShadow = true;   // curb
-  flat(6000, 110, 0x4a4d52, W / 2, 0.2, H + 97);       // street
+  // the street: old asphalt with little stones, a few sealed cracks, and paler tracks where the cars drive
+  {
+    const c = canvas2d(512, 128), ctx = c.getContext('2d'), rnd = seeded(23);
+    ctx.fillStyle = '#5a5c60'; ctx.fillRect(0, 0, 512, 128);
+    for (const y of [16, 44, 84, 112]) { const g = ctx.createLinearGradient(0, y - 11, 0, y + 11); g.addColorStop(0, 'rgba(150,150,150,0)'); g.addColorStop(0.5, 'rgba(150,150,150,0.22)'); g.addColorStop(1, 'rgba(150,150,150,0)'); ctx.fillStyle = g; ctx.fillRect(0, y - 11, 512, 22); }
+    for (let i = 0; i < 9000; i++) { ctx.fillStyle = rnd.pick(['rgba(30,30,34,0.5)', 'rgba(120,120,122,0.5)', 'rgba(165,162,155,0.35)']); ctx.fillRect(rnd() * 512, rnd() * 128, 1.2, 1.2); }
+    ctx.strokeStyle = 'rgba(32,32,36,0.75)'; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) { let x = 40 + rnd() * 430, y = rnd() * 40; ctx.beginPath(); ctx.moveTo(x, y); for (let k = 0; k < 7; k++) ctx.lineTo(x += (rnd() - 0.5) * 26, y += 5 + rnd() * 9); ctx.stroke(); }
+    const m = flat(6000, 110, 0xffffff, W / 2, 0.2, H + 97); m.material.map = texFrom(c, [6000 / 440, 1]); m.material.roughness = 0.95;
+  }
   for (let x = -2600; x < 3200 + W; x += 60) flat(30, 3, 0xf2d05c, x, 0.35, H + 97);   // center line
   // the neighbors' houses fade too: the camera swings out over the fence, and could end up behind their roof or even inside it
   fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: 0xd9e7f2, roof: '#5f6f86', windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
@@ -3561,7 +3594,7 @@ const FUN_BUILD = {
   // a garden pond: still water ringed with flat stones, lily pads, reeds at one end and a duck
   pond(p, P, cx, cz) {
     const g = funGroup(p, P, cx, cz, 160, 112), rnd = seeded(p.x * 3 + p.y);
-    const water = new THREE.MeshPhysicalMaterial({ color: 0x3f8fb8, roughness: 0.06, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: ENV * 2.2, emissive: 0x0a2f40 });
+    const water = waterMat(0x3f8fb8, { emissive: 0x0a2f40 });
     addMesh(new THREE.CylinderGeometry(1, 1, 2, 40), mat(0x5a4a36, { roughness: 1 }), 0, 0.6, 0, g, false).scale.set(74, 1, 50);   // the muddy bank
     const w = addMesh(new THREE.CircleGeometry(1, 40), water, 0, 1.9, 0, g, false); w.rotation.x = -Math.PI / 2; w.scale.set(68, 44, 1); w.receiveShadow = true;
     const stones = [mat(0x9a9a94, { roughness: 0.9 }), mat(0xb4ada0, { roughness: 0.9 }), mat(0x7f827e, { roughness: 0.9 })];
@@ -3692,8 +3725,7 @@ function buildProps() {
       addMesh(new RoundedBoxGeometry(p.w, 3, p.h, 2, 1.2), patio, cx, 1.5, cz, P);
       const m = 16, pw = p.w * 0.62, ph = p.h - m * 2, px = p.x + m + pw / 2;
       addMesh(new RoundedBoxGeometry(pw + 8, 4, ph + 8, 2, 1.6), coping, px, 2.2, cz, P);
-      const water = new THREE.MeshPhysicalMaterial({ color: 0x3fa6d8, roughness: 0.05, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03,
-        envMapIntensity: ENV * 2.4, emissive: 0x0b3a52 });
+      const water = waterMat(0x3fa6d8, { emissive: 0x0b3a52 });
       const wg = new THREE.PlaneGeometry(pw, ph); wg.rotateX(-Math.PI / 2);
       addMesh(wg, water, px, 4.35, cz, P, false).receiveShadow = true;
       const chromeM = mat(0xd9dde2, { roughness: 0.2, metalness: 0.9 });
@@ -3723,7 +3755,7 @@ function buildProps() {
       addMesh(new RoundedBoxGeometry(p.w, 34, p.h, 4, Math.min(8, p.h / 2 - 1)), hm, cx, 17, cz, P);
     } else if (p.kind === 'fountain') {
       // a round stone fountain: a wide basin of water, a column, a little bowl spilling over at the top
-      const stone = mat(0xd4cec0, { roughness: 0.8 }), water = new THREE.MeshPhysicalMaterial({ color: 0x5fb3d9, roughness: 0.05, clearcoat: 1, envMapIntensity: ENV * 2.4, emissive: 0x0b3a52 });
+      const stone = mat(0xd4cec0, { roughness: 0.8 }), water = waterMat(0x5fb3d9, { emissive: 0x0b3a52 });
       const R = Math.min(p.w, p.h) / 2;
       addMesh(new THREE.CylinderGeometry(R, R + 2, 12, 40, 1, true), stone, cx, 6, cz, P);
       addMesh(new THREE.TorusGeometry(R, 2.6, 8, 40), stone, cx, 12, cz, P).rotation.x = Math.PI / 2;
@@ -3765,7 +3797,7 @@ let outerLawnMat = null;
   const geo = new THREE.PlaneGeometry(6000, 6000); geo.rotateX(-Math.PI / 2);
   // the neighbors' lawns: the same grass picture as the yard, repeated (and slightly duller, so your yard stands out)
   const t = uncutTex.clone(); t.repeat.set(6000 / TILE_W, 6000 / TILE_H); t.needsUpdate = true;
-  const g = new THREE.Mesh(geo, addClouds(new THREE.MeshStandardMaterial({ map: t, color: 0xc4ccb8, roughness: 1, envMapIntensity: ENV })));
+  const g = new THREE.Mesh(geo, addClouds(new THREE.MeshStandardMaterial({ map: t, color: 0xdde4cc, roughness: 1, envMapIntensity: ENV })));
   g.position.set(320, -0.3, 224);
   g.receiveShadow = true;
   scene.add(g);
@@ -7160,7 +7192,7 @@ function updateCamera(dt, snap) {
 // It looks along straight lines from the camera to a few spots on you and your mower, and tests the real walls and
 // roof, not the box around them. Two hidden spots start a fade and it lasts until none is hidden, so nothing flickers
 // and a thin post passing by does nothing.
-const FADE = { start: 2, to: 0.12 };
+const FADE = { start: 2, to: 0.09 };
 let fadeTick = 0;
 const fadeRay = new THREE.Raycaster(), tmpV = new THREE.Vector3(), fadeP = new THREE.Vector3(), fadeHits = [];
 const FADE_SPOTS = [[0, 14], [18, 12], [-40, 25], [-40, 45], [-40, 66]];       // [ahead of the mower's middle, height]: mower, front of it, legs, chest, head
