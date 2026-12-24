@@ -817,7 +817,7 @@ function twOpenSite(s) {
   const info = twInfo(s.id);
   const c = twCard(`<h1>${twEsc(s.name)}</h1><p>${info.what}</p>
     ${info.rows.length ? `<table>${info.rows.map(([a, b]) => `<tr><td>${a}</td><td>${twEsc(b)}</td></tr>`).join('')}</table>` : ''}
-    <div class="btns">${s.locked ? `<span style="font-family:var(--hand);font-size:19px;color:var(--pencil)">${txt`Coming when winter comes to town.`}</span>` : `<button class="big" data-go>${s.go} ▶</button>`}</div>`);
+    <div class="btns">${dayWhyNot(s.id) ? `<span style="font-family:var(--print);font-weight:700">${dayWhyNot(s.id)}</span>` : s.locked ? `<span style="font-family:var(--hand);font-size:19px;color:var(--pencil)">${txt`Coming when winter comes to town.`}</span>` : `<button class="big" data-go>${s.go} ▶</button>`}</div>`);
   const go = c.querySelector('[data-go]');
   if (go) go.addEventListener('click', () => { twCloseCard(); if (s.id === 'grass') twGrass(); else twFrame(s); });
 }
@@ -870,6 +870,7 @@ function twJobs() {
     `<p style="font-size:13.5px;color:var(--pencil);margin-top:8px">${isPhone ? txt`Or drive there: hold GO and drag the pad to steer.` : txt`Or drive there: arrow keys or WASD. Enter opens the job you are parked at.`}</p>`);
   c.querySelectorAll('[data-site]').forEach(b => b.addEventListener('click', () => { const s = twSite(b.dataset.site); twCloseCard(); enterTown(s.id); twOpenSite(s); }));
 }
+const storyShopRow = () => { const it = storyNext(); return `${storyBar()}${it ? `<div class="btns"><button class="big" data-story ${twMoney() < it.price ? 'disabled' : ''}>${txt`Buy`}: ${it.name} · $${it.price}</button></div>` : ''}`; };
 // the tool shop: one wallet buys every game's tools
 function twShop() {
   const c0 = career, leaf = leafCareer(), money = twMoney();
@@ -882,9 +883,11 @@ function twShop() {
   const names = { grass: 'Grass Routes', leaf: 'Leaf Me Alone', pane: 'Pane Relief', bale: 'Bale Out', dough: 'Dough Nut', weed: 'Weed It and Reap', tide: 'Tide and Seek' };
   const log = (TOWNW.log || []).slice(0, 4).map(([g, n, what]) => `<li>${twEsc(names[g] || 'Town')}: ${n < 0 ? '-' : '+'}$${Math.abs(Math.round(n))} ${twEsc(what)}</li>`).join('');
   const c = twCard(`<h1>${txt`Tool shop`}</h1><p>${txt`One wallet for every job in town:`} <b style="color:var(--green)">$${money}</b></p>
-    <h3>Leaf Me Alone</h3>${rows('leaf', [{ id: 'blower', name: txt`Leaf blower`, what: txt`blows the leaves to the tarp, much faster than the rake`, price: LEAF.blowerPrice, own: leaf.owned.includes('blower') }])}
+    ${DAYS ? storyShopRow() : ''}<h3>Leaf Me Alone</h3>${rows('leaf', [{ id: 'blower', name: txt`Leaf blower`, what: txt`blows the leaves to the tarp, much faster than the rake`, price: LEAF.blowerPrice, own: leaf.owned.includes('blower') }])}
     <h3>Grass Routes</h3>${rows('grass', grass)}
     ${log ? `<h3>${txt`Lately`}</h3><ul class="log">${log}</ul>` : ''}`);
+  const sb = c.querySelector('[data-story]');
+  if (sb) sb.addEventListener('click', () => { const it = storyBuy(); twShowMoney(); if (it) storyOpened(it); });
   c.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
     const [game, id] = b.dataset.buy.split(':');
     if (game === 'grass') { if (buyThing(id)) twSyncWallet(); }
@@ -969,9 +972,9 @@ function leafCard() {
     const y = YARDS.find(v => v.id === d.id), open = leafOpen(i, c), best = leafBest(d.id, tool), md = leafMedals(y, tool);
     const medal = best ? (best <= md.gold ? 'gold' : best <= md.silver ? 'silver' : 'bronze') : null;
     return `<div class="row"><div class="nm">${twEsc(y.name)}<small>${open ? (best ? `<i class="medal" style="background:${medalCol[medal]}"></i>${txt`best ${Math.round(best)}s`}` : c.done.includes(d.id) ? txt`cleared` : txt`the leaves are waiting`) : txt`clear the yard before first`}</small></div>
-      <div class="pr">$${d.pay}</div>${open ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
+      <div class="pr">$${d.pay}</div>${open && !dayWhyNot('leaf') ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
   }).join('');
-  const el = twCard(`<h1>Leaf Me Alone</h1><p>${tool === 'blower' ? txt`Get behind the leaves and point at the tarp: that is when the blower runs, and the leaves head for it.`
+  const el = twCard(`<h1>Leaf Me Alone</h1>${dayWhyNot('leaf') ? `<p style="font-weight:700">${dayWhyNot('leaf')}</p>` : ''}<p>${tool === 'blower' ? txt`Get behind the leaves and point at the tarp: that is when the blower runs, and the leaves head for it.`
       : txt`The rake trails behind you. Walk through the leaves and on across the blue tarp to drop them there.`}</p>${rows}
     <div class="btns">${c.owned.includes('blower') ? `<button data-tool>${tool === 'blower' ? txt`Use the rake instead` : txt`Use the leaf blower`}</button>`
       : `<button data-buyb ${twMoney() < LEAF.blowerPrice ? 'disabled' : ''}>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>`}</div>`);
@@ -1337,6 +1340,8 @@ function leafFinish() {
   const i = LEAF_YARDS.indexOf(def), nxt = LEAF_YARDS[i + 1], nextY = nxt && YARDS.find(y => y.id === nxt.id), money = twMoney();
   const canBlow = !c.owned.includes('blower');
   const medalCol = { gold: '#d9a400', silver: '#a9b0b8', bronze: '#b0703a' }, medalName = { gold: txt`Gold`, silver: txt`Silver`, bronze: txt`Bronze` };
+  if (DAYS) dayCheck();
+  const out = !!dayWhyNot('leaf');
   setTimeout(() => {
     if (TW.mode !== 'leaf' || !G.finished) return;
     const el = twCard(`<h1>${txt`Yard cleared!`}</h1>
@@ -1345,8 +1350,9 @@ function leafFinish() {
       <tr><td>${txt`Pay`}${tip ? ' + ' + txt`tip` : ''}</td><td style="color:var(--green)">+$${earned}</td></tr>
       <tr><td>${txt`Wallet`}</td><td>$${money}</td></tr></table>
       ${canBlow ? `<p>${money >= LEAF.blowerPrice ? txt`You can afford the leaf blower now.` : txt`Saving for the leaf blower: $${money} of $${LEAF.blowerPrice}.`}</p>` : ''}
-      <div class="btns">${canBlow && money >= LEAF.blowerPrice ? `<button class="big" data-buyb>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>` : nextY ? `<button class="big" data-next>${txt`Next: ${nextY.name}`} ▶</button>` : `<button class="big" data-again>${txt`Again`} ▶</button>`}
-      ${nextY && !(canBlow && money >= LEAF.blowerPrice) ? `<button data-again>${txt`Again`}</button>` : ''}<button data-town>${W3_ONLY ? txt`Customers` : txt`Back to town`}</button></div>`, () => enterTown('leaf'));
+      ${out ? `<p style="font-weight:700">${txt`That's all the leaf work for today.`}</p>` : ''}
+      <div class="btns">${out ? `<button class="big" data-town>${txt`Drive to another job`} ▶</button>` : `${canBlow && money >= LEAF.blowerPrice ? `<button class="big" data-buyb>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>` : nextY ? `<button class="big" data-next>${txt`Next: ${nextY.name}`} ▶</button>` : `<button class="big" data-again>${txt`Again`} ▶</button>`}
+      ${nextY && !(canBlow && money >= LEAF.blowerPrice) ? `<button data-again>${txt`Again`}</button>` : ''}<button data-town>${W3_ONLY ? txt`Customers` : txt`Back to town`}</button>`}</div>`, () => enterTown('leaf'));
     const on = (sel, fn) => { const b = el.querySelector(sel); if (b) b.addEventListener('click', fn); };
     on('[data-next]', () => { twCloseCard(); leafStart(nxt.id); });
     on('[data-again]', () => { twCloseCard(); leafStart(def.id); });

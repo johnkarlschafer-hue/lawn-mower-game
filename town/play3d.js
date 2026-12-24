@@ -1,74 +1,119 @@
 
 // ---------------------------------------------------------------------
-//  3. A REASON TO DRIVE: today's jobs, a route to follow, coins on the road, a horn
+//  3. THE STORY: save up for your own shop. One thing to buy next, each one opens a new job; a few goes at
+//     each job a day, so you drive on to other work. Plus the route on the road, coins and the horn.
 //  (town/build.py pastes this into world3d.js, just before the start-up lines)
 // ---------------------------------------------------------------------
 const DAYS = !!window.TOWN && !W3_ONLY;                          // the leaf game on its own has no town
-const DAY = { bonus: 20, coins: 14, cell: 40 };
-const DAY_JOBS = {                                               // what each neighbor says when they call
-  grass: txt`A neighbor's lawn needs mowing`, leaf: txt`A yard is buried in leaves`, pane: txt`The shop windows are filthy`,
-  dough: txt`The bakery needs a hand`, weed: txt`Weeds are taking over the garden`, tide: txt`Treasure washed up on the beach`, bale: txt`The farmer needs the hay moved`
+const DAY = { goes: 2, coins: 14, cell: 40, merge: 40 };         // goes per job per day; pay within `merge` seconds is the same go
+const DAY_JOBS = {                                               // what the corner note says
+  grass: txt`Mow a lawn`, leaf: txt`Clear a yard of leaves`, pane: txt`Clean the shop windows`,
+  dough: txt`Help at the bakery`, weed: txt`Weed a garden`, tide: txt`Hunt for beach treasure`, bale: txt`Haul the farmer's hay`,
+  shop: txt`Go to the Tool shop`
 };
+const STORY = [                                                  // bought in this order, at the Tool shop
+  { id: 'ladder', name: txt`Ladder and bucket`, price: 60, opens: 'pane' },
+  { id: 'apron', name: txt`Baker's apron`, price: 90, opens: 'dough' },
+  { id: 'fork', name: txt`Garden fork`, price: 120, opens: 'weed' },
+  { id: 'detector', name: txt`Metal detector`, price: 150, opens: 'tide' },
+  { id: 'sides', name: txt`Hay sides for the trailer`, price: 200, opens: 'bale' },
+  { id: 'myshop', name: txt`Your own shop on Main Street`, price: 500 }
+];
 let dayNow = null;
 const dayEarned = (id) => (TOWNW.earned || {})[id] || 0;
-const daySave = () => { try { localStorage.setItem('town_day', JSON.stringify(dayNow)); } catch (e) {} };
-function dayNew(n) {
-  let ids = ['grass', 'leaf', 'pane'];                            // the first day: the three that show what the town is
-  if (n > 1) {
-    const rnd = seeded(n * 7919 + 17), bag = Object.keys(DAY_JOBS);
-    ids = [];
-    while (ids.length < 3) ids.push(bag.splice(Math.floor(rnd() * bag.length), 1)[0]);
-  }
+const daySave = () => { try { localStorage.setItem('town_story', JSON.stringify(dayNow)); } catch (e) {} };
+const storyNext = () => STORY.find(it => !dayNow.owned.includes(it.id)) || null;
+const jobNeeds = (id) => STORY.find(it => it.opens === id && !dayNow.owned.includes(it.id)) || null;
+const jobsOpen = () => ['grass', 'leaf', 'pane', 'dough', 'weed', 'tide', 'bale'].filter(id => !jobNeeds(id));
+const goesLeft = (id) => Math.max(0, DAY.goes - (dayNow.done[id] || 0));
+const dayLeft = () => jobsOpen().filter(goesLeft).map(id => ({ id }));
+// why can't this job be done right now? ('' = it can)
+function dayWhyNot(id) {
+  if (!DAYS || !dayNow || id === 'shop' || id === 'snow') return '';
+  const need = jobNeeds(id);
+  if (need) return txt`You need this first: ${need.name}, $${need.price}. Buy it at the Tool shop.`;
+  if (!goesLeft(id)) return txt`No more of this work today. Drive to another job, or end the day.`;
+  return '';
+}
+function dayStart(n) {
   window.TOWN.fresh();
-  dayNow = { n, jobs: ids.map(id => ({ id, base: dayEarned(id), done: false })), coins: [], paid: false, seen: false };
+  const base = {};
+  for (const id in DAY_JOBS) base[id] = dayEarned(id);
+  dayNow = { n, owned: (dayNow && dayNow.owned) || [], done: {}, base, at: {}, earned: 0, coins: [], seen: false };
   TW.target = null; TW.path = null;
   daySave();
 }
 function dayLoad() {
-  const d = twJson('town_day');
-  if (d && d.n && Array.isArray(d.jobs)) dayNow = d; else dayNew(1);
+  const d = twJson('town_story');
+  if (d && d.n && d.done && d.owned) dayNow = d; else dayStart(1);
 }
-const dayLeft = () => dayNow.jobs.filter(j => !j.done);
-const dayDone = () => dayNow.jobs.length - dayLeft().length;
-// has a job paid since the neighbor called? Then it's done.
+// has a job paid since we last looked? That was one of today's goes.
 function dayCheck() {
   if (!DAYS || !dayNow) return false;
   window.TOWN.fresh();
   let news = false;
-  for (const j of dayLeft()) if (dayEarned(j.id) > j.base) { j.done = true; news = true; if (TW.target === j.id) TW.target = null; }
-  if (news) { TW.path = null; daySave(); }
+  for (const id in DAY_JOBS) {
+    const got = dayEarned(id) - (dayNow.base[id] || 0);
+    if (got <= 0) continue;
+    dayNow.base[id] = dayEarned(id); dayNow.earned += got;
+    const now = Date.now();
+    if (!dayNow.at[id] || now - dayNow.at[id] > DAY.merge * 1000) { dayNow.done[id] = (dayNow.done[id] || 0) + 1; news = true; }
+    dayNow.at[id] = now;
+  }
+  if (news && TW.target && !goesLeft(TW.target)) TW.target = null;
+  if (news) TW.path = null;
+  daySave();
   return news;
 }
-const dayList = (buttons) => dayNow.jobs.map(j => { const s = twSite(j.id); return `<div class="row"><i class="dot" style="background:${j.done ? '#d8dde2' : s.col}"></i>
-  <div class="nm">${twEsc(DAY_JOBS[j.id])}<small>${twEsc(s.name)}</small></div>
-  ${j.done ? `<span style="font-family:var(--hand);color:var(--green);font-size:19px">${txt`done`}</span>` : buttons ? `<button data-way="${j.id}">${txt`Show the way`}</button>` : ''}</div>`; }).join('');
+const storyBar = () => {
+  const it = storyNext();
+  if (!it) return `<p style="color:var(--green);font-weight:700">${txt`Your own shop is open. Work as you like.`}</p>`;
+  const money = twMoney(), pc = Math.min(100, Math.round(100 * money / it.price));
+  return `<p><b>${txt`Next: ${it.name}`}</b> · $${Math.min(money, it.price)} / $${it.price}<br><span class="twBarOut"><span style="width:${pc}%"></span></span>
+    <small style="font-family:var(--hand);font-size:17px;color:var(--green)">${it.opens ? txt`It opens a new job: ${twSite(it.opens).name}` : txt`This is what you are working for.`}</small></p>`;
+};
+const dayList = () => jobsOpen().map(id => { const s = twSite(id), left = goesLeft(id); return `<div class="row"><i class="dot" style="background:${left ? s.col : '#d8dde2'}"></i>
+  <div class="nm">${twEsc(DAY_JOBS[id])}<small>${twEsc(s.name)} · ${left ? txt`${left} left today` : txt`done for today`}</small></div>
+  ${left ? `<button data-way="${id}">${txt`Show the way`}</button>` : ''}</div>`; }).join('');
 function dayWire(card) {
   card.querySelectorAll('[data-way]').forEach(b => b.addEventListener('click', () => { TW.target = b.dataset.way; TW.path = null; twCloseCard(); }));
+  card.querySelectorAll('[data-endday]').forEach(b => b.addEventListener('click', () => { twCloseCard(); dayEnd(); }));
 }
 function dayMorning() {
   dayNow.seen = true; daySave();
-  const c = twCard(`<h1>${dayNow.n === 1 ? txt`Welcome to Odd Jobs Town` : txt`Day ${dayNow.n}`}</h1>
-    <p>${txt`Three neighbors need a hand today. Do all three for a $${DAY.bonus} bonus.`}</p>${dayList(false)}
+  const first = dayNow.n === 1;
+  const c = twCard(`<h1>${first ? txt`Your own shop` : txt`Day ${dayNow.n}`}</h1>
+    ${first ? `<p>${txt`This summer you want your own odd-jobs shop on Main Street. Start with Dad's pickup, a mower and a rake. Each thing you buy opens a new job.`}</p>` : ''}
+    ${storyBar()}<p>${txt`Each job has work for ${DAY.goes} goes a day.`}</p>
     <p class="twHint">${isPhone ? txt`Hold GO and drag the pad to steer. Follow the arrows on the road.` : txt`Drive with the arrow keys or WASD. Follow the arrows on the road.`}</p>
     <div class="btns"><button class="big" data-ok>${txt`Let's go`} ▶</button></div>`);
   c.querySelector('[data-ok]').addEventListener('click', () => { SFX.init(); twCloseCard(); });
 }
-function dayFinished() {
-  dayNow.paid = true; daySave();
-  window.TOWN.earn(DAY.bonus, 'day', 'all three jobs'); twSyncWallet();
+function dayEnd() {
+  dayCheck();
+  const next = () => { dayStart(dayNow.n + 1); dayCoins(); dayMorning(); };
+  const c = twCard(`<h1>${txt`Day ${dayNow.n} is over`}</h1>
+    <table><tr><td>${txt`Earned today`}</td><td style="color:var(--green)">$${dayNow.earned}</td></tr><tr><td>${txt`Wallet`}</td><td>$${twMoney()}</td></tr></table>${storyBar()}
+    <div class="btns"><button class="big" data-next>${txt`Next day`} ▶</button></div>`, next);
+  c.querySelector('[data-next]').addEventListener('click', () => { twCloseCard(); next(); });
+}
+function storyBuy() {
+  const it = storyNext();
+  if (!it || !window.TOWN.spend(it.price, 'town', it.name)) return false;
+  twSyncWallet();
+  dayNow.owned.push(it.id); TW.target = it.opens || null; TW.path = null; daySave();
   SFX.medal('gold');
-  const c = twCard(`<h1>${txt`Day ${dayNow.n} done!`}</h1><p>${txt`All three neighbors are happy.`}</p>
-    <table><tr><td>${txt`Day bonus`}</td><td style="color:var(--green)">+$${DAY.bonus}</td></tr><tr><td>${txt`Wallet`}</td><td>$${twMoney()}</td></tr></table>
-    <div class="btns"><button class="big" data-next>${txt`Next day`} ▶</button></div>`, () => { dayNew(dayNow.n + 1); dayCoins(); dayMorning(); });
-  c.querySelector('[data-next]').addEventListener('click', () => { twCloseCard(); dayNew(dayNow.n + 1); dayCoins(); dayMorning(); });
+  return it;
+}
+function storyOpened(it) {
+  const c = twCard(it.opens ? `<h1>${txt`New job: ${twSite(it.opens).name}`}</h1><p>${txt`You bought: ${it.name}. Follow the arrows to your first go.`}</p>${storyBar()}<div class="btns"><button class="big" data-ok>${txt`Let's go`} ▶</button></div>`
+    : `<h1>${txt`You did it!`}</h1><p>${txt`You saved up for your own shop on Main Street, ${dayNow.n} days after you started. Every job in town is yours now.`}</p><div class="btns"><button class="big" data-ok>${txt`Keep working`} ▶</button></div>`);
+  c.querySelector('[data-ok]').addEventListener('click', () => twCloseCard());
 }
 // called whenever you're back on the street
 function dayArrive() {
   if (!DAYS) return;
-  const news = dayCheck();
-  if (dayNow.jobs.every(j => j.done)) { if (!dayNow.paid) return dayFinished(); dayNew(dayNow.n + 1); }
-  if (news) { note(txt`Job done! ${dayDone()} of 3 today.`, '#c6f0a8'); SFX.medal('silver'); }
-  dayCoins();
+  dayCheck(); dayCoins();
 }
 
 // ---- finding the way: a coarse map of the town where the streets are cheap and houses are walls ----
@@ -172,19 +217,20 @@ function dayCoins() {
   }
 }
 function dayTarget() {
+  const it = storyNext();
+  if (it && twMoney() >= it.price) return twSite('shop');          // you can buy the next thing: go and get it
   const left = dayLeft();
   if (!left.length) return null;
   if (TW.target && left.some(j => j.id === TW.target)) return twSite(TW.target);
   const t = TW.truck;
   let best = null, bd = 1e9;
-  for (const j of left) { const s = twSite(j.id), d = Math.hypot(s.x - t.x, s.z - t.z); if (d < bd) { bd = d; best = s; } }
-  TW.target = best.id;                        // (stays on this one until it's done or you pick another)
+  for (const j of left) { const s = twSite(j.id), d = Math.hypot(s.x - t.x, s.z - t.z) + 3000 * (dayNow.done[j.id] || 0); if (d < bd) { bd = d; best = s; } }
+  TW.target = best.id;                        // (stays on this one until its goes are used up or you pick another)
   return best;
 }
 function dayTick(dt) {
   const t = TW.truck, now = performance.now();
-  if ((TW.checkT = (TW.checkT || 0) - dt) <= 0) { TW.checkT = 0.6; if (dayCheck() && !twCardOpen()) dayArrive(); }
-  if (dayNow.jobs.every(j => j.done) && !dayNow.paid && !twCardOpen()) dayFinished();
+  if ((TW.checkT = (TW.checkT || 0) - dt) <= 0) { TW.checkT = 0.6; dayCheck(); }
   // coins
   for (let i = 0; i < TW.coins.length; i++) {
     const c = TW.coins[i];
@@ -201,7 +247,7 @@ function dayTick(dt) {
   const s = dayTarget();
   for (const id in TW.pins) {
     const p = TW.pins[id], on = dayLeft().some(j => j.id === id), main = s && s.id === id;
-    p.visible = on && Math.hypot(twSite(id).x - t.x, twSite(id).z - t.z) > 170;
+    p.visible = (on || (main && id === 'shop')) && Math.hypot(twSite(id).x - t.x, twSite(id).z - t.z) > 170;
     p.position.y = (main ? 130 : 105) + Math.sin(now / 280) * (main ? 10 : 3);
     p.scale.setScalar(main ? 1.25 : 0.8); p.rotation.y = now / 900;
   }
@@ -211,16 +257,16 @@ function dayTick(dt) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   marks.forEach((m, i) => { m4.compose(v.set(m.x, 1.1, m.z), q.setFromAxisAngle(up, -m.rot), one); TW.arrows.setMatrixAt(i, m4); });
   TW.arrows.count = marks.length; TW.arrows.instanceMatrix.needsUpdate = true;
-  // the note in the corner: where to, which way, and how far through the day you are
-  const chip = $('twGoal');
-  chip.classList.toggle('show', !!s && (!TW.near || TW.near.id !== s.id));
-  if (s) {
-    const ahead = TW.path && dayAlong(TW.path, 220, 1, 1)[0] || s;
-    const turn = wrapAngle(Math.atan2(ahead.z - t.z, ahead.x - t.x) - camYaw);
-    $('twArrow').style.transform = `rotate(${turn.toFixed(2)}rad)`;
-    const text = `<b>${twEsc(DAY_JOBS[s.id])}</b><small>${txt`Today ${dayDone()} of 3`}</small>`;
-    if (TW.chipText !== text) { TW.chipText = text; $('twGoalText').innerHTML = text; }
-  }
+  // the note in the corner: what you're saving for, and where to now
+  const chip = $('twGoal'), it = storyNext();
+  chip.classList.add('show');
+  const ahead = s && TW.path && dayAlong(TW.path, 220, 1, 1)[0] || s;
+  $('twArrow').style.visibility = s ? '' : 'hidden';
+  if (s) $('twArrow').style.transform = `rotate(${wrapAngle(Math.atan2(ahead.z - t.z, ahead.x - t.x) - camYaw).toFixed(2)}rad)`;
+  const money = twMoney();
+  const top = !s ? txt`Work's done. Tap to end the day` : s.id === 'shop' ? txt`Buy it at the Tool shop` : `${twEsc(DAY_JOBS[s.id])} · ${txt`${goesLeft(s.id)} left today`}`;
+  const text = `<b>${top}</b><small>${it ? `${twEsc(it.name)}: $${Math.min(money, it.price)} / $${it.price}` : txt`Your shop is open`}</small>`;
+  if (TW.chipText !== text) { TW.chipText = text; $('twGoalText').innerHTML = text; }
 }
 function twHonk() {
   SFX.init();
@@ -238,9 +284,12 @@ if (DAYS) {
   body.twcard #twGoal, body.twframe #twGoal { display: none !important; }
   #twGoal svg { flex: none; width: 30px; height: 30px; }
   #twGoal b { display: block; font-size: 16px; } #twGoal small { display: block; font-family: var(--hand); font-size: 16px; color: var(--green); }
-  #twDone { position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2000; display: none; white-space: nowrap;
-    font-family: var(--print); font-size: 19px; font-weight: 700; padding: 7px 18px 8px; background: #dff0c8; border: 3px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); color: var(--ink); }
-  body.twframe #twDone.show { display: block; }
+  #twDone { position: fixed; inset: 0; z-index: 2000; display: none; align-items: center; justify-content: center; background: rgba(34,51,43,.55); }
+  body.twframe #twDone.show { display: flex; }
+  #twDone div { max-width: 82vw; padding: 14px 22px 16px; text-align: center; font-family: var(--print); font-size: 19px; color: var(--ink); background: var(--paper, #f7f0dc); border: 3px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); }
+  #twDone button { font-size: 20px; margin-top: 10px; background: #dff0c8; }
+  .twBarOut { display: block; height: 12px; margin: 4px 0 2px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; overflow: hidden; }
+  .twBarOut span { display: block; height: 100%; background: var(--green); }
   body.intown #notes { top: 116px !important; }                       /* (under the job button) */
   @media (max-height: 300px) { #twCard .twHint { display: none; } }
   @media (max-height: 430px) { #twGoal { top: calc(42px + env(safe-area-inset-top)); } #twGoal b { font-size: 14px; } #twGoal small { font-size: 14px; } }`;
@@ -248,24 +297,28 @@ if (DAYS) {
   const chip = document.createElement('button'); chip.id = 'twGoal';
   chip.innerHTML = '<svg id="twArrow" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L26 16 H19.5 V28 H10.5 V16 H4 Z" fill="#ffc62e" stroke="#2a2a33" stroke-width="2.4" stroke-linejoin="round"/></svg><span id="twGoalText"></span>';
   document.body.appendChild(chip);
-  chip.addEventListener('click', () => {                  // tap it to pick another of today's jobs
-    const left = dayLeft();
+  chip.addEventListener('click', () => {                  // tap it to pick other work, or to end the day
+    const left = dayLeft(), it = storyNext();
+    if (!left.length && !(it && twMoney() >= it.price)) return dayEnd();
     if (left.length > 1) { const i = left.findIndex(j => j.id === TW.target); TW.target = left[(i + 1) % left.length].id; TW.path = null; SFX.tone(600, 0.05, 'sine', 0.06); }
     else twJobs();
   });
-  const done = document.createElement('button'); done.id = 'twDone'; done.textContent = txt`Job done! Back to town`;
+  const done = document.createElement('div'); done.id = 'twDone';
+  done.innerHTML = `<div>${txt`That's all of this work for today.`}<br><button>${txt`Drive to another job`} ▶</button></div>`;
   document.body.appendChild(done);
-  done.addEventListener('click', () => twFrameClose());
+  done.querySelector('button').addEventListener('click', () => twFrameClose());
   const honk = document.createElement('button'); honk.textContent = txt`Honk`;
   $('twBar').querySelector('.sp').insertAdjacentElement('afterend', honk);
   honk.addEventListener('click', () => { honk.blur(); twHonk(); });
   window.addEventListener('keydown', (e) => { if (e.code === 'KeyH' && TW.mode === 'town' && !twCardOpen()) twHonk(); });
 
-  // a 2D job runs on top of the town: watch the wallet, and offer the way back once the neighbor's job is paid
+  // a 2D job runs on top of the town. You stay in it, level after level, until its work for the day is used up
+  let outAt = 0;
   setInterval(() => {
-    let ready = false;
-    if (TW.frame) { window.TOWN.fresh(); const j = dayLeft().find(x => x.id === TW.frame.site.id); ready = !!j && dayEarned(j.id) > j.base; }
-    done.classList.toggle('show', ready);
+    let out = false;
+    if (TW.frame) { dayCheck(); out = !goesLeft(TW.frame.site.id); }
+    if (!out) outAt = 0; else if (!outAt) outAt = Date.now();
+    done.classList.toggle('show', out && Date.now() - outAt > 6000);          // (time to see your result first)
   }, 800);
 
   const _enter = enterTown, _update = townUpdate, _mini = townMini, _jobs = twJobs, _close = twFrameClose;
@@ -286,15 +339,25 @@ if (DAYS) {
     if (TW.path) { g.strokeStyle = '#e08a00'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); TW.path.forEach((p, i) => i ? g.lineTo(p.x * k, p.z * k) : g.moveTo(p.x * k, p.z * k)); g.stroke(); }
     g.fillStyle = '#e8b52c';
     if (TW.coins) for (const m of TW.coins) if (m.visible) { g.beginPath(); g.arc(m.position.x * k, m.position.z * k, 2.6, 0, 6.3); g.fill(); }
-    for (const j of dayLeft()) { const s = twSite(j.id); g.fillStyle = '#c4372b'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(s.x * k, s.z * k, j.id === TW.target ? 9 : 6.5, 0, 6.3); g.fill(); g.stroke(); }
+    for (const j of TW.target === 'shop' ? [...dayLeft(), { id: 'shop' }] : dayLeft()) { const s = twSite(j.id); g.fillStyle = '#c4372b'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(s.x * k, s.z * k, j.id === TW.target ? 9 : 6.5, 0, 6.3); g.fill(); g.stroke(); }
   };
   twJobs = function () {
     _jobs();
     const card = $('twCard'), h = card.querySelector('h1');
-    h.insertAdjacentHTML('afterend', `<h3>${txt`Today's jobs`}</h3>${dayList(true)}<h3>${txt`Everywhere`}</h3>`);
+    h.insertAdjacentHTML('afterend', `${storyBar()}<h3>${txt`Today`}</h3>${dayList()}<div class="btns"><button data-endday>${txt`End the day`}</button></div><h3>${txt`Everywhere`}</h3>`);
     dayWire(card);
   };
   twFrameClose = function () { if (!TW.frame) return; _close(); dayArrive(); };
+
+  const _startJob = startJob;
+  startJob = function (id, paid, lesson = null) {
+    if (paid && !lesson) { dayCheck(); if (!goesLeft('grass')) {
+      const c = twCard(`<h1>${txt`That's all the lawns for today`}</h1><p>${txt`Drive to another job, or end the day.`}</p><div class="btns"><button class="big" data-ok>${txt`Drive to another job`} ▶</button></div>`);
+      c.querySelector('[data-ok]').addEventListener('click', () => { twCloseCard(); $('results').classList.add('hidden'); enterTown('grass'); });
+      return;
+    } }
+    return _startJob(id, paid, lesson);
+  };
 
   // Grass Routes' own results card gets a way straight back to the street
   const results = $('results');
@@ -304,16 +367,7 @@ if (DAYS) {
     const b = document.createElement('button'); b.dataset.totown = '1'; b.textContent = '← ' + txt`Town`;
     b.addEventListener('click', (e) => { e.stopPropagation(); results.classList.add('hidden'); showHub(); enterTown('grass'); });
     btns.appendChild(b);
-    if (dayCheck()) b.textContent = '← ' + txt`Town` + ' · ' + txt`Job done! ${dayDone()} of 3 today.`;
+    dayCheck();
+    if (!goesLeft('grass')) b.textContent = txt`No more lawns today: drive on`;
   }).observe(results, { childList: true, subtree: true });
-  // the leaf job's own card: if that was one of today's jobs, going back to town is the big button
-  new MutationObserver(() => {
-    const card = $('twCard'), back = card.querySelector('[data-town]');
-    if (!back || back.dataset.seen) return;
-    back.dataset.seen = '1';
-    if (!dayCheck()) return;
-    card.querySelectorAll('.btns button').forEach(b => b.classList.remove('big'));
-    back.classList.add('big');
-    card.querySelector('table').insertAdjacentHTML('afterend', `<p style="color:var(--green);font-weight:700">${txt`Job done! ${dayDone()} of 3 today.`}</p>`);
-  }).observe($('twCard'), { childList: true });
 }
