@@ -142,6 +142,9 @@
   #doneBanner b { display: block; font-size: 24px; font-weight: 800; }
   #doneBanner small { display: block; font-family: 'Gochi Hand', cursive; font-size: 19px; margin-top: 2px; }
   @media (max-height: 500px) { #doneBanner { top: 46px; } #doneBanner b { font-size: 19px; } #doneBanner small { font-size: 16px; } }
+  /* the very first lawn: only what you need (how much is cut, pause, camera) */
+  .firstlawn #hud :is(.fuel, #timer, #medalNext, #toolBtn, #altBtn, #hubBtn, #finishBtn) { display: none !important; }
+  .firstlawn #intro { top: 60px; bottom: auto; transform: translateX(-50%); }      /* (up high, so you see the mower and the lawn) */
   #hud #finishBtn.ready { animation: finishGlow 1.4s ease-in-out infinite; }
   @keyframes finishGlow { 50% { box-shadow: 0 0 0 4px rgba(201, 162, 39, 0.75), 2px 2px 0 var(--red); } }
   /* ---- intro & results cards ---- */
@@ -1293,6 +1296,21 @@ const SANTA_YARD = { id: 'santa', name: txt`The Winter Wonderland`, pay: 0, snow
   start:    { x: 112, y: 730, angle: -Math.PI / 2 } };
 const SANTA_RIDER = { id: 'santa', santa: true, hair: 0xf4f4f0, shirt: 0xc8102e, cap: 0xc8102e };
 let YARD = YARDS[0];
+// ---- the very first lawn ----
+// A brand-new player's first job is a corner of Grandpa's lawn: about half a minute, and it can't go wrong. No gas to run out of,
+// no edges to trim, no Finish button: at FIRST_DONE the last bits cut themselves and the job is done. From the second visit
+// on it's his whole yard (YARDS[0]). It has the same id, so the pay and the new customers work as for any other job.
+// (`v` gives it its own records.) You start on the grass, with the lawn in front of you.
+const FIRST_DONE = 0.9;
+const FIRST_LAWN = { ...YARDS[0], first: true, v: 'first', w: 352, h: 272, medalEase: 2,
+  house:    { x: 14, y: 14, w: 180, h: 110 },
+  look:     { ...YARDS[0].look, garage: 36, door: 145, windows: [[95, 's'], [40, 'n'], [120, 'n'], [35, 'e'], [75, 'e'], [35, 'w'], [75, 'w']] },
+  driveway: { x: 20, y: 124, w: 60, h: 148 },
+  beds:     [ { x: 240, y: 14, w: 96, h: 26 } ],
+  trees:    [],
+  start:    { x: 290, y: 214, angle: -Math.PI / 2 } };
+// which yard a job happens in
+const jobYard = (id, paid) => paid && id === FIRST_LAWN.id && !career.jobsDone ? FIRST_LAWN : YARDS.find(y => y.id === id);
 const bestKeyOf = y => (y.id === 'peterson' ? 'lmg3d_yard1_best' : 'lmg3d_best_' + y.id) + (y.v ? '_v' + y.v : '');
 const bestKey = () => bestKeyOf(YARD);   // a changed yard starts fresh records
 
@@ -2444,7 +2462,13 @@ function buildGrass(cells) {
 // =====================================================================
 //  SCENERY
 // =====================================================================
-const fadeables = [];   // things that turn see-through when they block your view
+const fadeables = [];   // things that turn see-through when they block your view: { group, mats, box }, see updateFading
+// everything in a group fades together (or a white window frame would hang in the air when the house is gone)
+function fadeable(group) {
+  const mats = new Set();
+  group.traverse(o => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
+  return { group, mats: [...mats], box: new THREE.Box3().setFromObject(group) };
+}
 
 // A house with a hip roof. r = footprint rectangle (x, y = top-left on the map).
 // roof shingles: two staggered rows of tabs, each tab a slightly different shade, with grit and a shadow line
@@ -2699,7 +2723,7 @@ function buildHouse(r, o) {
     addMesh(new THREE.BoxGeometry(12, 2, 12), dark, r.x + o.chimney[0], chY + chH / 2 + 1, r.y + o.chimney[1], g);
   }
   (o.parent || scene).add(g);
-  return { group: g, mats, box: new THREE.Box3().setFromObject(g) };
+  return fadeable(g);
 }
 
 // Everything that belongs to the customer's yard goes in this group, so we can
@@ -2821,7 +2845,7 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   g.add(cards);
   g.userData.tree = [x, z];
   parent.add(g);
-  if (fade) fadeables.push({ group: g, mats: [leaf, cardMat], box: new THREE.Box3().setFromObject(g) });
+  if (fade) fadeables.push(fadeable(g));
   treeSpots.push({ x, z, r, top: trunkH + r * 1.6, inYard: !!mulch });   // birds can perch up here
 }
 const treeSpots = [];
@@ -2900,7 +2924,7 @@ function buildHood() {
     if (z > H && z < H + 170) continue;   // not on the street
     spots.push([x, z, 34 + rnd() * 18]);
   }
-  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, false, P);   // (winter: snowy pines)
+  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, true, P);   // (winter: snowy pines)
   const flat = (w, d, color, x, y, z) => {
     const p = new THREE.PlaneGeometry(w, d); p.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(p, mat(color)); m.position.set(x, y, z); m.receiveShadow = true; P.add(m); return m;
@@ -2917,8 +2941,9 @@ function buildHood() {
   addMesh(new RoundedBoxGeometry(6000, 5, 6, 2, 2), mat(0xb5b1a7, { roughness: 0.9 }), W / 2, 1.5, H + 40, P, false).receiveShadow = true;   // curb
   flat(6000, 110, 0x4a4d52, W / 2, 0.2, H + 97);       // street
   for (let x = -2600; x < 3200 + W; x += 60) flat(30, 3, 0xf2d05c, x, 0.35, H + 97);   // center line
-  buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: 0xd9e7f2, roof: '#5f6f86', windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] });
-  buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: 0xf6d9c2, roof: '#7a5240', windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] });
+  // the neighbors' houses fade too: the camera swings out over the fence, and could end up behind their roof or even inside it
+  fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: 0xd9e7f2, roof: '#5f6f86', windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
+  fadeables.push(buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: 0xf6d9c2, roof: '#7a5240', windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] }));
   // the sun's shadows have to cover the whole yard
   const k = Math.max(W / 640, H / 448);
   sun.position.set(W / 2, 0, H / 2).addScaledVector(SUN_DIR, 1000 * k);
@@ -3358,7 +3383,7 @@ const FUN_BUILD = {
     addMesh(new THREE.SphereGeometry(3.5, 12, 10), white, 0, 121, 0, g);
     addMesh(new RoundedBoxGeometry(34, 2.5, 10, 1, 1), woodM(), 0, 18, -34, g);              // a bench inside
     g.updateWorldMatrix(true, true);
-    fadeables.push({ group: g, mats: [roofM, white, floor], box: new THREE.Box3().setFromObject(g) });   // see-through when it's between you and the camera
+    fadeables.push(fadeable(g));   // see-through when it's between you and the camera
   },
   // a flagpole on a stone base, flying the town flag (green and cream, with a sun)
   flagpole(p, P, cx, cz) {
@@ -3420,14 +3445,14 @@ function buildProps() {
     if (p.kind === 'shed') {
       fadeables.push(buildHouse(p, { parent: P, wall: p.wall, roof: p.roof, wallH: 60, door: p.w / 2, windows: [[22, 'e']] }));
     } else if (p.kind === 'steeple') {
-      const g = new THREE.Group(), stone = mat(0xe2ddd0), slate = mat(0x41464f, { roughness: 0.7 });
+      const g = new THREE.Group(), white = mat(0xf4f4f0, { roughness: 0.5 }), stone = mat(0xe2ddd0), slate = mat(0x41464f, { roughness: 0.7 });
       addMesh(new THREE.BoxGeometry(p.w, 170, p.h), stone, cx, 85, cz, g);
       addMesh(new THREE.ConeGeometry(p.w * 0.75, 110, 4), slate, cx, 225, cz, g).rotation.y = Math.PI / 4;
       addMesh(new THREE.BoxGeometry(3, 26, 3), white, cx, 292, cz, g);
       addMesh(new THREE.BoxGeometry(14, 3, 3), white, cx, 296, cz, g);
       for (const [dx, dz] of [[0, p.h / 2 + 0.5], [p.w / 2 + 0.5, 0]]) addMesh(new THREE.BoxGeometry(dz ? 18 : 2, 30, dz ? 2 : 18), mat(0x5d7ea8), cx + dx, 130, cz + dz, g);
       P.add(g);
-      fadeables.push({ group: g, mats: [stone, slate], box: new THREE.Box3().setFromObject(g) });
+      fadeables.push(fadeable(g));       // (with its own white, so nothing else fades along)
     } else if (p.kind === 'pickup' || p.kind === 'sedan') {
       buildCar(p, P);
     } else if (FUN_BUILD[p.kind]) {
@@ -4744,6 +4769,7 @@ function buildPine(x, z, r, parent, deco = false, inYard = true) {
     star.position.set(x, top + 6, z); g.add(star); XMAS.star = star;
   }
   parent.add(g);
+  if (!deco) fadeables.push(fadeable(g));      // (the Christmas tree shares its light bulbs with the house)
   treeSpots.push({ x, z, r, top: top + 2, inYard });
   return g;
 }
@@ -4976,7 +5002,7 @@ function drawMini() {
     mctx.fill(); mctx.stroke(); mctx.restore();
   };
   // near the end: the last uncut patches blink on the minimap
-  if (G.hunting && !G.finished) {
+  if (G.hunting && !G.finished && (!YARD.first || G.cutCount > grassTotal * 0.6)) {
     const want = G.trimming ? 3 : 1;
     mctx.fillStyle = G.trimming ? `rgba(255, 150, 60, ${0.45 + 0.45 * Math.sin(performance.now() / 160)})`
                                 : `rgba(255, 233, 120, ${0.45 + 0.45 * Math.sin(performance.now() / 160)})`;
@@ -5157,7 +5183,7 @@ function dropUnreachable(noTrailer) {
     if (G.cells[i] !== 1) continue;
     if (byMower[i]) n++;
     else if (byAlt && byAlt[i] && byMower.loose[i]) { n++; t++; tight[i] = 1; }
-    else if (byTrimmer[i]) { G.cells[i] = 3; e++; }
+    else if (byTrimmer[i] && !YARD.first) { G.cells[i] = 3; e++; }
     else G.cells[i] = 0;
   }
   grassTotal = n; G.trimTotal = e;
@@ -5193,6 +5219,7 @@ function newRun() {
   if (typeof TITLE !== 'undefined' && !TITLE.on) setTimeout(() => { if (!TITLE.on && !G.inHub) uprightTip(); }, 1500);
   if (LEAVES.mesh || AUTUMN > 0) buildFallenLeaves();     // a fresh go: the fallen leaves are back
   $('finishBtn').classList.remove('ready');
+  document.body.classList.toggle('firstlawn', !!YARD.first);
   G.said95 = false;
   $('notes').innerHTML = '';
   if (TITLE.on) { TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle'); }
@@ -5230,7 +5257,8 @@ function newRun() {
     fuel, style: 0, combo: 1, bestCombo: 1, cleanStripes: 0, stripeLen: 0,
     run: null, overlapRun: 0, overlapWarned: false, wasted: 0, sinceFresh: 0,
     throttle: 0, bumpCD: 0, shake: 0, milestone: 0, medalStage: 0, lastTick: -1,
-    hunting: false, finderT: 0, target: null, stalled: null, ghostCut: null,
+    hunting: !!YARD.first, finderT: 0,            // (the very first lawn: the arrow helps from the start)
+    target: null, stalled: null, ghostCut: null,
     trimming: false, parked: null, trimCount: 0, mowDoneAt: null, zone: { x: st.x, y: st.y }, savedSpec: null, tool: 'main',
     // a worn-out mower might die halfway through the job (paid jobs only)
     stallAt: RUN.paid && !easyWeek() && Math.random() < getWear() / 100 ? perfectT * (0.25 + Math.random() * 0.5) : null
@@ -5656,6 +5684,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF') { toggleFullscreen(); return; }
   if (PAUSE.on) { if (['Escape', 'Space', 'Enter'].includes(e.code)) resumeGame(); return; }
   const midJob = RUN.paid && G.started && !G.finished;
+  if (midJob && YARD.first && ['KeyR', 'Escape'].includes(e.code)) return;
   if (RUN.watch && (e.code === 'KeyR' || e.code === 'Enter')) { if (e.code === 'Enter') endWatch(); return; }
   if (e.code === 'KeyR') {
     if (midJob) pop(G.mower.x, G.mower.y, txt`Paid job — no do-overs! Press Finish when done`, '#ffab7a');
@@ -6309,14 +6338,14 @@ function update(dt) {
     }
   }
 
-  if ((turn !== 0 || drive !== 0) && !G.started) { G.started = true; hideIntro(); SFX.startUp(); if (YARD.snow) pop(G.mower.x, G.mower.y, txt`Ho ho ho!`, '#ffffff', 28); }
+  if ((turn !== 0 || drive !== 0) && !G.started) { G.started = true; trackNew('new-3-mowing'); hideIntro(); SFX.startUp(); if (YARD.snow) pop(G.mower.x, G.mower.y, txt`Ho ho ho!`, '#ffffff', 28); }
   if (G.started) {
     G.elapsed += dt;
     if (RUN.testDrive && G.elapsed >= TEST_SECS) { G.elapsed = TEST_SECS; finish('test'); return; }
     G.saveT = (G.saveT || 0) + dt;
     if (G.saveT > 12) { G.saveT = 0; perfMark('saving'); saveRun(); }   // and every 12 seconds while you mow
     if (G.stallAt && G.elapsed >= G.stallAt && !G.trimming) stall();
-    if (!G.stalled && !G.trimming) G.fuel -= dt * (IDLE_BURN + (1 - IDLE_BURN) * Math.min(1, Math.abs(G.throttle))) * (activeMower().burn / currentMower().burn);
+    if (!G.stalled && !G.trimming && !YARD.first) G.fuel -= dt * (IDLE_BURN + (1 - IDLE_BURN) * Math.min(1, Math.abs(G.throttle))) * (activeMower().burn / currentMower().burn);
     if (G.fuel <= 0 && RUN.lesson) {
       // a lesson never ends for lack of gas: you stop and fill the tank again (it all comes out of your gas can afterwards)
       G.lessonRefill = (G.lessonRefill || 0) + fuelMax;
@@ -6330,7 +6359,7 @@ function update(dt) {
       finish('gas');
       return;
     }
-    if (!G.mowDoneAt && !RUN.testDrive) checkMedalClock();   // the medal clock stops once the mowing is done (trimming after that is free)
+    if (!G.mowDoneAt && !RUN.testDrive && !YARD.first) checkMedalClock();   // the medal clock stops once the mowing is done (trimming after that is free)
   }
   if (G.stalled) { turn = 0; drive = 0; }
 
@@ -6465,6 +6494,7 @@ function update(dt) {
   updateGhost();
   crewTick(dt);
   updateHud();
+  if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) { finishFirstLawn(); return; }
   // 95% cut: that's full pay, so say so clearly (players weren't sure when they could stop)
   if (!G.said95 && G.cutCount >= grassTotal * BIZ.fullPayCut && G.cutCount < grassTotal && !RUN.testDrive) {
     G.said95 = true;
@@ -6489,6 +6519,13 @@ function update(dt) {
   if (G.cutCount >= grassTotal && edgesLeft <= 0) finish();
 }
 
+// the very first lawn: near the end the last bits cut themselves, and the job is done
+function finishFirstLawn() {
+  for (let i = 0; i < G.cells.length; i++) if (G.cells[i] === 1) { G.cells[i] = 2; G.cutCount++; trimCell(i % COLS, Math.floor(i / COLS)); }
+  updateHud();
+  SFX.chime(3); flash('gold');
+  finish('first');
+}
 // the "you can stop now" announcement: a banner across the top for 3 seconds, and the Finish button starts to glow
 function doneBanner() {
   let b = document.getElementById('doneBanner');
@@ -6504,7 +6541,7 @@ function nearSwap() {
   return z && Math.hypot(m.x - z.x, m.y - z.y) < BIZ.swapZone;
 }
 function updateSwap() {
-  const show = !G.finished && !G.stalled;
+  const show = !G.finished && !G.stalled && !YARD.first;
   const z = G.trimming ? G.parked : G.zone;
   swapRing.visible = show && !!z;
   if (z) { swapRing.position.set(z.x, 2.5, z.y); swapRing.material.opacity = nearSwap() ? 0.6 + 0.25 * Math.sin(performance.now() / 150) : 0.25; }
@@ -6521,7 +6558,7 @@ function updateSwap() {
   }
 }
 function toggleTool() {
-  if (G.finished || G.stalled || G.inHub) return;
+  if (G.finished || G.stalled || G.inHub || YARD.first) return;
   const m = G.mower;
   if (!nearSwap()) {
     pop(m.x, m.y, G.trimming ? txt`Walk back to your mower to swap` : txt`Swap to the trimmer at the end of the driveway`, '#ffab7a');
@@ -6779,7 +6816,7 @@ function trackStyle(drive, moved, fresh) {
     G.sinceFresh += moved;
     if (G.sinceFresh > 12) {
       G.wasted += moved; G.overlapRun += moved;
-      if (G.overlapRun >= OVERLAP_LIMIT && !G.overlapWarned) {
+      if (G.overlapRun >= OVERLAP_LIMIT && !G.overlapWarned && !YARD.first) {
         G.overlapWarned = true;
         pop(m.x, m.y, G.combo > 1 ? txt`Combo lost!` : txt`Overlap!`, '#ffab7a');
         SFX.thud();
@@ -6863,17 +6900,44 @@ function updateCamera(dt, snap) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
-// Make the house or a tree see-through when it's between the camera and you
-const fadeRay = new THREE.Ray(), tmpV = new THREE.Vector3();
+// Make a house or a tree see-through when it's in the way. Three reasons to fade something:
+//   1. the camera is inside it, or nearly
+//   2. it hides you (or the ground right beside you)
+//   3. it stands closer than you do and covers a good part of the screen, like a big roof beside you
+// Something further away than you never fades, so the house you're driving towards stays solid.
+const FADE = { near: 24, cover: 0.14, keep: 0.07, cols: 9, rows: 6, to: 0.12 };   // cover = share of the screen that starts a fade; it ends below keep (so nothing flickers)
+const fadeRay = new THREE.Ray(), tmpV = new THREE.Vector3(), fadeBox = new THREE.Box3(), fadeP = new THREE.Vector3();
+const fadeDirs = Array.from({ length: FADE.cols * FADE.rows }, () => new THREE.Vector3());
+const FADE_SPOTS = [[0, 35], [0, 8], [0, 62], [-30, 12], [30, 12]];       // spots on and beside you: [sideways, height]
 function updateFading(dt) {
-  const m = G.mower;
-  const target = new THREE.Vector3(m.x, 35, m.y);
-  fadeRay.origin.copy(camera.position);
-  fadeRay.direction.copy(target).sub(camera.position).normalize();
-  const dist = camera.position.distanceTo(target);
+  const m = G.mower, cam = camera.position, gy = hAt(m.x, m.y);
+  fadeP.set(m.x, gy + 30, m.y);
+  const dist = cam.distanceTo(fadeP);
+  // sideways, as the camera sees it
+  const flat = Math.hypot(m.x - cam.x, m.y - cam.z) || 1, sx = -(m.y - cam.z) / flat, sz = (m.x - cam.x) / flat;
+  camera.updateMatrixWorld();
+  let n = 0;
+  for (let i = 0; i < FADE.cols; i++) for (let j = 0; j < FADE.rows; j++)
+    fadeDirs[n++].set((i + 0.5) / FADE.cols * 2 - 1, (j + 0.5) / FADE.rows * 2 - 1, 0.5).unproject(camera).sub(cam).normalize();
+  fadeRay.origin.copy(cam);
+  const hides = (box) => {
+    for (const [side, up] of FADE_SPOTS) {
+      fadeP.set(m.x + sx * side, gy + up, m.y + sz * side);
+      const d = fadeP.distanceTo(cam);
+      fadeRay.direction.copy(fadeP).sub(cam).normalize();
+      if (fadeRay.intersectBox(box, tmpV) && tmpV.distanceTo(cam) < d - 10) return true;
+    }
+    return false;
+  };
+  const covers = (box) => {
+    let c = 0;
+    for (const d of fadeDirs) { fadeRay.direction.copy(d); if (fadeRay.intersectBox(box, tmpV) && tmpV.distanceTo(cam) < dist * 0.9) c++; }
+    return c / fadeDirs.length;
+  };
   for (const f of fadeables) {
-    const hit = !G.finished && fadeRay.intersectBox(f.box, tmpV) && tmpV.distanceTo(camera.position) < dist - 10;
-    const want = hit ? 0.12 : 1;
+    f.hit = !G.finished && !G.inHub && f.box.distanceToPoint(cam) < dist
+      && (fadeBox.copy(f.box).expandByScalar(FADE.near).containsPoint(cam) || hides(f.box) || covers(f.box) > (f.hit ? FADE.keep : FADE.cover));
+    const want = f.hit ? FADE.to : 1;
     f.cur = f.cur === undefined ? 1 : f.cur + (want - f.cur) * (1 - Math.exp(-dt * 8));
     const see = f.cur < 0.98;
     for (const mt of f.mats) {
@@ -7028,7 +7092,7 @@ function lawnGrid() {
 }
 function finish(reason) {
   $('notes').innerHTML = '';
-  if (G.finished || G.inHub) return;
+  if (G.finished || G.inHub || (YARD.first && reason !== 'first')) return;     // (the very first lawn only ends when it's mowed)
   clearRun();                                   // the yard is done: nothing to continue
   endStripe();
   G.finished = true;
@@ -7047,6 +7111,7 @@ function finish(reason) {
   if (RUN.testDrive) return testDriveCard(G.cutCount / grassTotal);
   if (RUN.daily) track(done ? 'daily-finished' : 'daily-gave-up');
   else if (done) trackOnce('first-yard-finished');
+  if (done) trackNew('new-4-first-lawn-done');
   if (done && RUN.paid && !YARD.custom) trackOnce('finished-' + YARD.id);   // which customers players get through
   const first = firstJob() && done;                 // (before the job counts as done, below)
   let medal = 'none';
@@ -7556,8 +7621,8 @@ function testDriveCard(cut) {
   });
 }
 function startJob(id, paid, lesson = null) {
-  const y = YARDS.find(v => v.id === id);
-  if (YARD !== y || !yardGroup.children.length || yardsChanged || autumnNow(y) !== AUTUMN) { yardsChanged = false; loadYard(id); }
+  const y = jobYard(id, paid);
+  if (YARD !== y || !yardGroup.children.length || yardsChanged || autumnNow(y) !== AUTUMN) { yardsChanged = false; loadYard(y); }
   career.lastYard = id;
   const days = grassDays(y);
   RUN = paid ? { paid: true, tall: days > BIZ.overdueDays, payFactor: payFactor(days) } : { paid: false, tall: false, payFactor: 1 };
@@ -8269,7 +8334,7 @@ function saveRun() {
   const g = {}; for (const k of keep) g[k] = G[k];
   g.mower = { x: m.x, y: m.y, rot: m.rot };
   if (G.crew) g.crew = { x: G.crew.x, y: G.crew.y, rot: G.crew.rot, cut: G.crew.cut, tidy: G.crew.tidy, mode: G.crew.mode, done: G.crew.done };
-  const sv = { v: 1, yard: YARD.id, mowerId: currentMower().id, run: { ...RUN }, weather: RUN.paid ? 'sun' : career.weather, when: Date.now(), g,
+  const sv = { v: 1, yard: YARD.id, first: !!YARD.first, mowerId: currentMower().id, run: { ...RUN }, weather: RUN.paid ? 'sun' : career.weather, when: Date.now(), g,
     cells: rle(G.cells), mask: [0, 1, 2, 3].map(ch => rle(maskData, 4, ch)), cut: G.cutCount / grassTotal };
   try { localStorage.setItem(RUN_KEY, JSON.stringify(sv)); } catch (e) {}
 }
@@ -8282,7 +8347,8 @@ function savedRun() {
 }
 function clearRun() { try { localStorage.removeItem(RUN_KEY); } catch (e) {} }
 function resumeRun(sv) {
-  if (YARD.id !== sv.yard || !yardGroup.children.length) loadYard(sv.yard);
+  const y = sv.first ? FIRST_LAWN : YARDS.find(v => v.id === sv.yard);
+  if (YARD !== y || !yardGroup.children.length) loadYard(y);
   career.lastYard = sv.yard;
   RUN = { ...sv.run, resume: true };
   setWeather(sv.weather);
@@ -8517,6 +8583,8 @@ function firstStraightIn() {
     if (isPhone) goFullscreen();
   };
   EV.forEach(n => window.addEventListener(n, wake, true));
+  const touched = () => { if (!firstDay()) return; trackNew('new-2-first-input'); ['pointerdown', 'keydown'].forEach(n => window.removeEventListener(n, touched, true)); };
+  ['pointerdown', 'keydown'].forEach(n => window.addEventListener(n, touched, true));
 }
 function playFromTitle() {
   if (isPhone) goFullscreen();                          // tapping Play on a phone: go full screen
@@ -8701,6 +8769,24 @@ function trackOnce(name) {                    // once per browser, e.g. the firs
   try { if (localStorage.getItem('lmg3d_ev_' + name)) return; localStorage.setItem('lmg3d_ev_' + name, '1'); } catch (e) { return; }
   track(name);
 }
+// How far brand-new players get, each step once per browser: new-1-loaded, new-2-first-input, new-3-mowing, new-4-first-lawn-done.
+// Then whether they come back: back-next-day (the calendar day after their first visit), back-within-week (2 to 7 days after).
+// Compare each with new-1-loaded. Players from before 23 Dec 2026 have no first day saved, so they never count here.
+// The day stays in the player's own browser; only the event's name is sent.
+const FIRST_DAY_KEY = 'lmg3d_first_day';
+const firstDay = () => { try { return localStorage.getItem(FIRST_DAY_KEY); } catch (e) { return null; } };
+function trackNew(name) { if (firstDay()) trackOnce(name); }
+function newPlayerLoaded() {
+  if (!firstDay()) try { localStorage.setItem(FIRST_DAY_KEY, dayKey(new Date())); } catch (e) {}
+  trackNew('new-1-loaded');
+}
+function trackReturn() {
+  const f = firstDay(); if (!f) return;
+  const [y, m, d] = f.split('-').map(Number), now = new Date();
+  const days = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(y, m - 1, d)) / 864e5);
+  if (days === 1) trackOnce('back-next-day'); else if (days >= 2 && days <= 7) trackOnce('back-within-week');
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trackReturn(); });   // (a tab left open overnight)
 if (GC.on) {
   const sc = document.createElement('script');
   sc.async = true; sc.src = 'https://gc.zgo.at/count.js';
@@ -9293,11 +9379,12 @@ const FIRST_VISIT = (() => {
   try { return !localStorage.getItem('lmg_seenHowTo') && !localStorage.getItem(CAREER_KEY) && !savedRun(); } catch (e) { return false; }
 })() && !edFromLink() && !dailyFromLink() && !SANTA_LINK && !RAINBOW_LINK;
 updateCamButton();
-loadYard(career.lastYard || (FIRST_VISIT ? YARDS[0].id : 'peterson'));
+loadYard(FIRST_VISIT ? FIRST_LAWN : career.lastYard || 'peterson');
 placeModel(mowerMesh, YARD.start.x, YARD.start.y, YARD.start.angle);
 G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
 TITLE.welcome = checkVisit();
+trackReturn();
 if (FIRST_VISIT) firstStraightIn(); else showTitle('main');
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
 track('lang-' + LANG);
@@ -9339,7 +9426,7 @@ updateCamera(0, true);
 // (If it takes too long, or the browser can't, the game simply starts anyway.)
 {
   let started = false;
-  const start = () => { if (started) return; started = true; portalLoaded(); requestAnimationFrame(frame); };
+  const start = () => { if (started) return; started = true; portalLoaded(); if (FIRST_VISIT) newPlayerLoaded(); requestAnimationFrame(frame); };
   try {
     if (renderer.compileAsync) { renderer.compileAsync(scene, camera).then(start, start); setTimeout(start, 6000); }
     else start();

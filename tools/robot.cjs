@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
 function mow({ id, seconds }) {
   const g = window.__game, C = 8, y = g.YARDS.find(v => v.id === id), mw = g.MOWERS.find(m => m.id === (y.ref || 'walk30'));
   const c = g.career;
-  Object.assign(c, { summer: 3, summerStart: 1, day: 6, slot: 0, weather: 'sun', mower: mw.id, crew: null });   // (day 6 = week 2; no first-week extras)
+  Object.assign(c, { summer: 3, summerStart: 1, day: 6, slot: 0, weather: 'sun', mower: mw.id, crew: null, jobsDone: Math.max(1, c.jobsDone) });   // (day 6 = week 2; no first-week extras)
   if (!c.owned.includes(mw.id)) c.owned.push(mw.id);
   c.wearOf[mw.id] = 0; c.tank = mw.tank; c.gasCan = 50; c.lastMowed[id] = c.day - 3;
   const before = c.money;
