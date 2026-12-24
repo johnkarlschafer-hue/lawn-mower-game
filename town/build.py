@@ -26,7 +26,7 @@ import portal_build as PB
 GAMES = [
     ('pane-relief', 'pane-relief', 'origin/claude/project-thread-j5qvit'),
     ('bale-out', 'bale-out', 'origin/claude/project-thread-6x2jj0'),
-    ('tide-and-seek', 'tide-and-seek', 'origin/claude/project-thread-jdmm0f'),
+    ('tide-and-seek', 'tide-and-seek', 'origin/claude/project-thread-ydv3my'),
     ('dough-nut', 'dough-nut', 'origin/claude/project-thread-jcp4xs'),
     ('weed-it-and-reap', 'weed-it-and-reap', 'origin/claude/project-thread-6uvdf9'),
 ]
