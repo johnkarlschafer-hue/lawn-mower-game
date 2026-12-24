@@ -24,11 +24,11 @@ import portal_build as PB
 
 # folder in games/, repo folder, branch
 GAMES = [
-    ('pane-relief', 'pane-relief', 'origin/claude/project-thread-uleipd'),
+    ('pane-relief', 'pane-relief', 'origin/claude/project-thread-j5qvit'),
     ('bale-out', 'bale-out', 'origin/claude/project-thread-6x2jj0'),
     ('tide-and-seek', 'tide-and-seek', 'origin/claude/project-thread-jdmm0f'),
     ('dough-nut', 'dough-nut', 'origin/claude/project-thread-jcp4xs'),
-    ('weed-it-and-reap', 'weed-it-and-reap', 'origin/claude/project-thread-puowkh'),
+    ('weed-it-and-reap', 'weed-it-and-reap', 'origin/claude/project-thread-6uvdf9'),
 ]
 SKIP = ('tests', 'tools', 'portals', 'README.md', 'KIT_README.md', 'package.json', '.gitignore', 'node_modules')
 DEMO, PLAY, LEAF = '--demo' in sys.argv, '--play' in sys.argv, '--leaf' in sys.argv
