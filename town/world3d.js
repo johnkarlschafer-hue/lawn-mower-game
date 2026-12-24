@@ -61,15 +61,15 @@ function twInfo(id) {
     leaf: () => ({ what: txt`Rake the autumn leaves onto the tarp in the same yards you mow. Save up for the leaf blower.`,
       rows: [[txt`Yards cleared`, `${leaf.done.filter(d => LEAF_YARDS.some(y => y.id === d)).length} / ${LEAF_YARDS.length}`], [txt`Tool`, leaf.owned.includes('blower') ? txt`Leaf blower` : txt`Rake`]] }),
     pane: () => ({ what: txt`Squeegee the shop windows. Dirty water drips onto clean glass, so wipe from the top.`,
-      rows: [[txt`Buildings cleaned`, twKeys('panerelief_scores_')], [txt`Pays`, txt`$35 a new building, $15 again`]] }),
+      rows: [[txt`Buildings cleaned`, twKeys('panerelief_scores_')]] }),
     dough: () => ({ what: txt`Knead, bake and serve at the bakery counter before the morning rush runs out of patience.`,
       rows: [[txt`Days open`, (twJson('doughnut_career') || {}).open || 1]] }),
     weed: () => ({ what: txt`Pull the weeds before they go to seed and spread, and mind the customer's flowers.`,
       rows: [[txt`Gardens weeded`, ((twJson('weedit_career') || {}).done || []).length]] }),
     tide: () => ({ what: txt`Dash onto the wet sand for treasure while the tide is out, and get back before the wave.`,
-      rows: [[txt`Beaches combed`, twKeys('tideseek_scores_')], [txt`Pays`, txt`$25 a new beach, $10 again`]] }),
+      rows: [[txt`Beaches combed`, twKeys('tideseek_scores_')]] }),
     bale: () => ({ what: txt`Stack the hay bales on the trailer and drive them to the barn without losing the load.`,
-      rows: [[txt`Fields delivered`, twKeys('baleout_scores_')], [txt`Pays`, txt`$20 a new field, $8 again, $3 a bale`]] }),
+      rows: [[txt`Fields delivered`, twKeys('baleout_scores_')]] }),
     snow: () => ({ what: txt`Plow the driveways and push the snow onto the lawns. The plow comes to town with the first snow.`, rows: [] }),
   })[id]();
 }

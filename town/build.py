@@ -111,6 +111,12 @@ def main():
             copy_branch(src, branch, dest)
             if DEMO:
                 for d in ('vendor', 'fonts'): shutil.rmtree(os.path.join(dest, d), ignore_errors=True)
+                # a game that points at its own font files gets the town's copies of the same ones
+                for f in os.listdir(os.path.join(dest, 'game')):
+                    if not f.endswith('.css'): continue
+                    path = os.path.join(dest, 'game', f)
+                    css = open(path, encoding='utf-8').read()
+                    if "url('../fonts/" in css: open(path, 'w', encoding='utf-8').write(css.replace("url('../fonts/", "url('../../../fonts/"))
             inject(os.path.join(dest, 'index.html'))
     total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs)
     print(f'Built {OUT} ({total / 1e6:.1f} MB). Try it: cd {os.path.relpath(OUT, ROOT)} && python3 -m http.server 8000')
