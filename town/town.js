@@ -25,14 +25,17 @@
              pay: (first, e) => (first ? 20 : 8) + 3 * ((e && e.bales) || 0) }   // a delivery: $20 / $8 + $3 a bale
   };
 
-  const W = Object.assign({ money: 0, log: [], seen: {} }, json('town_wallet') || {});
+  const W = Object.assign({ money: 0, log: [], seen: {}, earned: {} }, json('town_wallet') || {});
   const save = () => set('town_wallet', JSON.stringify(W));
   // In the 3D town a 2D game runs in a frame on top of the town page, so two pages hold the wallet at once.
   // Each one reads the saved wallet again before it changes it, so neither overwrites the other's pay.
-  const fresh = () => { const s = json('town_wallet'); if (s) { W.money = s.money || 0; W.log = s.log || []; W.seen = s.seen || {}; } };
+  const fresh = () => { const s = json('town_wallet'); if (s) { W.money = s.money || 0; W.log = s.log || []; W.seen = s.seen || {}; W.earned = s.earned || {}; } };
   const framed = (() => { try { return window.parent !== window; } catch (e) { return true; } })();
   const note = (game, amount, what) => {
     if (!amount) return;
+    if (amount > 0 && what !== 'start money') W.earned[game] = (W.earned[game] || 0) + amount;   // (the town's daily jobs watch this)
+    const last = W.log[0];
+    if (what === 'coins on the road' && last && last[0] === game && last[2] === what) { last[1] += amount; return; }   // (one line, not fourteen)
     W.log.unshift([game, amount, what || '']); W.log.length = Math.min(W.log.length, 12);
   };
 

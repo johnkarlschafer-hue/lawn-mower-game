@@ -892,7 +892,7 @@ function twShop() {
   }));
 }
 $('twGo').addEventListener('click', () => twOpenSite(TW.near));
-$('twJobs').addEventListener('click', twJobs);
+$('twJobs').addEventListener('click', () => twJobs());
 $('twSound').addEventListener('click', () => { SFX.toggle(); twSoundBtn(); });
 $('twFs').addEventListener('click', () => { toggleFullscreen(); setTimeout(() => $('twFs').classList.toggle('hidden', FS.on()), 400); });
 
@@ -1390,7 +1390,8 @@ window.__town = { TW, LF, LEAF, enterTown, leafStart, twOpenSite, twSite, twFram
 if (W3_ONLY) { document.title = 'Leaf Me Alone'; leafMenu(); }
 else if (G.inHub) {
   enterTown();
-  if (W3_first) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a job. Drive Dad's pickup to one, stop on the yellow ring and tap the button.`}</p>
+  if (DAYS) { if (W3_first || !dayNow.seen) { if (!twCardOpen()) dayMorning(); } }
+  else if (W3_first) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a job. Drive Dad's pickup to one, stop on the yellow ring and tap the button.`}</p>
     <p>${isPhone ? txt`Hold GO and drag the pad to steer. REV backs up.` : txt`Arrow keys or WASD to drive. Enter opens the job you are parked at.`}</p>
     <div class="btns"><button class="big" data-ok>${txt`Let's go`} ▶</button><button data-jobs>${txt`Show me the jobs`}</button></div>`);
   const ok = $('twCard').querySelector('[data-ok]'), jb = $('twCard').querySelector('[data-jobs]');

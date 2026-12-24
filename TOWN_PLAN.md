@@ -135,3 +135,4 @@ Later: the leaf yards from Snow Way Out (Novaks, church, Mrs. Bell, the shop), W
 bike instead of the pickup, people and traffic in town, Grass Routes' settings page from the town, a slimmer
 stand-alone leaf build (it still carries all of Grass Routes' code).
 - 2026-12-24 Dad's pickup tows a trailer whose load shows the job (John's yes). It takes the load of the last job you pulled up at. It is for looks only: the truck's collisions ignore it, and backing up straightens it. Trailer upgrades: later list.
+- 2026-12-24 Today's jobs, a route with arrows, coins, a horn and a way back from each job are in `town/play3d.js`. Later list: named customers per job, buildings that change as you earn, people and traffic in town, snow as a job.

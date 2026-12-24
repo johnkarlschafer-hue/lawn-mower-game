@@ -44,11 +44,17 @@ def swap(html, old, new, what):
     return html.replace(old, new)
 
 
+def town_js():
+    """world3d.js with play3d.js (today's jobs, the route, coins) pasted in just before its start-up lines."""
+    read = lambda f: open(os.path.join(TOWN, f), encoding='utf-8').read()
+    return swap(read('world3d.js'), '// start in town (unless', read('play3d.js') + '\n// start in town (unless', 'the town start')
+
+
 def world():
     """Grass Routes + town/world3d.js, packed with three.js into game.min.js."""
     html = open(os.path.join(ROOT, 'index-3d.html'), encoding='utf-8').read()
     a = html.index('<script type="module">'); b = html.index('</script>', a)
-    html = html[:b] + open(os.path.join(TOWN, 'world3d.js'), encoding='utf-8').read() + html[b:]
+    html = html[:b] + town_js() + html[b:]
     html = swap(html, "if (FIRST_VISIT) firstStraightIn(); else showTitle('main');", 'W3_boot(FIRST_VISIT);', 'the start-up line')
     if LEAF:
         first = "<script>window.__PORTAL = 'leaf3d'; window.__W3_ONLY = 'leaf';</script>\n"
