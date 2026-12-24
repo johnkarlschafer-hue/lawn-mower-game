@@ -817,6 +817,8 @@ function enterTown(spot) {
   if (!TW.truck) TW.truck = { x: 860, z: 630, rot: 0, v: 0 };
   if (s) { TW.truck.x = s.x; TW.truck.z = s.z + (onRoad(s.x, s.z + 30) ? 30 : 0); TW.truck.v = 0; }
   G.mower = { x: TW.ox + TW.truck.x, y: TW.oz + TW.truck.z, rot: TW.truck.rot };
+  if (!TW.fog) TW.fog = [scene.fog.near, scene.fog.far];
+  skyLook('sun'); scene.fog.color.set(SKY_LOOK.sun.low);             // the town is always a sunny day
   scene.fog.near = 1500; scene.fog.far = 4600;
   SFX.setProfile('tractor42');
   if (isPhone && ctrl.mode !== 'touch') setMode('touch');
@@ -827,7 +829,6 @@ function enterTown(spot) {
   renderer.shadowMap.autoUpdate = false;
   if (!TW.light) TW.light = [hemi.intensity, renderer.toneMappingExposure];
   hemi.intensity = 0.62; renderer.toneMappingExposure = 0.93;          // a sunnier day than a single yard's evening light
-  if (qAuto && qLevel === 1) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.3)); resize(); }   // a bit sharper: the town is light to draw
   townSun(true);
   if (s) TW.job = s.id;
   twLoad(TW.job || 'grass');
@@ -840,10 +841,9 @@ function leaveTown() {
   $('twGo').classList.remove('show');
   if (TW.group) { TW.group.visible = false; TW.truckG.visible = false; TW.trailer.visible = false; }
   if (TW.skyAt) sky.position.copy(TW.skyAt);
-  scene.fog.near = 900; scene.fog.far = 2600;
+  if (TW.fog) { [scene.fog.near, scene.fog.far] = TW.fog; TW.fog = null; }
   renderer.shadowMap.autoUpdate = true;
   if (TW.light) { [hemi.intensity, renderer.toneMappingExposure] = TW.light; TW.light = null; }
-  renderer.setPixelRatio(QUALITY[qLevel].pr); resize();
   if (grassMesh) grassMesh.visible = true; if (outerGrass) outerGrass.visible = true;
   SFX.engine(false);
 }
