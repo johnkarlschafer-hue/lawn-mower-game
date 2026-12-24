@@ -2462,7 +2462,7 @@ function buildGrass(cells) {
 // =====================================================================
 //  SCENERY
 // =====================================================================
-const fadeables = [];   // things that turn see-through when they block your view: { group, mats, box }, see updateFading
+const fadeables = [];   // buildings that turn see-through when they stand between you and the camera: { group, mats, box }, see updateFading (never trees)
 // everything in a group fades together (or a white window frame would hang in the air when the house is gone)
 function fadeable(group) {
   const mats = new Set();
@@ -2776,7 +2776,7 @@ const leafTex = (() => {
 })();
 const leafCardGeo = new THREE.PlaneGeometry(1, 1);
 
-function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
+function buildTree(x, z, r, rnd, mulch, parent = scene) {
   const g = new THREE.Group();
   if (mulch) {
     const m = addMesh(new THREE.CylinderGeometry(r, r + 1.5, 2.4, 40), mat(0x4e341d, { roughness: 1 }), x, 1.2, z, g);
@@ -2818,7 +2818,6 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   const tint = new THREE.Color(base).lerp(new THREE.Color(0xffffff), 0.35);
   const cardMat = addClouds(new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide,
     color: tint, roughness: 0.8, envMapIntensity: ENV }));
-  cardMat.userData.leafCard = true;
   const per = LEAF_COARSE ? 30 : 55, total = clumps.reduce((t, c) => t + Math.round(per * (c[3] / (r * 0.6)) ** 2), 0);
   const cards = new THREE.InstancedMesh(leafCardGeo, cardMat, total);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dir = new THREE.Vector3();
@@ -2845,7 +2844,6 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   g.add(cards);
   g.userData.tree = [x, z];
   parent.add(g);
-  if (fade) fadeables.push(fadeable(g));
   treeSpots.push({ x, z, r, top: trunkH + r * 1.6, inYard: !!mulch });   // birds can perch up here
 }
 const treeSpots = [];
@@ -2924,7 +2922,7 @@ function buildHood() {
     if (z > H && z < H + 170) continue;   // not on the street
     spots.push([x, z, 34 + rnd() * 18]);
   }
-  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, true, P);   // (winter: snowy pines)
+  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, P);   // (winter: snowy pines)
   const flat = (w, d, color, x, y, z) => {
     const p = new THREE.PlaneGeometry(w, d); p.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(p, mat(color)); m.position.set(x, y, z); m.receiveShadow = true; P.add(m); return m;
@@ -3271,7 +3269,7 @@ const FUN_BUILD = {
   },
   // a treehouse: a big tree, a platform on stilts, a little hut with a red roof, a rope ladder
   treehouse(p, P, cx, cz) {
-    buildTree(cx + 18, cz - 22, 30, seeded(p.x * 7 + p.y), false, true, P);
+    buildTree(cx + 18, cz - 22, 30, seeded(p.x * 7 + p.y), false, P);
     const g = funGroup(p, P, cx, cz, 112, 112), wood = woodM(), plank = mat(0xb68a5a, { roughness: 0.85 }), roofM = mat(0x9a3b2c, { roughness: 0.8 });
     for (const x of [-34, 34]) for (const z of [-34, 34]) barC([x, 0, z], [x, 46, z], 2.2, wood, g, true);   // stilts
     addMesh(new RoundedBoxGeometry(84, 4, 84, 1, 1), plank, 0, 46, 0, g);                                    // platform
@@ -3698,7 +3696,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     handleGroup(h0, [-28, 17], [-54, 43], 18);
     flatDecal(logo, 22, 4.8, 12, 8.3, -R - 0.06, 0, Math.PI, 0);                          // deck, left side
     flatDecal(logo, 18, 4, -1, 8.3, R + 0.06);                                            // deck, right side (in front of the chute)
-    pose = { legs: 'walk', hip: [-67, 34], hands: [-54.5, 43, 13], lean: -0.12 };
+    pose = { legs: 'walk', hip: [-72.5, 34], hands: [-54.5, 43, 13], lean: -0.12 };   // (far enough back to walk with his arms out)
   } else if (type === 'walk') {
   // ---- the walk-behind mower: smooth curved deck, engine with cooling fins, bent tube handle ----
   var red = PAINT(0xd8342a), darkRed = PAINT(0x9e281e, { roughness: 0.5 });
@@ -3744,7 +3742,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   barC([-27, 30, 11.2], [-24, 32, 13], 0.5, black, mg, sh);                                  // pull-cord handle
   add(new THREE.CapsuleGeometry(0.8, 2.6, 4, 8), black, -24, 32.5, 13.6).rotation.z = Math.PI / 2;
   handleGroup(h0, [-11, 8], [-34, 44], 12.5);
-    pose = { legs: 'walk', hip: [-47, 34], hands: [-34.5, 44, 9], lean: -0.12 };
+    pose = { legs: 'walk', hip: [-52.5, 34], hands: [-34.5, 44, 9], lean: -0.12 };   // (far enough back to walk with his arms out)
   } else if (type === 'tractor') {
     // ---- riding lawn tractor: steering wheel, hood in front, seat over the back wheels ----
     var red = PAINT(0x2f7d32), darkRed = PAINT(0x1f5a22, { roughness: 0.5 });
@@ -4025,7 +4023,8 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   const armsFrom = wg.children.length;
   for (const s of [-1, 1]) {
     const S = [hx + 2, hy + 22, s * 8.6];                                                                       // shoulder
-    const E = [(S[0] + ax) / 2 - 1.5, (S[1] + ay) / 2 - 4.5, (S[2] + s * az) / 2 + s * 1.6];                 // elbow, a bit down and out
+    const E = type === 'walk' && pose.legs === 'walk' ? elbowAt(S[0], S[1], S[2], ax, ay, s * az, s)              // elbow: behind a mower the arms are nearly straight…
+      : [(S[0] + ax) / 2 - 1.5, (S[1] + ay) / 2 - 4.5, (S[2] + s * az) / 2 + s * 1.6];                          // …otherwise a bit down and out
     const mid = S.map((v, i) => v + (E[i] - v) * 0.45);
     limb(S, mid, 3.0, 2.8, shirt);                                                                              // sleeve
     limb(mid, E, 2.3, 2.05, armSkin);                                                                           // upper arm
@@ -4061,7 +4060,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
       return { s, b1, b2, jE, hand };
     });
     g.userData.kid = { hx, hy, upper, fixed, dyn, arms, hand: [ax - hx, ay - hy, az],
-      reach: Math.hypot(ax - hx - 2, ay - hy - 22, az - 8.6) * 1.45 };
+      reach: 23 };
   }
   g.userData.legs = legs;
   g.userData.knees = knees;
@@ -4769,7 +4768,6 @@ function buildPine(x, z, r, parent, deco = false, inYard = true) {
     star.position.set(x, top + 6, z); g.add(star); XMAS.star = star;
   }
   parent.add(g);
-  if (!deco) fadeables.push(fadeable(g));      // (the Christmas tree shares its light bulbs with the house)
   treeSpots.push({ x, z, r, top: top + 2, inYard });
   return g;
 }
@@ -5064,7 +5062,7 @@ function loadYard(id) {
   fadeables.push(buildHouse(YARD.house, { ...YARD.look, parent: yardGroup }));
   if (YARD.snow) decorateHouse(YARD.house, YARD.look, yardGroup);
   const rnd = seeded(YARD.seed ?? 3);   // (each customer's own number, so their trees look the same every visit; yards from the editor share one)
-  for (const t of YARD.trees) t.kind ? buildWinterThing(t, yardGroup) : buildTree(t.x, t.y, t.r, rnd, true, true, yardGroup);
+  for (const t of YARD.trees) t.kind ? buildWinterThing(t, yardGroup) : buildTree(t.x, t.y, t.r, rnd, true, yardGroup);
   buildBeds(); buildDriveway(); buildFence(); buildProps(); buildHood(); drawMiniStatic();
   buildFallenLeaves();
   if (HG.on) drapeScenery();
@@ -5495,17 +5493,25 @@ function stepLegs(mesh, moved) {
 // At the end of a stripe you drive nose-first up to the fence and spin the mower round on the spot. The kid can't
 // swing out through the fence with the handle, so he does what you do with a real push mower: he stays where he is
 // (or steps to the side), leans in with one hand on the handle while the mower turns under it, tips the handle up
-// if it would hit the fence, and falls in behind it again as it pulls away.
+// a little if it would hit the fence, and falls in behind it again as it pulls away.
+// Walking in a line the handle always stays down and he holds it with both hands, arms out (John, 2026-12-24).
+// Going uphill he leans in and his elbows bend, because he has to push harder.
 // Only how it looks: the mower itself always turns freely.
 //   d = where he stands, as an angle round the mower: 0 = right behind the handle, about ±1.6 = beside the deck,
 //   ±PI = in front of it. He only moves through spots that are clear, so he doesn't walk through a fence, a wall,
 //   a tree or a flower bed: if the way back behind the handle is blocked, he waits beside the mower until there's room.
-const KIDSTEP = { room: 18, maxD: 1.9, rate: 4.5, sideGap: 14, lean: 0.45, raiseMax: 1.05, raiseUp: 9, raiseDown: 2.5 };
+const KIDSTEP = { room: 18, maxD: 1.9, rate: 4.5, sideGap: 14, lean: 0.45, raiseMax: 0.4, raiseUp: 5, raiseDown: 2.5, turnFrom: 1, turnFull: 2, hillLean: 0.3 };
 const _bv = new THREE.Vector3(), _by = new THREE.Vector3(0, 1, 0);
 function setBone(b, ax, ay, az, bx, by, bz) {
   _bv.set(bx - ax, by - ay, bz - az);
   const len = Math.max(0.01, _bv.length());
   b.position.set(ax, ay, az); b.quaternion.setFromUnitVectors(_by, _bv.divideScalar(len)); b.scale.set(1, len, 1);
+}
+// where the elbow goes, for an arm from a shoulder to a hand: nearly straight when the hand is far away, and bending
+// down and out (side = -1 or 1) when it's close, because the arm keeps its length
+function elbowAt(sx, sy, sz, hx, hy, hz, side) {
+  const arm = 10.4, half = Math.hypot(hx - sx, hy - sy, hz - sz) / 2, out = Math.sqrt(Math.max(1, arm * arm - half * half));   // (arm = half its length)
+  return [(sx + hx) / 2 - out * 0.3, (sy + hy) / 2 - out * 0.88, (sz + hz) / 2 + side * out * 0.36];
 }
 // how far a spot on the ground is into something the handle can't go through (0 = clear). It passes over flower
 // beds, pools, ponds, sandboxes and courts, but not fences, walls, tree trunks, sheds, cars…
@@ -5528,7 +5534,7 @@ function kidPose(mesh, dt) {
   const mw = activeMower(), m = G.mower, H = ud.handle;
   const bx = mw.shape !== 'walkpro' ? -34 * (mw.deck / 20 - 1) : 0;        // (styleMower moves the worker back for a wider deck)
   const back = -(K.hx + bx), sideR = MOWER.bodyRadius + KIDSTEP.sideGap;   // how far behind the mower he walks; how far out he stands beside it
-  const st = K.st || (K.st = { d: 0, rot: m.rot, mx: m.x, my: m.y, walk: 0, x: null, y: null, raise: 0 });
+  const st = K.st || (K.st = { d: 0, rot: m.rot, mx: m.x, my: m.y, walk: 0, x: null, y: null, raise: 0, turn: 0, push: 0 });
   const beta = m.rot + Math.PI;                                             // "behind the mower", as a direction in the yard
   // the further round from "behind" he stands, the closer in
   const radius = (d) => { const u = Math.min(1, Math.abs(d)); return back - (back - sideR) * u * u * (3 - 2 * u); };
@@ -5536,13 +5542,21 @@ function kidPose(mesh, dt) {
   // is the way round the mower from d, going dir (+1 or -1) for len, clear all the way?
   const clearWay = (d, dir, len) => { for (let t = 0.05; t < len; t += 0.05) if (!ok(wrapAngle(d + dir * t))) return false; return true; };
   const ok = (d) => {
-    const x = spotX(d), y = spotY(d), g = KIDSTEP.room;                    // (room for his feet and elbows, not just his middle)
+    const x = spotX(d), y = spotY(d);
+    // room for his feet and elbows, not just his middle. Right behind the handle he only needs as much as the mower
+    // itself: where that has just been, he can walk too (or he'd step aside all the way along a fence)
+    const g = Math.abs(d) < 0.3 ? Math.min(KIDSTEP.room, MOWER.bodyRadius - 2) : KIDSTEP.room;
     if (x < g || x > YARD_W - g || y < g || y > YARD_H - g || obstacleHit(x, y, g)) return false;
     for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < 6 + p.R) return false;   // don't step on the dog either
     return true;
   };
   // 1. the mower turns under his hands: he stays where he is in the yard (a new go, or a jump: start again behind it)
   const dr = wrapAngle(m.rot - st.rot), jumped = Math.abs(dr) > 1 || Math.hypot(m.x - st.mx, m.y - st.my) > 40;
+  // how fast the mower is turning (rad/s), dying away over a moment
+  st.turn = jumped || !(dt > 0) ? 0 : Math.max(Math.abs(dr) / dt, st.turn - 8 * dt);
+  // uphill: how hard he has to push, 0 … 1
+  const climb = HG.on ? slopeAt(m.x, m.y, Math.cos(m.rot), Math.sin(m.rot), 16) * Math.sign(G.throttle || 0) : 0;
+  st.push += (clamp((climb - 0.04) / 0.2, 0, 1) - st.push) * (jumped ? 1 : 1 - Math.exp(-dt * 5));
   st.rot = m.rot; st.mx = m.x; st.my = m.y;
   let d = jumped ? 0 : wrapAngle(st.d - dr);
   const step = KIDSTEP.rate * dt;
@@ -5574,8 +5588,8 @@ function kidPose(mesh, dt) {
   const u = clamp((Math.abs(d) - 0.06) / 0.4, 0, 1), e = u * u * (3 - 2 * u);   // 0 = both hands on the handle … 1 = fully stepped aside
   const R = radius(d), Px = -R * Math.cos(d), Pz = -R * Math.sin(d);       // where he stands, in the mower's own directions
 
-  // the handle tips up (round its foot) if it would poke through something; it comes down again once there's room.
-  // Right up against a fence it can go a little past upright, over the engine, so the grip ends clear the fence too.
+  // while the mower spins, the handle tips up a little (round its foot) if it would poke through something. Never in
+  // a straight line, and never anywhere near upright: that looked horrible (John), worse than a grip in a fence.
   let raise = 0;
   if (H) {
     const k = H.k, ax = H.pivot[0] * k, ay = H.pivot[1], vx = (H.grip[0] - H.pivot[0]) * k, vy = H.grip[1] - H.pivot[1];
@@ -5590,22 +5604,21 @@ function kidPose(mesh, dt) {
       }
       return n;
     };
-    // how far up it has to go, now and a moment from now turning either way (so it starts lifting a little early).
-    // If it can't get clear (say it's driving right along a fence), only as far as tipping it up actually helps.
+    // how far up it has to go. If it can't get clear, only as far as tipping it up actually helps
     const need = (rot) => {
       let best = 0, least = blocked(0, rot);
       for (let a = 0.05; least > 0 && a <= KIDSTEP.raiseMax + 1e-6; a += 0.05) { const n = blocked(a, rot); if (n < least - 0.5) { least = n; best = a; } }
       return best;
     };
-    const now = need(m.rot), soon = Math.max(now, need(m.rot + 0.2), need(m.rot - 0.2));
-    st.raise = st.raise < soon ? Math.min(soon, st.raise + KIDSTEP.raiseUp * dt) : Math.max(soon, st.raise - KIDSTEP.raiseDown * dt);
-    st.raise = Math.max(st.raise, now);
+    const spin = clamp((st.turn - KIDSTEP.turnFrom) / (KIDSTEP.turnFull - KIDSTEP.turnFrom), 0, 1);
+    const to = spin > 0 ? Math.min(need(m.rot), KIDSTEP.raiseMax * spin) : 0;
+    st.raise = st.raise < to ? Math.min(to, st.raise + KIDSTEP.raiseUp * dt) : Math.max(to, st.raise - KIDSTEP.raiseDown * dt);
     raise = st.raise;
     H.P.rotation.z = -raise;
     H.P.position.y = H.pivot[1] + ud.mower.position.y;                       // (it shakes with the engine like the rest)
   }
   // a tipped-up handle is held with one hand from the side, even if there was room to stay behind it
-  const eh = Math.max(e, clamp(raise / 0.25, 0, 1));
+  const eh = Math.max(e, clamp(raise / 0.25, 0, 1)), push = st.push * (1 - eh);
   // where the free hand reaches: halfway up the handle tube on his side (wherever the handle is)
   let Tx = -(MOWER.bodyRadius + 8), Ty = 26, Tz = 0;
   if (H) {
@@ -5617,14 +5630,17 @@ function kidPose(mesh, dt) {
   const psi = eh * Math.atan2(Pz - Tz * 0.5, Tx - Px), cs = Math.cos(psi), sn = Math.sin(psi);
   w.rotation.y = psi;
   w.position.x = Px - K.hx * cs; w.position.z = Pz + K.hx * sn;
-  const lean = KIDSTEP.lean * eh;
+  const lean = KIDSTEP.lean * eh + KIDSTEP.hillLean * push;
   K.upper.rotation.z = -lean;
-  K.fixed.visible = eh === 0; K.dyn.visible = eh > 0;
-  if (eh > 0) {
+  const moves = eh > 0 || push > 0.01;
+  K.fixed.visible = !moves; K.dyn.visible = moves;
+  if (moves) {
     // the hand's target, seen from his own leaning body
     const dx = Tx - w.position.x, dz = Tz - w.position.z;
     const vx = dx * cs - dz * sn - K.hx, vy = Ty - K.hy, vz = dx * sn + dz * cs;
     const cl = Math.cos(lean), sl = Math.sin(lean), tx = vx * cl - vy * sl, ty = vx * sl + vy * cl, tz = vz;
+    // …and where the grip is when he leans into a hill with both hands on it
+    const gx = K.hand[0] * cl - K.hand[1] * sl, gy = K.hand[0] * sl + K.hand[1] * cl;
     const near = tz > 0 ? 1 : -1;                                            // the arm on the mower's side reaches
     for (const a of K.arms) {
       const sx = 2, sy = 22, sz = a.s * 8.6;                                 // shoulder
@@ -5633,9 +5649,8 @@ function kidPose(mesh, dt) {
         const lx = tx - sx, ly = ty - sy, lz = tz - sz, L = Math.max(0.01, Math.hypot(lx, ly, lz)), k = Math.min(1, K.reach / L);
         hx2 = sx + lx * k; hy2 = sy + ly * k; hz2 = sz + lz * k;
       } else { hx2 = sx + 2.5; hy2 = sy - 19; hz2 = sz + a.s * 2.5; }        // …the other hangs by his side
-      const Hx = K.hand[0] + (hx2 - K.hand[0]) * eh, Hy = K.hand[1] + (hy2 - K.hand[1]) * eh, Hz = a.s * K.hand[2] + (hz2 - a.s * K.hand[2]) * eh;
-      const bend = 1 - 0.7 * eh;
-      const Ex = (sx + Hx) / 2 - 1.5 * bend, Ey = (sy + Hy) / 2 - 4.5 * bend, Ez = (sz + Hz) / 2 + a.s * 1.6 * bend;
+      const Hx = gx + (hx2 - gx) * eh, Hy = gy + (hy2 - gy) * eh, Hz = a.s * K.hand[2] + (hz2 - a.s * K.hand[2]) * eh;
+      const [Ex, Ey, Ez] = elbowAt(sx, sy, sz, Hx, Hy, Hz, a.s);
       setBone(a.b1, sx, sy, sz, Ex, Ey, Ez); setBone(a.b2, Ex, Ey, Ez, Hx, Hy, Hz);
       a.jE.position.set(Ex, Ey, Ez); a.hand.position.set(Hx, Hy, Hz);
     }
@@ -6900,43 +6915,32 @@ function updateCamera(dt, snap) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
-// Make a house or a tree see-through when it's in the way. Three reasons to fade something:
-//   1. the camera is inside it, or nearly
-//   2. it hides you (or the ground right beside you)
-//   3. it stands closer than you do and covers a good part of the screen, like a big roof beside you
-// Something further away than you never fades, so the house you're driving towards stays solid.
-const FADE = { near: 24, cover: 0.14, keep: 0.07, cols: 9, rows: 6, to: 0.12 };   // cover = share of the screen that starts a fade; it ends below keep (so nothing flickers)
-const fadeRay = new THREE.Ray(), tmpV = new THREE.Vector3(), fadeBox = new THREE.Box3(), fadeP = new THREE.Vector3();
-const fadeDirs = Array.from({ length: FADE.cols * FADE.rows }, () => new THREE.Vector3());
-const FADE_SPOTS = [[0, 35], [0, 8], [0, 62], [-30, 12], [30, 12]];       // spots on and beside you: [sideways, height]
+// Make a building see-through, but only when it really stands between the camera and you (John, 2026-12-24: being close
+// to a house, or a house filling the screen beside you, is no reason). Trees never fade.
+// It looks along straight lines from the camera to a few spots on you and your mower, and tests the real walls and
+// roof, not the box around them. Two hidden spots start a fade and it lasts until none is hidden, so nothing flickers
+// and a thin post passing by does nothing.
+const FADE = { start: 2, to: 0.12 };
+const fadeRay = new THREE.Raycaster(), tmpV = new THREE.Vector3(), fadeP = new THREE.Vector3(), fadeHits = [];
+const FADE_SPOTS = [[0, 14], [18, 12], [-40, 25], [-40, 45], [-40, 66]];       // [ahead of the mower's middle, height]: mower, front of it, legs, chest, head
 function updateFading(dt) {
-  const m = G.mower, cam = camera.position, gy = hAt(m.x, m.y);
-  fadeP.set(m.x, gy + 30, m.y);
-  const dist = cam.distanceTo(fadeP);
-  // sideways, as the camera sees it
-  const flat = Math.hypot(m.x - cam.x, m.y - cam.z) || 1, sx = -(m.y - cam.z) / flat, sz = (m.x - cam.x) / flat;
-  camera.updateMatrixWorld();
-  let n = 0;
-  for (let i = 0; i < FADE.cols; i++) for (let j = 0; j < FADE.rows; j++)
-    fadeDirs[n++].set((i + 0.5) / FADE.cols * 2 - 1, (j + 0.5) / FADE.rows * 2 - 1, 0.5).unproject(camera).sub(cam).normalize();
-  fadeRay.origin.copy(cam);
-  const hides = (box) => {
-    for (const [side, up] of FADE_SPOTS) {
-      fadeP.set(m.x + sx * side, gy + up, m.y + sz * side);
+  const m = G.mower, cam = camera.position, gy = hAt(m.x, m.y), on = !G.finished && !G.inHub, fx = Math.cos(m.rot), fy = Math.sin(m.rot);
+  const hiddenSpots = (f) => {
+    let n = 0;
+    for (const mt of f.mats) { mt.userData.side = mt.side; mt.side = THREE.DoubleSide; }   // (walls count from the inside too: on a hill the camera can end up in a house)
+    for (const [ahead, up] of FADE_SPOTS) {
+      fadeP.set(m.x + fx * ahead, gy + up, m.y + fy * ahead);
       const d = fadeP.distanceTo(cam);
-      fadeRay.direction.copy(fadeP).sub(cam).normalize();
-      if (fadeRay.intersectBox(box, tmpV) && tmpV.distanceTo(cam) < d - 10) return true;
+      fadeRay.set(cam, fadeP.sub(cam).normalize()); fadeRay.far = d - 4; fadeRay.camera = camera;
+      if (!f.box.containsPoint(cam) && !(fadeRay.ray.intersectBox(f.box, tmpV) && tmpV.distanceTo(cam) < fadeRay.far)) continue;
+      fadeHits.length = 0;
+      if (fadeRay.intersectObject(f.group, true, fadeHits).length) n++;
     }
-    return false;
-  };
-  const covers = (box) => {
-    let c = 0;
-    for (const d of fadeDirs) { fadeRay.direction.copy(d); if (fadeRay.intersectBox(box, tmpV) && tmpV.distanceTo(cam) < dist * 0.9) c++; }
-    return c / fadeDirs.length;
+    for (const mt of f.mats) mt.side = mt.userData.side;
+    return n;
   };
   for (const f of fadeables) {
-    f.hit = !G.finished && !G.inHub && f.box.distanceToPoint(cam) < dist
-      && (fadeBox.copy(f.box).expandByScalar(FADE.near).containsPoint(cam) || hides(f.box) || covers(f.box) > (f.hit ? FADE.keep : FADE.cover));
+    f.hit = on && hiddenSpots(f) >= (f.hit ? 1 : FADE.start);
     const want = f.hit ? FADE.to : 1;
     f.cur = f.cur === undefined ? 1 : f.cur + (want - f.cur) * (1 - Math.exp(-dt * 8));
     const see = f.cur < 0.98;
@@ -6944,7 +6948,6 @@ function updateFading(dt) {
       if (mt.transparent !== see) { mt.transparent = see; mt.needsUpdate = true; perfMark('see-through'); }
       mt.opacity = see ? f.cur : 1;
       mt.depthWrite = !see;
-      if (mt.userData.leafCard) mt.alphaTest = see ? 0.5 * f.cur : 0.5;   // or the faded leaves would disappear completely
     }
   }
 }
