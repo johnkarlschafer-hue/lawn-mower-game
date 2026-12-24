@@ -110,3 +110,8 @@ The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The shor
 - Driving is optional: the Jobs list has Show the way (arrows) and Go (straight there).
 - Money inside the town is shown in whole dollars. The live Grass Routes site is not changed by this.
 - Later list: the rest of Grass Routes' customers as houses, more homes round Main Street, a sign on a house when its job is done.
+
+## 2026-12-24: polish pass on the town (same map)
+- Smoother: the town's shadows are redrawn only when the truck has moved on (not every frame); the truck, trailer and load are glued into a few pieces and use a soft patch of shade.
+- Prettier: street edge lines, crossings, lamps, awnings, planters, benches, driveways and garden bushes; wheels that turn and steer; lighter grass and a sunnier light, only in the town (Grass Routes is untouched).
+- Job rings only show when you are close, so they stop cluttering the road.

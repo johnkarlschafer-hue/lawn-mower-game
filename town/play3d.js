@@ -39,6 +39,7 @@ function buildLots(P, own, flat, block) {
       buildHouse({ x: -h.w / 2, y: -h.h / 2, w: h.w, h: h.h }, { ...l.yard.look, parent: holder });
     });
     block(l.x - w / 2 - 4, hz - 4, w + 8, d + 8);
+    twGarden(P, l, hz, d, w, k);
     // a picket fence down both sides, and the mailbox by the road
     for (const sx of [-1, 1]) for (let z = 0; z <= depth; z += 24) addMesh(new THREE.BoxGeometry(4, 20, 4), white, l.x + sx * 190, 10, lawnZ - depth / 2 + z, P);
     const mz = n ? 1686 : 1878;

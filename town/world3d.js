@@ -301,12 +301,15 @@ function twPickup(parent, color) {
     geo.rotateY(-Math.PI / 2); geo.translate((width - 2.4) / 2, 0, 0);
     return addMesh(geo, material, x, 0, 0, g);
   };
-  const R = 14, ZF = 45, ZR = -44, low = 11, belt = 37;
+  const R = 14, ZF = 45, ZR = -44, low = 11, belt = 37, wheels = [];
   // wheels, with black arches over them
   for (const sx of [-1, 1]) for (const z of [ZF, ZR]) {
-    addMesh(new THREE.CylinderGeometry(R, R, 10, 28), black, sx * 26, R, z, g).rotation.z = Math.PI / 2;
-    addMesh(new THREE.CylinderGeometry(R * 0.58, R * 0.58, 10.6, 8), alloy, sx * 26.2, R, z, g).rotation.z = Math.PI / 2;
-    addMesh(new THREE.CylinderGeometry(R * 0.2, R * 0.2, 11.6, 10), chrome, sx * 26.4, R, z, g).rotation.z = Math.PI / 2;
+    const turnG = new THREE.Group(), spin = new THREE.Group(); turnG.position.set(sx * 26, R, z); turnG.userData.live = true; turnG.add(spin); g.add(turnG);
+    wheels.push({ turnG, spin, front: z === ZF, r: R });
+    addMesh(new THREE.CylinderGeometry(R, R, 10, 28), black, 0, 0, 0, spin).rotation.z = Math.PI / 2;
+    addMesh(new THREE.CylinderGeometry(R * 0.58, R * 0.58, 10.6, 8), alloy, sx * 0.2, 0, 0, spin).rotation.z = Math.PI / 2;
+    for (const a of [0, Math.PI / 2]) addMesh(new THREE.BoxGeometry(1, R * 1.02, 2.2), black, sx * 5.6, 0, 0, spin).rotation.x = a;   // spokes, so you see it roll
+    addMesh(new THREE.CylinderGeometry(R * 0.2, R * 0.2, 11.6, 10), chrome, sx * 0.4, 0, 0, spin).rotation.z = Math.PI / 2;
     const arch = addMesh(new THREE.TorusGeometry(R + 3.4, 1.9, 8, 24, Math.PI), black, sx * 30, low + 1.5, z, g); arch.rotation.y = Math.PI / 2;
   }
   // the frame underneath
@@ -345,9 +348,23 @@ function twPickup(parent, color) {
   }
   box(62, 8, 6, chrome, 0, 14, 70, 2.4);
   box(62, 6, 6, chrome, 0, 15, -70, 2);
+  for (const wl of wheels) twGlue(wl.spin);
+  g.userData.wheels = wheels;
   parent.add(g);
   return g;
 }
+// a soft dark patch under something that moves (cheaper than a real shadow, which would be redrawn every frame)
+function twBlob(wide, deep) {
+  if (!twBlob.mat) {
+    const c = canvas2d(64, 64), g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 8, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(0,0,0,0.6)'); grad.addColorStop(0.65, 'rgba(0,0,0,0.42)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+    twBlob.mat = new THREE.MeshBasicMaterial({ map: texFrom(c, [1, 1]), transparent: true, depthWrite: false });
+  }
+  const geo = new THREE.PlaneGeometry(wide, deep); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, twBlob.mat); m.position.y = 0.7; m.userData.live = true; return m;
+}
+const twNoShadow = (o) => o.traverse(x => { if (x.isMesh) x.castShadow = false; });
 // ---- the trailer behind the pickup: what's on it depends on the job ----
 // It hangs from the hitch and follows the truck. Its local +x is forward, with the hitch at 0.
 const TRAILER = { hitch: 74, axle: 74, bed: 18, bend: 1.1 };
@@ -426,7 +443,7 @@ function twLoad(id) {
   const key = id + (id === 'leaf' && leafCareer().owned.includes('blower') ? '+' : '');
   if (!TW.trailer || TW.load === key) return;
   TW.gear = TW.gear || {};
-  if (!TW.gear[key]) { TW.gear[key] = twGear(id); TW.trailer.add(TW.gear[key]); }
+  if (!TW.gear[key]) { TW.gear[key] = twGear(id); twGlue(TW.gear[key]); twNoShadow(TW.gear[key]); TW.trailer.add(TW.gear[key]); }
   for (const k in TW.gear) TW.gear[k].visible = k === key;
   TW.load = key;
 }
@@ -460,7 +477,8 @@ function buildTown() {
   // the land: the same grass as the neighbors' lawns, as far as you can see
   {
     const geo = new THREE.PlaneGeometry(6000, 6000); geo.rotateX(-Math.PI / 2);
-    const g = new THREE.Mesh(geo, outerLawnMat); g.position.set(TW.w / 2, -0.3, TW.h / 2); g.receiveShadow = true; g.userData.live = true; P.add(g);
+    const land = outerLawnMat.clone(); land.color.multiplyScalar(1.6);   // (a lighter copy: the yard's own is shared with Grass Routes)
+    const g = new THREE.Mesh(geo, land); g.position.set(TW.w / 2, -0.3, TW.h / 2); g.receiveShadow = true; g.userData.live = true; P.add(g);
   }
   // the streets, with a center line and a pale edge
   for (const r of TW_ROADS) {
@@ -633,10 +651,11 @@ function buildTown() {
   }
 
   if (!W3_ONLY) buildLots(P, own, flat, block);
+  twDress(P, flat, round, signs);
 
   // ---- every job: a ring painted on the road where you stop, and its name floating above ----
   for (const s of TW_SITES) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(58, 70, 40), new THREE.MeshBasicMaterial({ color: s.locked ? 0xd8dde2 : 0xffe066, transparent: true, opacity: 0.85, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(s.lot ? 40 : 58, s.lot ? 47 : 68, 40), new THREE.MeshBasicMaterial({ color: s.locked ? 0xd8dde2 : 0xffe066, transparent: true, opacity: 0.85, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(s.x, 0.6, s.z); ring.userData.live = true; P.add(ring);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: twSignTex([s.name, s.locked ? txt`when winter comes` : s.go], '#f6eed6', s.col), toneMapped: false, depthWrite: false }));
     sp.scale.set(s.lot ? 150 : 210, s.lot ? 48 : 66, 1); sp.position.set(s.x, 215, s.z + (s.lot ? (s.lot.n ? -90 : 90) : s.z < 700 ? -150 : s.id === 'dough' || s.id === 'tide' ? 130 : s.id === 'weed' ? 0 : -130));
@@ -648,10 +667,119 @@ function buildTown() {
   twGlue(P);
   // Dad's pickup: the one you drive
   const tg = TW.truckG = new THREE.Group(), inner = new THREE.Group();
-  twPickup(inner, 0x2f5a3c);
-  inner.rotation.y = Math.PI / 2; tg.add(inner); tg.userData.live = true; scene.add(tg);
-  TW.trailer = twTrailer(); scene.add(TW.trailer);
+  const truck = twPickup(inner, 0x2f5a3c); TW.wheels = truck.userData.wheels;
+  twGlue(truck); twNoShadow(truck);
+  inner.rotation.y = Math.PI / 2; tg.add(inner); tg.add(twBlob(186, 92)); tg.userData.live = true; scene.add(tg);
+  TW.trailer = twTrailer(); twGlue(TW.trailer); twNoShadow(TW.trailer);
+  const tb = twBlob(120, 82); tb.position.x = -72; TW.trailer.add(tb); scene.add(TW.trailer);
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 40px "Barlow Semi Condensed"'), document.fonts.load('30px "Gochi Hand"')]).then(() => TW.redraw.forEach(f => f())).catch(() => {});
+}
+
+// ---- dressing the streets: lines, crossings, lamps, shop awnings and planters, driveways and gardens ----
+// (all of it is still, so it gets glued into a few pieces with the rest of the town; drawn with code)
+function twStripes(a, b) {
+  const c = canvas2d(64, 16), g = c.getContext('2d');
+  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * 8, 0, 8, 16); }
+  return new THREE.MeshStandardMaterial({ map: texFrom(c, [1, 1]), roughness: 0.85, side: THREE.DoubleSide, envMapIntensity: ENV });
+}
+function twDress(P, flat, round, signs) {
+  const paint = mat(0xe9e6da, { roughness: 0.8 });
+  const crosses = (x, z, self) => TW_ROADS.some(o => o !== self && x > o.x - 14 && x < o.x + o.w + 14 && z > o.z - 14 && z < o.z + o.h + 14);
+  // a white line down each side of every street, and zebra crossings where streets meet
+  for (const r of TW_ROADS) {
+    const along = r.w > r.h, len = along ? r.w : r.h;
+    for (const side of [7, (along ? r.h : r.w) - 7]) {
+      let from = null;
+      for (let d = 0; d <= len; d += 10) {
+        const x = along ? r.x + d : r.x + side, z = along ? r.z + side : r.z + d;
+        const open = d < len && !crosses(x, z, r);
+        if (open && from === null) from = d;
+        if (!open && from !== null) {
+          const n = d - from, m = from + n / 2;
+          if (n > 30) flat(along ? n : 3, along ? 3 : n, paint, along ? r.x + m : r.x + side, along ? r.z + side : r.z + m, 0.3);
+          from = null;
+        }
+      }
+    }
+    for (const o of TW_ROADS) {
+      if (o === r || (o.w > o.h) === along) continue;
+      const lo = along ? o.x : o.y === undefined ? o.z : o.y, wide = along ? o.w : o.h;
+      const touches = along ? (o.z < r.z + r.h && o.z + o.h > r.z) : (o.x < r.x + r.w && o.x + o.w > r.x);
+      if (!touches) continue;
+      for (const d of [lo - 34, lo + wide + 34]) {
+        if (d < (along ? r.x : r.z) + 20 || d > (along ? r.x + r.w : r.z + r.h) - 20) continue;
+        for (let k = 16; k < (along ? r.h : r.w) - 12; k += 18) flat(along ? 30 : 9, along ? 9 : 30, paint, along ? d : r.x + k, along ? r.z + k : d, 0.31);
+      }
+    }
+  }
+  // street lamps along the pavements
+  const iron = mat(0x2f3a36, { roughness: 0.5, metalness: 0.6 });
+  const glow = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0x8a7440, roughness: 0.3 });
+  for (const r of TW_ROADS) {
+    const along = r.w > r.h, len = along ? r.w : r.h;
+    for (let d = 150, k = 0; d < len - 80; d += 340, k++) {
+      const far = k % 2, side = far ? (along ? r.h : r.w) + 20 : -20;
+      const x = along ? r.x + d : r.x + side, z = along ? r.z + side : r.z + d;
+      if (crosses(x, z, r) || TW_SITES.some(s => Math.hypot(s.x - x, s.z - z) < 110)) continue;
+      const tx = along ? 0 : far ? -1 : 1, tz = along ? (far ? -1 : 1) : 0;         // the arm reaches over the street
+      addMesh(new THREE.CylinderGeometry(2.2, 3, 96, 8), iron, x, 48, z, P);
+      barC([x, 94, z], [x + tx * 18, 100, z + tz * 18], 1.6, iron, P, true);
+      addMesh(new THREE.CylinderGeometry(4, 7, 9, 8), iron, x + tx * 18, 98, z + tz * 18, P);
+      addMesh(new THREE.SphereGeometry(4.4, 10, 8), glow, x + tx * 18, 93, z + tz * 18, P);
+      round(x, z, 3);
+    }
+  }
+  // Main Street: striped awnings over the shop windows, and planters by the doors
+  const soil = mat(0x6b4a2c), green = mat(0x4f8f34, { roughness: 1 }), blooms = [0xe2574c, 0xf2c230, 0xf4f1ea, 0xb06ad8].map(c => mat(c));
+  const awning = (x, z, w, out, a, b) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.5, 34), twStripes(a, b));
+    m.position.set(x, 60, z + out * 15); m.rotation.x = out * 0.38; m.castShadow = true; P.add(m); signs.push(m);
+    const hem = new THREE.Mesh(new THREE.BoxGeometry(w, 7, 1.5), twStripes(a, b)); hem.position.set(x, 50, z + out * 31); P.add(hem); signs.push(hem);
+  };
+  const planter = (x, z, n = 4) => {
+    addMesh(new RoundedBoxGeometry(14 * n, 11, 15, 2, 2), soil, x, 5.5, z, P);
+    for (let i = 0; i < n; i++) {
+      const px = x - 7 * (n - 1) + 14 * i;
+      addMesh(new THREE.IcosahedronGeometry(7.5, 1), green, px, 13, z, P);
+      addMesh(new THREE.IcosahedronGeometry(3, 0), blooms[(i + Math.round(x / 50)) % 4], px + 2, 19, z + 2, P);
+    }
+  };
+  awning(1130, 1190, 130, 1, '#2f6f9f', '#f6eed6'); awning(1420, 1190, 110, 1, '#4f7a3a', '#f6eed6');
+  awning(1640, 1190, 150, 1, '#b3362e', '#f6eed6'); awning(1865, 1190, 110, 1, '#d9a400', '#f6eed6');
+  awning(2010, 1400, 160, -1, '#a8457a', '#fff6e8');
+  for (const x of [1045, 1340, 1545, 1735, 1945]) planter(x, 1208);
+  for (const x of [1925, 2095]) planter(x, 1386, 3);
+  // a bench and a fire hydrant or two
+  const wood = mat(0x9a7446), red = mat(0xc4372b, { roughness: 0.45 });
+  for (const [x, z, a] of [[1240, 1214, 0], [1840, 1214, 0], [700, 686, 0], [1980, 686, 0]]) {
+    addMesh(new RoundedBoxGeometry(46, 4, 14, 1, 1), wood, x, 16, z, P); addMesh(new RoundedBoxGeometry(46, 14, 3, 1, 1), wood, x, 27, z - 7, P);
+    for (const dx of [-19, 19]) addMesh(new THREE.BoxGeometry(3, 16, 12), iron, x + dx, 8, z, P);
+    round(x, z, 14);
+  }
+  for (const [x, z] of [[985, 1214], [2185, 1214], [815, 900], [1590, 1680]]) {
+    addMesh(new THREE.CylinderGeometry(7, 8, 20, 10), red, x, 10, z, P); addMesh(new THREE.SphereGeometry(7, 10, 8), red, x, 20, z, P);
+    addMesh(new THREE.CylinderGeometry(3, 3, 20, 8), red, x, 13, z, P).rotation.z = Math.PI / 2;
+    round(x, z, 7);
+  }
+}
+// one customer's front garden: a driveway to the garage, bushes and flowers under the windows
+function twGarden(P, l, hz, d, w, k) {
+  const h = l.yard.house, look = l.yard.look, out = l.n ? 1 : -1, front = l.n ? hz + d : hz, road = l.n ? 1700 : 1830;
+  const garage = look.garage !== undefined ? look.garage : look.garages ? (look.garages[0][0] + look.garages[look.garages.length - 1][0]) / 2 : null;
+  const concrete = mat(0xbdb9ae, { roughness: 1 }), len = Math.abs(road - front);
+  const drive = (x, wide) => { const p = new THREE.PlaneGeometry(wide, len); p.rotateX(-Math.PI / 2); const m = new THREE.Mesh(p, concrete); m.position.set(x, 0.18, (road + front) / 2); m.receiveShadow = true; P.add(m); };
+  const gx = garage === null ? null : l.x + out * (garage - h.w / 2) * k;
+  if (gx !== null) drive(gx, look.garages ? 76 : 46);
+  if (look.door !== undefined) drive(l.x + out * (look.door - h.w / 2) * k, 18);
+  const green = mat(0x3f7a2c, { roughness: 1 }), light = mat(0x5c9a3c, { roughness: 1 }), blooms = [0xe2574c, 0xf2c230, 0xf4f1ea, 0xb06ad8].map(c => mat(c));
+  const rnd = seeded(Math.round(l.x));
+  for (let x = l.x - w / 2 + 8; x < l.x + w / 2; x += 17) {
+    if (gx !== null && Math.abs(x - gx) < (look.garages ? 46 : 32)) continue;
+    if (look.door !== undefined && Math.abs(x - (l.x + out * (look.door - h.w / 2) * k)) < 17) continue;
+    const r = 7 + rnd() * 3.5;
+    addMesh(new THREE.IcosahedronGeometry(r, 1), rnd() < 0.5 ? green : light, x, r * 0.7, front + out * 10, P);
+    if (rnd() < 0.6) addMesh(new THREE.IcosahedronGeometry(2.8, 0), blooms[Math.floor(rnd() * 4)], x + rnd() * 6 - 3, r * 1.5, front + out * 14, P);
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -696,6 +824,10 @@ function enterTown(spot) {
   $('twFs').classList.toggle('hidden', !FS.can || FS.app || FS.on());
   TW.near = null; $('twGo').classList.remove('show');
   TW.skyAt = TW.skyAt || sky.position.clone(); sky.position.set(TW.ox + TW.w / 2, 0, TW.oz + TW.h / 2);
+  renderer.shadowMap.autoUpdate = false;
+  if (!TW.light) TW.light = [hemi.intensity, renderer.toneMappingExposure];
+  hemi.intensity = 0.62; renderer.toneMappingExposure = 0.93;          // a sunnier day than a single yard's evening light
+  if (qAuto && qLevel === 1) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.3)); resize(); }   // a bit sharper: the town is light to draw
   townSun(true);
   if (s) TW.job = s.id;
   twLoad(TW.job || 'grass');
@@ -709,17 +841,21 @@ function leaveTown() {
   if (TW.group) { TW.group.visible = false; TW.truckG.visible = false; TW.trailer.visible = false; }
   if (TW.skyAt) sky.position.copy(TW.skyAt);
   scene.fog.near = 900; scene.fog.far = 2600;
+  renderer.shadowMap.autoUpdate = true;
+  if (TW.light) { [hemi.intensity, renderer.toneMappingExposure] = TW.light; TW.light = null; }
+  renderer.setPixelRatio(QUALITY[qLevel].pr); resize();
   if (grassMesh) grassMesh.visible = true; if (outerGrass) outerGrass.visible = true;
   SFX.engine(false);
 }
 // the sun's shadows follow the truck (the town is far too big for one shadow picture)
 function townSun(force) {
   const t = TW.truck, x = TW.ox + t.x, z = TW.oz + t.z;
-  if (!force && Math.hypot(x - sun.target.position.x, z - sun.target.position.z) < 60) return;
+  if (!force && Math.hypot(x - sun.target.position.x, z - sun.target.position.z) < 220) return;
   sun.target.position.set(x, 0, z);
   sun.position.set(x, 0, z).addScaledVector(SUN_DIR, 1400);
   Object.assign(sun.shadow.camera, { left: -800, right: 800, top: 800, bottom: -800, near: 100, far: 3200 });
   sun.shadow.camera.updateProjectionMatrix();
+  renderer.shadowMap.needsUpdate = true;
 }
 
 function townUpdate(dt) {
@@ -751,8 +887,11 @@ function townUpdate(dt) {
   placeModel(TW.truckG, G.mower.x, G.mower.y, t.rot);
   TW.lean = (TW.lean || 0) + (clamp(-turn * roll * 0.03, -0.03, 0.03) - (TW.lean || 0)) * (1 - Math.exp(-dt * 5));
   TW.truckG.rotation.x = TW.lean;
-  TW.truckG.position.y = Math.abs(t.v) > 10 ? Math.sin(performance.now() / 60) * (road ? 0.15 : 0.6) : 0;
+  TW.truckG.position.y = Math.abs(t.v) > 10 ? Math.sin(performance.now() / 70) * (road ? 0 : 0.45) : 0;
   SFX.engine(TW.drove && !twCardOpen() && !TW.frame, Math.min(1, Math.abs(t.v) / TRUCK.speed), 0, false);
+  TW.spin = (TW.spin || 0) + t.v * dt / 14;
+  TW.steer = (TW.steer || 0) + (turn * 0.45 - (TW.steer || 0)) * (1 - Math.exp(-dt * 9));
+  for (const wl of TW.wheels) { wl.spin.rotation.x = TW.spin; if (wl.front) wl.turnG.rotation.y = -TW.steer; }
   twTow(dt);
   townSun(false);
   twFade(dt);
@@ -761,8 +900,9 @@ function townUpdate(dt) {
   for (const s of TW_SITES) {
     const d = Math.hypot(s.x - t.x, s.z - t.z);
     if (d < 150 && (!near || d < near.d)) near = { s, d };
-    s.sprite.position.y = 215 + Math.sin(performance.now() / 500 + s.x) * 6; s.sprite.visible = d > 520;                        // (close up it would cover the view)
-    s.ring.material.opacity = d < 150 ? 1 : 0.6 + 0.25 * Math.sin(performance.now() / 300);
+    s.sprite.position.y = 215 + Math.sin(performance.now() / 500 + s.x) * 6; s.sprite.visible = d > 520 && d < 1500;                        // (close up it would cover the view)
+    s.ring.material.opacity = d < 150 ? 1 : clamp((520 - d) / 220, 0, 1) * (0.6 + 0.25 * Math.sin(performance.now() / 300));
+    s.ring.visible = d < 520;
   }
   const ns = near ? near.s : null;
   if (ns !== TW.near) {
@@ -1351,7 +1491,7 @@ window.addEventListener('keydown', (e) => {
   const wake = () => { if (SFX.ctx && SFX.ctx.state === 'running') { EV.forEach(n => window.removeEventListener(n, wake, true)); return; } if (!TW.frame) SFX.init(); };
   EV.forEach(n => window.addEventListener(n, wake, true));
 }
-window.__town = { TW, LF, LEAF, enterTown, leafStart, twOpenSite, twSite, twFrame, twFrameClose, twJobs, leafCard, get sim() { return LF.sim; }, get autumn() { return AUTUMN; }, step: (dt) => update(dt), get career() { return career; } };   // for testing
+window.__town = { TW, LF, LEAF, enterTown, leafStart, twOpenSite, twSite, twFrame, twFrameClose, twJobs, leafCard, get sim() { return LF.sim; }, get autumn() { return AUTUMN; }, step: (dt) => update(dt), stats: () => { const i = renderer.info; i.autoReset = false; i.reset(); renderer.render(scene, camera); const r = { calls: i.render.calls, tris: i.render.triangles, q: qLevel }; i.autoReset = true; return r; }, get career() { return career; } };   // for testing
 // start in town (unless the page came back in the middle of a lawn)
 if (W3_ONLY) { document.title = 'Leaf Me Alone'; leafMenu(); }
 else if (G.inHub) {
