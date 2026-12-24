@@ -60,7 +60,7 @@ more than 5 minutes on average, stop if two test rounds stay under 4. The reason
 ## 3. Known bugs and untuned things
 
 - **Camera inside a neighbor's house:** fixed on 23 December 2026, see `DECISIONS.md` (`updateFading`).
-- **Far haze on Low graphics** doesn't match the sky: three.js adds fog after tone mapping when it draws straight to the screen.
+- **Far haze on Low graphics:** fixed on 24 December 2026, see `DECISIONS.md`.
   Snow Way Out moves `fog_fragment` before `tonemapping_fragment` in `THREE.ShaderLib`. That fix is not in this game.
 - **A held touch button may carry over into the next job.** Snow Way Out had this. Here `touch` is cleared when you pause (`pauseGame`), not in `newRun`. Not tested on a phone.
 - Riders' noses and tails can clip fences (collision is one circle). Left alone on purpose, see `DECISIONS.md`.
@@ -92,7 +92,7 @@ There are no scenes: one loop calls `update(dt)`, and the screens are HTML cards
 | Days and summers | `SUMMER` (7809), `easyWeek`, `rollDay` (7898), `nextDay` |
 | Starting a job | `startJob` (7558), then `newRun` (5192) |
 | Driving and cutting | `update` (6288), `mowAt` (6683), `reachable` (5081: which grass counts) |
-| Kid and handle poses | `kidPose` (5531) |
+| Kid and handle poses | `kidPose` (5796) |
 | Phone controls, controllers | `phoneInput` (5998), `padDrive` (5764) |
 | Title, first visit | `showTitle` (8323), `FIRST_VISIT` (9292), `firstStraightIn` (8505) |
 | Daily Yard, yard editor | `dailyDesign` (8716), `ED` (8561) |
