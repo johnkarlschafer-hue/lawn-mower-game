@@ -97,7 +97,7 @@ function twInfo(id) {
     border: 2px solid #6e5230; border-radius: 4px; background: #8fb36a; box-shadow: 2px 2px 0 rgba(0,0,0,.3); }
   body.intown #twMini { display: block; }
   body.twcard #twMini, body.twframe #twMini { display: none; }
-  #twGo { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 7; display: none;
+  #twGo { position: fixed; left: 50%; top: calc(52px + env(safe-area-inset-top));                  /* up top, so it never covers the trailer */ transform: translateX(-50%); z-index: 7; display: none;
     font-family: var(--print); font-size: 21px; font-weight: 700; padding: 8px 20px 9px; max-width: 46vw; line-height: 1.1;
     background: #dff0c8; border: 3px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); color: var(--ink); }
   #twGo small { display: block; font-family: var(--hand); font-weight: 400; font-size: 17px; color: var(--green); }
@@ -350,6 +350,101 @@ function twPickup(parent, color) {
   parent.add(g);
   return g;
 }
+// ---- the trailer behind the pickup: what's on it depends on the job ----
+// It hangs from the hitch and follows the truck. Its local +x is forward, with the hitch at 0.
+const TRAILER = { hitch: 74, axle: 74, bed: 18, bend: 1.1 };
+function twTrailer() {
+  const g = new THREE.Group();
+  const steel = mat(0x3c4046, { roughness: 0.55, metalness: 0.6 }), plank = mat(0x9a7446, { roughness: 0.9 }), black = mat(0x1a1a1c, { roughness: 0.85 });
+  const box = (w, h, d, m, x, y, z, r = 1) => addMesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y, z, g);
+  for (const sz of [-1, 1]) barC([0, 14, 0], [-30, 14, sz * 16], 2, steel, g);                     // the tongue
+  box(84, 4, 56, plank, -70, TRAILER.bed - 2, 0);
+  for (const sz of [-1, 1]) {
+    box(84, 3, 3, steel, -70, TRAILER.bed + 11, sz * 28);
+    for (const x of [-29, -56, -84, -111]) box(3, 13, 3, steel, x, TRAILER.bed + 5, sz * 28);
+    addMesh(new THREE.CylinderGeometry(11, 11, 7, 24), black, -TRAILER.axle, 11, sz * 33, g).rotation.x = Math.PI / 2;
+    addMesh(new THREE.CylinderGeometry(5, 5, 7.6, 10), mat(0xaab0b7, { roughness: 0.3, metalness: 0.85 }), -TRAILER.axle, 11, sz * 33, g).rotation.x = Math.PI / 2;
+    box(30, 3, 10, steel, -TRAILER.axle, 24, sz * 33, 1.4);                                            // mudguards
+    box(2, 5, 6, new THREE.MeshStandardMaterial({ color: 0xb51a1a, emissive: 0x420707 }), -113, TRAILER.bed, sz * 23);
+  }
+  box(3, 8, 56, steel, -28.5, TRAILER.bed + 3, 0); box(3, 8, 56, steel, -111.5, TRAILER.bed + 3, 0);
+  return g;
+}
+// the gear for each job, standing on the trailer bed (made the first time it's needed)
+function twGear(id) {
+  const g = new THREE.Group(), y = TRAILER.bed;
+  const box = (w, h, d, c, x, yy, z, r = 1.5) => addMesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat(c, { roughness: 0.8 }), x, yy, z, g);
+  const cyl = (r1, r2, h, c, x, yy, z, open) => addMesh(new THREE.CylinderGeometry(r1, r2, h, 18, 1, !!open), mat(c, { roughness: 0.6, side: THREE.DoubleSide }), x, yy, z, g);
+  const bar = (a, b, r, c) => barC(a, b, r, mat(c, { roughness: 0.6 }), g);
+  const bucket = (x, z, c) => {
+    cyl(9, 7, 15, c, x, y + 7.5, z, true); cyl(7, 7, 1, c, x, y + 0.5, z); cyl(8.2, 8.2, 1, 0x7fc4dd, x, y + 11, z);
+    const h = addMesh(new THREE.TorusGeometry(9, 0.8, 6, 20, Math.PI), mat(0x8a8f96), x, y + 15, z, g); h.rotation.y = 0.7;
+  };
+  if (id === 'grass') {
+    const mw = buildMower(false, 'walk', g, null, mowerById('walk30'));
+    styleMower(mowerById('walk30'), mw); mw.userData.worker.visible = false; mw.position.set(-76, y, -4); mw.rotation.y = 0;
+    box(13, 18, 9, 0xc0392b, -40, y + 9, 17, 2.5); box(4, 4, 4, 0x222222, -40, y + 20, 17);               // the gas can
+  } else if (id === 'leaf') {
+    for (const [x, z, h] of [[-98, -13, 26], [-97, 14, 23], [-78, 9, 27]]) {                                // paper leaf sacks
+      box(17, h, 19, 0xb98d57, x, y + h / 2, z, 3);
+      for (let i = 0; i < 9; i++) box(7, 2, 5, [0xd9621e, 0xe0a321, 0xa83a22][i % 3], x - 6 + (i % 3) * 6, y + h + 1 + (i % 2), z - 6 + Math.floor(i / 3) * 6, 0.8).rotation.y = i;
+    }
+    bar([-108, y + 4, -24], [-42, y + 16, 8], 1.5, 0xa9824f);                                               // the rake
+    for (let k = -4; k <= 4; k++) bar([-42, y + 16, 8], [-30 - Math.abs(k), y + 3, 8 + k * 3.6], 0.8, 0x4f6b52);
+    if (leafCareer().owned.includes('blower')) { box(20, 14, 12, 0xe0782a, -48, y + 7, -15, 4); bar([-40, y + 6, -15], [-31, y + 3, 2], 3, 0x333333); }
+  } else if (id === 'pane') {
+    for (const z of [-13, 3]) bar([-112, y + 20, z], [-34, y + 30, z], 1.7, 0xc9ced4);                     // the ladder, resting on the end boards
+    for (let x = -106; x <= -40; x += 11) { const t = (x + 112) / 78; bar([x, y + 20 + t * 10, -13], [x, y + 20 + t * 10, 3], 1.1, 0xc9ced4); }
+    bucket(-66, 17, 0x2f6f9f); bucket(-88, 16, 0xd8403a);
+    bar([-46, y + 1, 16], [-34, y + 1, 4], 1.2, 0x333333); box(3, 2, 20, 0x222222, -46, y + 2, 16);        // a squeegee
+  } else if (id === 'dough') {
+    for (const [x, z] of [[-97, -12], [-96, 12], [-80, -2]]) { box(18, 16, 20, 0xefe4c6, x, y + 8, z, 6); box(19, 4, 8, 0xa8457a, x, y + 9, z); }   // flour sacks
+    for (let i = 0; i < 4; i++) box(24 - (i % 2), 6, 22, i % 2 ? 0xfff6e8 : 0xf07aa8, -49, y + 3 + i * 6.4, 8 - (i % 2) * 2, 0.8);              // cake boxes
+  } else if (id === 'weed') {
+    for (const [x, z, c] of [[-100, -14, 0xe2574c], [-98, 6, 0xf2c230], [-84, -4, 0xb06ad8], [-82, 17, 0xf4f1ea]]) {
+      cyl(7, 5, 10, 0xb5623a, x, y + 5, z); addMesh(new THREE.SphereGeometry(7.5, 10, 8), mat(0x3f8a2f), x, y + 14, z, g); addMesh(new THREE.SphereGeometry(3, 8, 6), mat(c), x + 2, y + 21, z, g);
+    }
+    box(24, 11, 20, 0x6a4a2e, -52, y + 5.5, -13, 5);                                                        // a sack of soil
+    bar([-66, y + 3, 18], [-34, y + 7, 12], 1.5, 0xa9824f); for (const k of [-4, 0, 4]) bar([-66, y + 3, 18 + k], [-78, y + 2, 18 + k], 0.8, 0x8a8f96);
+  } else if (id === 'tide') {
+    bar([-106, y + 3, -12], [-48, y + 24, -12], 1.3, 0x2a2a33);                                             // the metal detector
+    addMesh(new THREE.TorusGeometry(11, 2, 8, 24), mat(0x1f7a86), -106, y + 3, -12, g).rotation.x = Math.PI / 2;
+    box(12, 7, 6, 0xf2c230, -52, y + 23, -12);
+    bucket(-68, 13, 0xf2c230);
+    bar([-100, y + 2, 15], [-58, y + 2, 22], 1.4, 0xd8403a); box(15, 2, 12, 0xd8403a, -103, y + 2, 14);    // a spade
+  } else if (id === 'bale') {
+    const bale = (x, yy, z) => { box(32, 17, 23, 0xd8b54a, x, yy, z, 4); for (const dx of [-9, 9]) box(1.6, 17.6, 23.6, 0x8a6a22, x + dx, yy, z, 0.4); };
+    for (const x of [-92, -58]) for (const z of [-13, 13]) bale(x, y + 8.5, z);
+    bale(-86, y + 26, 0); bale(-53, y + 26, 0);
+  } else if (id === 'snow') {
+    bar([-105, y + 3, 0], [-45, y + 22, 0], 1.5, 0xa9824f); box(4, 16, 34, 0xc0392b, -108, y + 8, 0);
+  } else {                                                                                                   // the tool shop: a toolbox and a crate
+    box(30, 14, 16, 0xc0392b, -62, y + 7, -8, 3); box(18, 3, 3, 0x222222, -62, y + 18, -8); box(30, 1.4, 16.6, 0x222222, -62, y + 10, -8);
+    box(24, 16, 24, 0x9a7446, -94, y + 8, 10);
+  }
+  return g;
+}
+function twLoad(id) {
+  const key = id + (id === 'leaf' && leafCareer().owned.includes('blower') ? '+' : '');
+  if (!TW.trailer || TW.load === key) return;
+  TW.gear = TW.gear || {};
+  if (!TW.gear[key]) { TW.gear[key] = twGear(id); TW.trailer.add(TW.gear[key]); }
+  for (const k in TW.gear) TW.gear[k].visible = k === key;
+  TW.load = key;
+}
+// pull the trailer along: its axle trails the hitch. Backing up, it just straightens out, so it never jackknifes.
+function twTow(dt, snap) {
+  const t = TW.truck, H = TRAILER.hitch, L = TRAILER.axle;
+  const hx = t.x - Math.cos(t.rot) * H, hz = t.z - Math.sin(t.rot) * H;
+  if (snap || !TW.axle) TW.trailRot = t.rot;
+  else if (t.v < 0) TW.trailRot += wrapAngle(t.rot - TW.trailRot) * (1 - Math.exp(-dt * 3));
+  else TW.trailRot = Math.atan2(hz - TW.axle.z, hx - TW.axle.x);
+  const bend = clamp(wrapAngle(TW.trailRot - t.rot), -TRAILER.bend, TRAILER.bend);
+  TW.trailRot = t.rot + bend;
+  TW.axle = { x: hx - Math.cos(TW.trailRot) * L, z: hz - Math.sin(TW.trailRot) * L };
+  TW.trailer.position.set(TW.ox + hx, TW.truckG.position.y, TW.oz + hz);
+  TW.trailer.rotation.y = -TW.trailRot;
+}
 function buildTown() {
   if (TW.group) return;
   const P = TW.group = new THREE.Group();
@@ -555,6 +650,7 @@ function buildTown() {
   const tg = TW.truckG = new THREE.Group(), inner = new THREE.Group();
   twPickup(inner, 0x2f5a3c);
   inner.rotation.y = Math.PI / 2; tg.add(inner); tg.userData.live = true; scene.add(tg);
+  TW.trailer = twTrailer(); scene.add(TW.trailer);
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 40px "Barlow Semi Condensed"'), document.fonts.load('30px "Gochi Hand"')]).then(() => TW.redraw.forEach(f => f())).catch(() => {});
 }
 
@@ -588,7 +684,7 @@ function enterTown(spot) {
   Object.assign(G, { inHub: false, finished: false, started: false, trimming: false, throttle: 0, stalled: null, shake: 0 });
   clearPets(); clearRun();
   if (grassMesh) grassMesh.visible = false; if (outerGrass) outerGrass.visible = false;
-  TW.group.visible = true; TW.truckG.visible = true;
+  TW.group.visible = true; TW.truckG.visible = true; TW.trailer.visible = true;
   const s = spot ? twSite(spot) : null;
   if (!TW.truck) TW.truck = { x: 860, z: 630, rot: 0, v: 0 };
   if (s) { TW.truck.x = s.x; TW.truck.z = s.z + (onRoad(s.x, s.z + 30) ? 30 : 0); TW.truck.v = 0; }
@@ -602,13 +698,16 @@ function enterTown(spot) {
   TW.near = null; $('twGo').classList.remove('show');
   TW.skyAt = TW.skyAt || sky.position.clone(); sky.position.set(TW.ox + TW.w / 2, 0, TW.oz + TW.h / 2);
   townSun(true);
+  if (s) TW.job = s.id;
+  twLoad(TW.job || 'grass');
+  placeModel(TW.truckG, G.mower.x, G.mower.y, TW.truck.rot); twTow(0, !!s || !TW.axle);
   updateCamera(0, true);
 }
 function leaveTown() {
   TW.mode = null;
   document.body.classList.remove('intown');
   $('twGo').classList.remove('show');
-  if (TW.group) { TW.group.visible = false; TW.truckG.visible = false; }
+  if (TW.group) { TW.group.visible = false; TW.truckG.visible = false; TW.trailer.visible = false; }
   if (TW.skyAt) sky.position.copy(TW.skyAt);
   scene.fog.near = 900; scene.fog.far = 2600;
   if (grassMesh) grassMesh.visible = true; if (outerGrass) outerGrass.visible = true;
@@ -655,6 +754,7 @@ function townUpdate(dt) {
   TW.truckG.rotation.x = TW.lean;
   TW.truckG.position.y = Math.abs(t.v) > 10 ? Math.sin(performance.now() / 60) * (road ? 0.15 : 0.6) : 0;
   SFX.engine(TW.drove && !twCardOpen() && !TW.frame, Math.min(1, Math.abs(t.v) / TRUCK.speed), 0, false);
+  twTow(dt);
   townSun(false);
   twFade(dt);
   // which job are you parked at?
@@ -668,6 +768,7 @@ function townUpdate(dt) {
   const ns = near ? near.s : null;
   if (ns !== TW.near) {
     TW.near = ns;
+    if (ns) { TW.job = ns.id; twLoad(ns.id); }              // pull up at a job and its gear is on the trailer
     const b = $('twGo');
     if (ns) { b.innerHTML = ns.locked ? `${twEsc(ns.name)}<small>${txt`when winter comes`}</small>` : `${twEsc(ns.name)}<small>${ns.go} ▶</small>`; if (TW.drove) SFX.tone(700, 0.06, 'sine', 0.05); }
     b.classList.toggle('show', !!ns);
@@ -677,8 +778,8 @@ function townUpdate(dt) {
 function townCamera(dt, snap) {
   const t = TW.truck, m = G.mower, up = UPRIGHT.mq.matches;
   camYaw = snap ? t.rot : camYaw + wrapAngle(t.rot - camYaw) * (1 - Math.exp(-dt * 3.2));
-  const fx = Math.cos(camYaw), fz = Math.sin(camYaw), dist = up ? 430 : 340;
-  const pos = new THREE.Vector3(m.x - fx * dist, up ? 300 : 215, m.y - fz * dist), look = new THREE.Vector3(m.x + fx * 130, 30, m.y + fz * 130);
+  const fx = Math.cos(camYaw), fz = Math.sin(camYaw), dist = up ? 500 : 400;       // back far enough to see the trailer
+  const pos = new THREE.Vector3(m.x - fx * dist, up ? 320 : 240, m.y - fz * dist), look = new THREE.Vector3(m.x + fx * 60, 20, m.y + fz * 60);
   const k = snap ? 1 : 1 - Math.exp(-dt * 6);
   camPos.lerp(pos, k); camLook.lerp(look, k);
   camera.position.copy(camPos);

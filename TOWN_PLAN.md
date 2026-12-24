@@ -134,3 +134,4 @@ Decisions (change any of them):
 Later: the leaf yards from Snow Way Out (Novaks, church, Mrs. Bell, the shop), Weed It and Reap in 3D, a kid on a
 bike instead of the pickup, people and traffic in town, Grass Routes' settings page from the town, a slimmer
 stand-alone leaf build (it still carries all of Grass Routes' code).
+- 2026-12-24 Dad's pickup tows a trailer whose load shows the job (John's yes). It takes the load of the last job you pulled up at. It is for looks only: the truck's collisions ignore it, and backing up straightens it. Trailer upgrades: later list.
