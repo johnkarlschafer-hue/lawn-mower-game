@@ -27,10 +27,10 @@ GAMES = [
     ('pane-relief', 'pane-relief', 'origin/claude/project-thread-uleipd'),
     ('bale-out', 'bale-out', 'origin/claude/project-thread-xj85cb'),
     ('tide-and-seek', 'tide-and-seek', 'origin/claude/project-thread-jdmm0f'),
-    ('dough-nut', 'dough-nut', 'origin/claude/project-thread-2bj3rh'),
+    ('dough-nut', 'dough-nut', 'origin/claude/project-thread-jcp4xs'),
     ('weed-it-and-reap', 'weed-it-and-reap', 'origin/claude/project-thread-puowkh'),
 ]
-SKIP = ('tests', 'tools', 'README.md', 'KIT_README.md', 'package.json', '.gitignore', 'node_modules')
+SKIP = ('tests', 'tools', 'portals', 'README.md', 'KIT_README.md', 'package.json', '.gitignore', 'node_modules')
 DEMO, PLAY, LEAF = '--demo' in sys.argv, '--play' in sys.argv, '--leaf' in sys.argv
 OUT = os.path.join(ROOT, 'dist', 'leaf-3d' if LEAF else 'town')
 PHASER_CDN = 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js'
