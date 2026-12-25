@@ -156,6 +156,14 @@
   #touchUI { transition: opacity .25s; }
   body:has(#results:not(.hidden)) #touchUI { opacity: 0; pointer-events: none; }
   body:has(#results:not(.hidden)) #touchUI * { pointer-events: none; }
+  body:has(#results:not(.hidden)) :is(#rotateMsg, #pops) { visibility: hidden; }
+  /* phones: the next-job button stays in sight at the bottom while the results scroll */
+  @media (pointer: coarse) { #results .btns.main { position: sticky; bottom: -14px; z-index: 1; margin: 8px -14px 0; padding: 8px 14px 10px; background: var(--paper); border-top: 1px dashed rgba(60,50,30,.35); box-shadow: 0 8px 0 var(--paper); }
+    #results .btns.main button.big { font-size: 21px; padding: 9px 14px; } }
+  @media (pointer: coarse) and (max-height: 500px) {
+    #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -40px 0; padding: 6px 12px 8px; }
+    #results .btns.main button { font-size: 15px; padding: 6px 12px; margin: 0; }
+  }
   body.firstCut #results { animation: cardLate .3s .8s ease-out backwards; }
   @keyframes cardLate { from { visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.85); } }
   @keyframes popin { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
@@ -6445,7 +6453,7 @@ function setMode(mode) {
   if (isTouch) lockSideways();
   else if (!tilt.on) startTilt();
   const hint = { auto: txt`Nudge forward to go · back to stop`, tilt: txt`Tilt away from you to go!`, touch: txt`Hold GO · drag the pad to steer` }[mode];
-  setTimeout(() => pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20), 400);
+  setTimeout(() => { if (!G.finished) pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20); }, 400);
 }
 clickBtn('ctrlBtn', () => setMode(ctrl.mode === 'auto' ? 'tilt' : ctrl.mode === 'tilt' ? 'touch' : 'auto'));
 
@@ -7683,15 +7691,15 @@ function finish(reason) {
     <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
     ${scoreBox}
     <p>${lines.join('<br>')}</p>${news}${(goal ? goal.html : '') + (RUN.paid && !RUN.lesson ? visitBox() : '')}
-    <div class="btns">${RUN.daily
+    <div class="btns main">${RUN.daily
       ? txt`<button id="shareDaily">${ic('share')} Share my result</button><button id="againBtn">Mow again</button><button id="titleBtn2" class="quiet">← Title</button>`
       : RUN.paid && goal && goal.next
       ? nextJobBtns(goal)
       : RUN.paid
       ? txt`<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`
       : YARD.custom ? txt`<button id="againBtn">Mow again</button><button id="editBtn2">${ic('pencil')} Edit this yard</button><button id="shareBtn2">${ic('link')} Share</button>`
-      : txt`<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}
-      <button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">${ic('chat')} Feedback</button></div>`;
+      : txt`<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}</div>
+    <div class="btns"><button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">${ic('chat')} Feedback</button></div>`;
   if (first && !PLAYER.chosen) {
     // boy or girl? Asked here, after the first lawn (it used to be a question before you could play). No reload needed.
     setPlayer(PLAYER.girl);

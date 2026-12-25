@@ -16,6 +16,7 @@ Choices made while working on the game, newest first, with the reason. Dates are
 - **Title:** on a wide screen the menu stands on the left beside a half-mowed, striped lawn (`dressTitle`, `titleCamera`). Starting a job wipes those stripes.
 - **Lines of cut grass** are drawn as small blades instead of square dots. They lie in the same places as before.
 - Behind the clipboard the game draws 12 pictures a second, to keep the phone cooler.
+- On phones the "Mow the next lawn" button on the results card stays in sight at the bottom while the numbers scroll (`#results .btns.main`). Before, a player had to scroll past everything to find it. The driving hint no longer pops up over that card.
 
 ### 2026-12-24: smoother and prettier (John: "make things smoother and as pretty as possible")
 
