@@ -608,7 +608,7 @@ function buildTown() {
     ring.castShadow = ice.castShadow = true;
     barC([0, -44, 0], [0, -80, 0], 3, mat(0x8a8f96, { metalness: 0.6, roughness: 0.4 }), d, true);
   }
-  for (const [x, z, r] of [[2200, 1480, 26], [1780, 1500, 24], [1700, 1700, 30], [2000, 1750, 34], [2300, 1800, 28], [1250, 1500, 26], [1200, 1800, 32], [1330, 2000, 24], [1750, 2000, 26]]) if (x < 1600 || x > 3400) tree(x, z, r, false);           // (Orchard Road has its houses there)
+  for (const [x, z, r] of [[2200, 1480, 26], [1780, 1500, 24], [1700, 1700, 30], [2000, 1750, 34], [2300, 1800, 28], [1750, 2000, 26]]) if (x < 1600 || x > 3400) tree(x, z, r, false);           // (Orchard Road has its houses there)
 
   // ---- First Avenue: the garden plots (Weed It and Reap) ----
   {
@@ -679,6 +679,7 @@ function buildTown() {
 
   if (!W3_ONLY) buildLots(P, own, flat, block);
   twDress(P, flat, round, signs);
+  twPark(P, flat, round, tree);
 
   // ---- every job: a ring painted on the road where you stop, and its name floating above ----
   for (const s of TW_SITES) {
@@ -701,6 +702,47 @@ function buildTown() {
   TW.trailer = twTrailer(); twGlue(TW.trailer); twNoShadow(TW.trailer);
   const tb = twBlob(120, 82); tb.position.x = -72; TW.trailer.add(tb); scene.add(TW.trailer);
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 40px "Barlow Semi Condensed"'), document.fonts.load('30px "Gochi Hand"')]).then(() => TW.redraw.forEach(f => f())).catch(() => {});
+}
+
+// ---- the duck pond park, between First Avenue and Beach Road ----
+function twPark(P, flat, round, tree) {
+  const cx = 1200, cz = 1770, rx = 118, rz = 150;
+  const disc = (sx, sz, m, y, layer) => {
+    const g = new THREE.CircleGeometry(1, 40); g.rotateX(-Math.PI / 2);
+    Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -4 * layer });
+    const d = new THREE.Mesh(g, m); d.scale.set(sx, 1, sz); d.position.set(cx, y, cz); d.receiveShadow = true; P.add(d);
+  };
+  disc(rx + 44, rz + 44, mat(0xd9c9a0, { roughness: 1 }), 0.3, 1);       // the path round it
+  disc(rx + 14, rz + 14, mat(0x8f8a7c, { roughness: 1 }), 0.7, 2);
+  disc(rx, rz, waterMat(0x3f7f86), 1.1, 3);
+  const rnd = seeded(31), stone = mat(0xb4ada0, { roughness: 0.9 }), green = mat(0x4f8f34, { roughness: 1 }), reed = mat(0x6e8a2e), blooms = [0xe2574c, 0xf2c230, 0xf4f1ea, 0xb06ad8].map(c => mat(c));
+  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283; addMesh(new THREE.IcosahedronGeometry(6 + rnd() * 6, 0), stone, cx + Math.cos(a) * (rx + 8), 2, cz + Math.sin(a) * (rz + 8), P); }
+  for (const a of [0.5, 2.4, 4.1]) for (let i = 0; i < 9; i++) addMesh(new THREE.CylinderGeometry(0.5, 0.9, 20 + rnd() * 14, 5), reed, cx + Math.cos(a) * (rx - 12) + rnd() * 26 - 13, 12, cz + Math.sin(a) * (rz - 12) + rnd() * 26 - 13, P);
+  for (const [fx, fz] of [[1080, 1500], [1330, 1500], [1090, 2080], [1340, 2060]]) for (let i = 0; i < 16; i++) {
+    const x = fx + rnd() * 70 - 35, z = fz + rnd() * 34 - 17;
+    addMesh(new THREE.IcosahedronGeometry(6, 1), green, x, 4, z, P); addMesh(new THREE.IcosahedronGeometry(3, 0), blooms[i % 4], x + 1, 10, z + 1, P);
+  }
+  const wood = mat(0x9a7446), iron = mat(0x2f3a36, { roughness: 0.5, metalness: 0.6 });
+  for (const [x, z, turn] of [[1200, 1568, 0], [1200, 1972, Math.PI], [1036, 1770, Math.PI / 2], [1364, 1770, -Math.PI / 2]]) {
+    const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = turn; P.add(b);
+    addMesh(new RoundedBoxGeometry(46, 4, 14, 1, 1), wood, 0, 16, 0, b); addMesh(new RoundedBoxGeometry(46, 14, 3, 1, 1), wood, 0, 27, -7, b);
+    for (const dx of [-19, 19]) addMesh(new THREE.BoxGeometry(3, 16, 12), iron, dx, 8, 0, b);
+    round(x, z, 16);
+  }
+  for (const [x, z, r] of [[1060, 1440, 26], [1340, 1420, 22], [1030, 1940, 24], [1350, 1930, 28], [1080, 2150, 30], [1310, 2150, 24]]) tree(x, z, r, false);
+  for (const dz of [-95, -32, 32, 95]) round(cx, cz + dz, dz * dz > 4000 ? 82 : 112);       // the truck stays out of the water
+  // five ducks
+  const white = mat(0xf6f3ea, { roughness: 0.8 }), brown = mat(0x7a5a3a, { roughness: 0.8 }), bill = mat(0xf09a1a);
+  TW.ducks = Array.from({ length: 5 }, (_, i) => {
+    const g = new THREE.Group(), body = i % 2 ? brown : white;
+    addMesh(new THREE.SphereGeometry(7, 10, 8), body, 0, 4, 0, g).scale.set(1.4, 0.8, 1);
+    addMesh(new THREE.SphereGeometry(4, 10, 8), i % 2 ? mat(0x2f6f4a) : white, 8, 11, 0, g);
+    addMesh(new THREE.ConeGeometry(1.8, 5, 6), bill, 13.5, 10.5, 0, g).rotation.z = -Math.PI / 2;
+    addMesh(new THREE.ConeGeometry(3, 7, 6), body, -10, 7, 0, g).rotation.z = Math.PI / 2.6;
+    twGlue(g); twNoShadow(g); g.userData.live = true; P.add(g);
+    return { g, a: i * 1.3, r: 0.3 + (i % 3) * 0.22, way: i % 4 === 3 ? -1 : 1 };
+  });
+  TW.pond = { cx, cz, rx, rz };
 }
 
 // ---- life in the town: neighbors out for a walk and birds going over (looks only, nothing to bump into) ----
@@ -771,6 +813,12 @@ function twLife(dt) {
     }
   });
   TW.smoke.instanceMatrix.needsUpdate = true;
+  for (const d of TW.ducks || []) {
+    d.a += dt * 0.22 * d.way;
+    const P2 = TW.pond, x = P2.cx + Math.cos(d.a) * P2.rx * d.r * 1.3, z = P2.cz + Math.sin(d.a) * P2.rz * d.r * 1.3;
+    d.g.position.set(x, 1.4 + Math.sin(clock * 3 + d.a * 9) * 0.5, z);
+    d.g.rotation.y = Math.atan2(-Math.cos(d.a) * P2.rz * d.way, -Math.sin(d.a) * P2.rx * d.way);
+  }
   if (TW.foam) TW.foam.position.z = 2506 + Math.sin(performance.now() / 1100) * 9;
   // somewhere a bird sings, now and then
   TW.chirp = (TW.chirp || 4) - dt;
@@ -1045,6 +1093,7 @@ function townMini() {
   const c = $('twMini'), g = c.getContext('2d'), k = c.width / TW.w;
   g.fillStyle = '#8fb36a'; g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = '#e6d3a1'; g.fillRect(0, 2200 * k, c.width, 300 * k); g.fillStyle = '#4f9cc0'; g.fillRect(0, 2500 * k, c.width, c.height);
+  if (TW.pond) { g.fillStyle = '#4f9cc0'; g.beginPath(); g.ellipse(TW.pond.cx * k, TW.pond.cz * k, TW.pond.rx * k, TW.pond.rz * k, 0, 0, 6.3); g.fill(); }
   g.fillStyle = '#f4f1e6'; for (const r of TW_ROADS) g.fillRect(r.x * k, r.z * k, r.w * k, r.h * k);
   for (const s of TW_SITES) {
     g.fillStyle = s.locked ? '#d8dde2' : s.col; g.strokeStyle = '#2a2a33'; g.lineWidth = 2;
