@@ -55,7 +55,8 @@ def world():
     html = open(os.path.join(ROOT, 'index-3d.html'), encoding='utf-8').read()
     a = html.index('<script type="module">'); b = html.index('</script>', a)
     html = html[:b] + town_js() + html[b:]
-    html = swap(html, "if (FIRST_VISIT) firstStraightIn(); else showTitle('main');", 'W3_boot(FIRST_VISIT);', 'the start-up line')
+    html, n = re.subn(r'(?m)^if \(FIRST_VISIT\) firstStraightIn\(\);.*$', 'W3_boot(FIRST_VISIT);', html)      # (the whole line, however it ends)
+    if n != 1: sys.exit('Grass Routes changed (the start-up line): update town/build.py')
     if LEAF:
         first = "<script>window.__PORTAL = 'leaf3d'; window.__W3_ONLY = 'leaf';</script>\n"
         html = html.replace('<title>', '<title>Leaf Me Alone · ', 1)
