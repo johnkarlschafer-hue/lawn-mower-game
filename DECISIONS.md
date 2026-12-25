@@ -155,3 +155,10 @@ The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The shor
 - Orchard Road is now built by Grass Routes' own yard builders (house, fence, driveway, trees, beds, things in the yard) at the size you mow them, so each customer's place is recognizable on sight. The town got wider (4800) and taller (2950) to fit them.
 - The pickup has weight (slower pull-away, braking distance, coasting, a steering wheel that takes a moment) and turns about its back axle. The trailer follows real hitch geometry: backing up it swings the opposite way and folds if you keep going. After about 1.6 s of being wedged it gives way, so nobody is stuck for good.
 - The beach is a small cove at the far end of Beach Road, away from the houses.
+
+## 2026-12-25 (evening): one package for a first tester
+- The town plus every game is copied to `play/` in the private game-kit repo (branch claude/project-thread-flm4x6), not here: this repo is public and the five 2D games' repos are private.
+- `town/build.py` makes every build work on older iPhones (no `inset`, plain height beside `dvh`, no `:has()`) and wakes iPhone sound after an interruption. Game repos are not edited for this.
+- A new player gets one suggested first job (Grandpa's lawn) and then one "try next" hint at a time. It can be switched off with a tap.
+- Checked in Chromium at phone sizes and in WebKit (desktop build). Not checked on a real iPhone.
+
