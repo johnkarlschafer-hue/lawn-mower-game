@@ -1240,6 +1240,7 @@ function twJobs() {
 $('twGo').addEventListener('click', () => twOpenSite(TW.near));
 $('twJobs').addEventListener('click', () => twJobs());
 $('twSound').addEventListener('click', () => { SFX.toggle(); twSoundBtn(); });
+if (!FS.can || FS.app) $('twFs').classList.add('hidden');   // iPhones can't go full screen from a web page: no dead button
 $('twFs').addEventListener('click', () => { toggleFullscreen(); setTimeout(() => $('twFs').classList.toggle('hidden', FS.on()), 400); });
 
 // ---------------------------------------------------------------------

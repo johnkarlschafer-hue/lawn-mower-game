@@ -170,6 +170,7 @@ def main():
     world()
     if not LEAF:
         shutil.copy(os.path.join(TOWN, 'town.js'), OUT)
+        for icon in ('icon-192.png', 'icon-512.png'): shutil.copy(os.path.join(ROOT, icon), OUT)   # (Add to Home Screen)
         for folder, repo, branch in GAMES:
             src = os.path.join(PARENT, repo)
             if not os.path.isdir(src): sys.exit(f'Missing {src}: clone the {repo} repo next to this one.')
