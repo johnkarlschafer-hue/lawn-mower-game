@@ -2446,7 +2446,7 @@ function buildGrass(cells) {
   const rnd = seeded(77);
   // one tuft = 4 thin, curved, pointed blades
   const pos = [], col = [], idx = [];
-  const baseC = new THREE.Color(0x22461a), tipC = new THREE.Color(0x86ad55), c = new THREE.Color();   // dark roots, sunlit tips
+  const baseC = new THREE.Color(0x2a5420), tipC = new THREE.Color(0x96c05e), c = new THREE.Color();   // dark roots, sunlit tips
   for (let b = 0; b < 4; b++) {
     const a = rnd() * Math.PI * 2, ox = (rnd() - 0.5) * 2.4, oz = (rnd() - 0.5) * 2.4;
     const h = 5 + rnd() * 3, w = 0.8 + rnd() * 0.5, lean = 0.3 + rnd() * 0.5;
@@ -4820,6 +4820,17 @@ function emitClips(x, y, rot, count, power = 1) {
   }
   clips.instanceColor.needsUpdate = true;
 }
+// one single piece that hops up from a spot on the lawn
+function hopClip(x, y) {
+  const i = clipNext; clipNext = (clipNext + 1) % CLIP_N;
+  clipPos.set([x, 5, y], i * 3);
+  clipVel.set([(Math.random() - 0.5) * 50, 60 + Math.random() * 50, (Math.random() - 0.5) * 50], i * 3);
+  clipSpin.set([(Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24], i * 3);
+  clipRot.set([Math.random() * 6, Math.random() * 6, Math.random() * 6], i * 3);
+  clipMax[i] = clipLife[i] = 1 + Math.random() * 0.8;
+  clips.setColorAt(i, clipColors[i % clipColors.length]);
+  clips.instanceColor.needsUpdate = true;
+}
 function updateClips(dt) {
   for (let i = 0; i < CLIP_N; i++) {
     if (clipLife[i] <= 0) continue;
@@ -6781,7 +6792,7 @@ function update(dt) {
   updateGhost();
   crewTick(dt);
   updateHud();
-  if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) { finishFirstLawn(); return; }
+  if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) { finishFirstLawn(dt); return; }
   // 95% cut: that's full pay, so say so clearly (players weren't sure when they could stop)
   if (!G.said95 && G.cutCount >= grassTotal * BIZ.fullPayCut && G.cutCount < grassTotal && !RUN.testDrive) {
     G.said95 = true;
@@ -6806,11 +6817,24 @@ function update(dt) {
   if (G.cutCount >= grassTotal && edgesLeft <= 0) finish();
 }
 
-// the very first lawn: near the end the last bits cut themselves, and the job is done
-function finishFirstLawn() {
-  for (let i = 0; i < G.cells.length; i++) if (G.cells[i] === 1) { G.cells[i] = 2; G.cutCount++; trimCell(i % COLS, Math.floor(i / COLS)); }
+// the very first lawn: near the end the last bits cut themselves, in a quick wave that runs out from the mower, and the job is done
+function finishFirstLawn(dt) {
+  const m = G.mower;
+  if (!G.wave) { G.wave = { r: 0, x: m.x, y: m.y, at: G.elapsed }; SFX.chime(3); }
+  const w = G.wave;
+  w.r += dt * 480;
+  let left = 0, puffs = 0;
+  for (let i = 0; i < G.cells.length; i++) {
+    if (G.cells[i] !== 1) continue;
+    const col = i % COLS, row = Math.floor(i / COLS), x = (col + 0.5) * CELL, y = (row + 0.5) * CELL;
+    if (Math.hypot(x - w.x, y - w.y) > w.r) { left++; continue; }
+    G.cells[i] = 2; G.cutCount++; trimCell(col, row);
+    if (puffs++ < 12) hopClip(x, y);
+  }
   updateHud();
-  SFX.chime(3); flash('gold');
+  if (left) return;
+  G.elapsed = w.at;                       // (the wave doesn't count against your time)
+  flash('gold');
   finish('first');
 }
 // the "you can stop now" announcement: a banner across the top for 3 seconds, and the Finish button starts to glow
@@ -9705,9 +9729,17 @@ updateCamera(0, true);
   let started = false;
   const start = () => { if (started) return; started = true; portalLoaded(); if (FIRST_VISIT) newPlayerLoaded(); requestAnimationFrame(frame); };
   try {
+    // prepare them for the way this phone will really draw (High and Medium draw to a picture in memory first, which needs
+    // other shaders), and prepare the see-through walls too, so the game doesn't stutter the first time a house fades
+    renderer.setRenderTarget(QUALITY[qLevel].post ? composer.readBuffer : null);
+    const walls = fadeables.flatMap(f => f.mats).filter(mt => !mt.transparent);
+    for (const mt of walls) mt.transparent = true;
+    renderer.compile(scene, camera);
+    for (const mt of walls) mt.transparent = false;
     if (renderer.compileAsync) { renderer.compileAsync(scene, camera).then(start, start); setTimeout(start, 6000); }
     else start();
   } catch (e) { start(); }
+  renderer.setRenderTarget(null);
 }
 window.__game = { G, keys, CAMERA, tilt, readTilt, ctrl, touch, setMode, finish, newRun, mowAt, update, updateCamera,
   get camMode() { return camMode; }, toggleCamera, get career() { return career; }, startJob, showHub, nextDay, loadYard, pullCord, MOWERS, YARDS, guide, toggleTool, birds, get pet() { return pets[0] || null; }, pets, get YARD() { return YARD; }, scareBirds, spawnPet, updatePet, updateBirds,
