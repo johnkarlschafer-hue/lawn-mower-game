@@ -1590,6 +1590,31 @@ function leafUpdate(dt) {
   if (!LF.said && s.fraction > 0.8 * LEAF.doneAt) { LF.said = true; note(txt`Nearly there: fetch the last few leaves.`, '#fff3a0'); }
   if (s.fraction >= LEAF.doneAt) leafFinish();
 }
+// the yard is clear: a swirl of leaves jumps off the tarp before the results card (only something to look at)
+function leafCheer(T) {
+  const n = 70, geo = new THREE.PlaneGeometry(1, 1), rnd = Math.random;
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: lfTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), n);
+  m.frustumCulled = false; scene.add(m);
+  const bits = Array.from({ length: n }, (_, i) => {
+    m.setColorAt(i, new THREE.Color(LEAF_COLS[i % LEAF_COLS.length]));
+    const a = rnd() * 6.283, v = 20 + rnd() * 80;
+    return { x: T.x + T.w * (0.2 + rnd() * 0.6), z: T.y + T.h * (0.2 + rnd() * 0.6), vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 150 + rnd() * 170, spin: rnd() * 6, s: 9 + rnd() * 7 };
+  });
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), size = new THREE.Vector3(), t0 = performance.now();
+  const tick = () => {
+    const t = (performance.now() - t0) / 1000;
+    if (t > 2.6 || LF.sim === null || TW.mode !== 'leaf') { scene.remove(m); geo.dispose(); m.material.dispose(); return; }
+    bits.forEach((b, i) => {
+      const k = (1 - Math.exp(-1.6 * t)) / 1.6;                      // the air slows them, then they flutter down
+      at.set(b.x + b.vx * k + Math.sin(t * 6 + b.spin) * 8 * t, Math.max(2, b.vy * k - 55 * t * t + 8), b.z + b.vz * k);
+      q.setFromEuler(e.set(t * b.spin, t * 3 + b.spin, t * 2)); const s = b.s * Math.min(1, (2.6 - t) * 2);
+      m.setMatrixAt(i, m4.compose(at, q, size.set(s, s, s)));
+    });
+    m.instanceMatrix.needsUpdate = true;
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
 function leafFinish() {
   if (G.finished) return;
   G.finished = true; SFX.engine(false);
@@ -1601,6 +1626,7 @@ function leafFinish() {
   const best = twJson('leaf3d_best_' + def.id) || {}, newBest = !best[LF.tool] || t < best[LF.tool];
   if (newBest) { best[LF.tool] = Math.round(t * 10) / 10; try { localStorage.setItem('leaf3d_best_' + def.id, JSON.stringify(best)); } catch (e) {} }
   SFX.medal(medal);
+  leafCheer(LF.sim.yard.tarp);
   const i = LEAF_YARDS.indexOf(def), nxt = LEAF_YARDS[i + 1], nextY = nxt && YARDS.find(y => y.id === nxt.id), money = twMoney();
   const canBlow = !c.owned.includes('blower');
   const medalCol = { gold: '#d9a400', silver: '#a9b0b8', bronze: '#b0703a' }, medalName = { gold: txt`Gold`, silver: txt`Silver`, bronze: txt`Bronze` };
@@ -1619,7 +1645,7 @@ function leafFinish() {
     on('[data-again]', () => { twCloseCard(); leafStart(def.id); });
     on('[data-town]', () => { twCloseCard(); enterTown('leaf'); });
     on('[data-buyb]', () => { leafBuyBlower(); SFX.medal('gold'); twCloseCard(); enterTown('leaf'); leafCard(); });
-  }, 900);
+  }, 1700);
 }
 
 // ---------------------------------------------------------------------
