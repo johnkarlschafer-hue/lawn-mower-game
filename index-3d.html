@@ -823,10 +823,13 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // boxes with rounded edges: a yard has a few hundred, many of them the same size. Working one out is slow, copying it is quick
-const boxes = new Map();
-function RoundedBoxGeometry(...size) {
-  const key = size.join();
-  if (!boxes.has(key)) { if (boxes.size > 600) boxes.clear(); boxes.set(key, new SlowRoundedBox(...size)); }
+// (a box with finely rounded edges is 300 triangles: phones get simpler ones, and the houses you only see from afar plain ones)
+const boxes = new Map(), BOX = { plain: false, yard: false, phone: window.matchMedia('(pointer: coarse)').matches };
+function RoundedBoxGeometry(w, h, d, seg = 2, r = 0.1) {
+  if (BOX.phone && Math.max(w, h, d) < 400) seg = 1;
+  const plain = BOX.plain || (BOX.yard && Math.min(w, h, d) < 2.2 && w + h + d - Math.min(w, h, d) - Math.max(w, h, d) < 10);      // (nobody can see a rounded edge on a thin strip)
+  const key = [w, h, d, plain ? 0 : seg, r].join();
+  if (!boxes.has(key)) { if (boxes.size > 600) boxes.clear(); boxes.set(key, plain ? new THREE.BoxGeometry(w, h, d).toNonIndexed() : new SlowRoundedBox(w, h, d, seg, r)); }
   return new THREE.BufferGeometry().copy(boxes.get(key));
 }
 
@@ -2126,10 +2129,10 @@ function addMesh(geo, material, x, y, z, parent = scene, shadows = true) {
   return m;
 }
 // a round bar from point a to point b (handles, arms…)
-function bar(a, b, r, material, parent) {
+function bar(a, b, r, material, parent, sides = 8) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
   const len = A.distanceTo(B);
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), material);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, sides), material);
   m.position.copy(A).add(B).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
   m.castShadow = true;
@@ -2141,7 +2144,7 @@ function bar(a, b, r, material, parent) {
 function barC(a, b, r, material, parent, shadows = true) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
   const len = Math.max(0.01, A.distanceTo(B) - 0 * r);
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 14), material);
+  const m = new THREE.Mesh(BOX.yard ? new THREE.CapsuleGeometry(r, len, 2, 7) : new THREE.CapsuleGeometry(r, len, 4, 14), material);   // (yards on a phone: simpler pipes)
   m.position.copy(A).add(B).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
   m.castShadow = shadows;
@@ -3043,13 +3046,14 @@ scene.add(yardGroup);
 
 // Trees: a ring of mulch, a trunk with branches and a soft, lumpy leafy crown
 const barkTex = stripeTex(64, 128, '#7a5636', [['#5e4128', 18, 2], ['#8c6643', 10, 1.5]], true, seeded(4), [2, 3]);
-function leafBlob(s, seed, base, lit = 0xd8f07a) {   // lit = the color its sunny side leans to
-  if (!leafBlob.ball) {                           // (one plain ball, made once and copied: this runs a few hundred times a yard)
-    const ball = new THREE.IcosahedronGeometry(1, LEAF_COARSE ? 2 : 3);
+function leafBlob(s, seed, base, lit = 0xd8f07a, detail = LEAF_COARSE ? 2 : 3) {   // lit = the color its sunny side leans to
+  const balls = leafBlob.balls ||= [];
+  if (!balls[detail]) {                           // (one plain ball, made once and copied: this runs a few hundred times a yard)
+    const ball = new THREE.IcosahedronGeometry(1, detail);
     ball.deleteAttribute('normal'); ball.deleteAttribute('uv');
-    leafBlob.ball = mergeVertices(ball);          // join the corners so the shape shades smoothly
+    balls[detail] = mergeVertices(ball);          // join the corners so the shape shades smoothly
   }
-  const geo = leafBlob.ball.clone().scale(s, s, s);
+  const geo = balls[detail].clone().scale(s, s, s);
   const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), v = new THREE.Vector3();
   const dark = new THREE.Color(base).multiplyScalar(0.45), light = new THREE.Color(base).lerp(new THREE.Color(lit), 0.3);
   for (let i = 0; i < p.count; i++) {
@@ -3113,7 +3117,8 @@ function buildTree(x, z, r, rnd, mulch, parent = scene) {
   }
   // branches from the trunk out into the clumps (you see them through the gaps in the leaves)
   for (const [cx, cy, cz, cs] of clumps.slice(1)) {
-    barC([x, trunkH * 0.68, z], [x + (cx - x) * 0.8, cy - cs * 0.35, z + (cz - z) * 0.8], 1.1 + r * 0.03, bark, g);
+    const b = bar([x, trunkH * 0.68, z], [x + (cx - x) * 0.8, cy - cs * 0.35, z + (cz - z) * 0.8], 1.1 + r * 0.03, bark, g, 5);
+    b.receiveShadow = true;
   }
   // inside each clump: a darker leafy blob, so you can't see straight through the tree
   let base = rnd.pick([0x3f8a2e, 0x4a9334, 0x377d28, 0x45902f]);
@@ -3126,7 +3131,7 @@ function buildTree(x, z, r, rnd, mulch, parent = scene) {
   }
   const inner = new THREE.Color(base).multiplyScalar(0.42).getHex();
   const leaf = mat(0xffffff, { vertexColors: true, roughness: 0.9 });
-  for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner, base), leaf, cx, cy, cz, g);
+  for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner, base, mulch ? undefined : LEAF_COARSE ? 1 : 2), leaf, cx, cy, cz, g);
   // ...and the leaf cards all over the outside of each clump, facing outward
   const tint = new THREE.Color(base).lerp(new THREE.Color(0xffffff), 0.35);
   const cardMat = addClouds(new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide,
@@ -3272,6 +3277,7 @@ function buildHood() {
   // the houses next door: another pair of colors for each customer
   const PAINT = [[0xaecbe2, '#5f6f86'], [0xf0bf98, '#7a5240'], [0xf3e2ae, '#6b4a3a'], [0xbdd2ab, '#4d5a4a'], [0xf3efe6, '#8a3b32'], [0xd9b3a6, '#4a4550']];
   const pk = (YARD.seed ?? 3) + (YARD.id || '').length, [wallW, roofW] = PAINT[pk % 6], [wallE, roofE] = PAINT[(pk + 1 + (pk >> 1) % 5) % 6];
+  BOX.plain = true;
   fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: wallW, roof: roofW, windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
   fadeables.push(buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: wallE, roof: roofE, windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] }));
   // across the street: four more houses that look back at yours, each with its driveway
@@ -3283,6 +3289,7 @@ function buildHood() {
     fadeables.push(f);
     flat(62, q.y - H - 190, 0xbdb8ad, q.x + q.w - g0, 0.4, (q.y + H + 190) / 2);
   });
+  BOX.plain = false;
   // the sun's shadows have to cover the whole yard
   const k = Math.max(W / 640, H / 448);
   sun.position.set(W / 2, 0, H / 2).addScaledVector(SUN_DIR, 1000 * k);
@@ -5413,6 +5420,7 @@ function loadYard(id) {
   fadeables.length = 0;
   treeSpots.length = 0;
   // 2. build the new ones
+  BOX.yard = BOX.phone;
   XMAS.bulbs = YARD.snow ? BULB_COLORS.map(c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false })) : [];
   XMAS.star = null;
   fadeables.push(buildHouse(YARD.house, { ...YARD.look, parent: yardGroup }));
@@ -5423,6 +5431,7 @@ function loadYard(id) {
   buildFallenLeaves();
   if (HG.on) drapeScenery();
   buildHillLand();
+  BOX.yard = false;
   batchStatic([yardGroup, hoodGroup]);
   spawnBirds();
   // 3. work out which cells are grass, and the medal times
