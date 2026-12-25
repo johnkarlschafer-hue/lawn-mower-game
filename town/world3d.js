@@ -37,7 +37,7 @@ const TW_ROADS = [
   { x: 835, z: 535, w: 130, h: 1500 },       // First Avenue
   { x: 2035, z: 535, w: 130, h: 830 },       // Second Avenue
   { x: 1435, z: 1235, w: 130, h: 1440 },     // Beach Road, down to the cove
-  { x: 1435, z: 2050, w: 3225, h: 130 }      // Orchard Road, where the customers live
+  { x: 1435, z: 2050, w: 3225, h: 180 }      // Orchard Road, where the customers live
 ];
 // ---- the jobs: where you stop (x, z), and what opens ----
 const TW_SITES = [
@@ -793,7 +793,7 @@ function twPark(P, flat, round, tree) {
 // ---- life in the town: neighbors out for a walk and birds going over (looks only, nothing to bump into) ----
 const TW_WALKS = [           // a stretch of pavement each: from, to
   [460, 1224, 790, 1224], [1010, 1376, 1400, 1376], [1600, 1224, 1990, 1224], [2200, 1376, 2700, 1376],
-  [1010, 524, 1400, 524], [1900, 2040, 2650, 2040], [3000, 2190, 3700, 2190], [1424, 1420, 1424, 1660]
+  [1010, 524, 1400, 524], [1900, 2040, 2650, 2040], [3000, 2240, 3700, 2240], [1424, 1420, 1424, 1660]
 ];
 function twPerson(shirt, legs, hair, small) {
   const g = new THREE.Group(), body = new THREE.Group(), skin = mat(0xe0a982, { roughness: 0.8 }), sh = mat(shirt, { roughness: 0.85 }), lg = mat(legs, { roughness: 0.9 });

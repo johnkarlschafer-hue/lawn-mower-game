@@ -9,7 +9,7 @@ const DAY = { cell: 40 };
 // ---- the houses: where each customer lives ----
 // north side of Orchard Road first (front to the south), then the south side (front to the north).
 // x = the left edge of the yard; every yard is the size you mow it in Grass Routes.
-const ORCHARD = { north: 2032, south: 2198 };      // where the yards meet the pavement
+const ORCHARD = { north: 2032, south: 2248 };      // where the yards meet the pavement
 const LOTS = [
   { id: 'grandpa', x: 1700, n: true }, { id: 'peterson', x: 2260, n: true }, { id: 'alvarez', x: 2980, n: true }, { id: 'kowalski', x: 3700, n: true },
   { id: 'daniels', x: 1700, n: false }, { id: 'henderson', x: 2580, n: false }, { id: 'whitmore', x: 3620, n: false }
@@ -25,7 +25,7 @@ for (const l of LOTS) {
 for (const l of LOTS) {
   l.yard = YARDS.find(y => y.id === l.id);
   const dr = l.yard.driveway;
-  TW_SITES.push({ id: 'at_' + l.id, lot: l, name: l.yard.name, go: txt`Knock on the door`, x: l.at(dr.x + dr.w / 2, 0).x, z: l.n ? 2085 : 2145, col: l.yard.look.roof });
+  TW_SITES.push({ id: 'at_' + l.id, lot: l, name: l.yard.name, go: txt`Knock on the door`, x: l.at(dr.x + dr.w / 2, 0).x, z: l.n ? 2095 : 2185, col: l.yard.look.roof });
 }
 // how their yard looks right now, from what each game saved
 const lotMowed = (id) => career.lastMowed && career.lastMowed[id] !== undefined && grassDays(YARDS.find(y => y.id === id)) < BIZ.readyDays;
