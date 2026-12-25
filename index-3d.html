@@ -154,14 +154,15 @@
     animation: popin 0.22s ease-out; }
   /* the results card: the driving buttons step aside, and after the very first lawn you see your work for a moment first */
   #touchUI { transition: opacity .25s; }
-  body:has(#results:not(.hidden)) #touchUI { opacity: 0; pointer-events: none; }
-  body:has(#results:not(.hidden)) #touchUI * { pointer-events: none; }
-  body:has(#results:not(.hidden)) :is(#rotateMsg, #pops) { visibility: hidden; }
+  .card, #hub, #title, #edPanel { touch-action: pan-y; }   /* scroll with one finger, no double-tap zoom */
+  body.resultsopen #touchUI { opacity: 0; pointer-events: none; }
+  body.resultsopen #touchUI * { pointer-events: none; }
+  body.resultsopen :is(#rotateMsg, #pops) { visibility: hidden; }
   /* phones: the next-job button stays in sight at the bottom while the results scroll */
   @media (pointer: coarse) { #results .btns.main { position: sticky; bottom: -14px; z-index: 1; margin: 8px -14px 0; padding: 8px 14px 10px; background: var(--paper); border-top: 1px dashed rgba(60,50,30,.35); box-shadow: 0 8px 0 var(--paper); }
     #results .btns.main button.big { font-size: 21px; padding: 9px 14px; } }
   @media (pointer: coarse) and (max-height: 500px) {
-    #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -40px 0; padding: 6px 12px 8px; }
+    #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -28px 0; padding: 6px 12px 8px; }
     #results .btns.main button, #results .btns.main button.big { font-size: 15px; padding: 6px 12px; margin: 0; }
   }
   body.firstCut #results { animation: cardLate .3s .8s ease-out backwards; }
@@ -616,9 +617,32 @@
   @media (min-aspect-ratio: 3/2) { #title { left: calc(22px + env(safe-area-inset-left)); transform: translate(0, -50%); animation-name: popinLeft; } }
   #title .menu button[data-feedback] { grid-column: 1 / -1; justify-self: center; }
   /* a narrow phone held upright: at the gate the trimmer button needs the clock's place for a moment */
-  @media (max-width: 460px) { body:has(#toolBtn:not(.hidden)) #timer { display: none; } }
+  @media (max-width: 460px) { body.hastool #timer { display: none; } }
   /* very short screens (a phone on its side with the browser's bars showing): a smaller map, so it doesn't cover the steering pad */
   @media (max-height: 360px) { body.touch #miniWrap { width: 15vw; min-width: 96px; } }
+  /* thumbs need room: the small choice buttons (settings, yard editor) are at least 32px high on touch screens */
+  @media (pointer: coarse) {
+    #title .set button, #edPanel .set button, #edPanel .selbox button, #edPanel .tabs button { min-height: 32px; min-width: 32px; }
+    #edPanel .tools button { min-height: 34px; }
+    #edPanel button.sw { width: 30px; height: 30px; min-width: 0; min-height: 0; }
+    #title .myrow button { min-height: 32px; }
+  }
+  /* the yard editor on a phone held upright: the plan on top, the buttons under it (side by side, the plan was squeezed away to nothing) */
+  @media (orientation: portrait) and (max-width: 700px) {
+    #editor { flex-direction: column; }
+    #edPlanWrap { flex: none; height: 78vw; max-height: 55vh; }
+    #edSide { max-width: none; }
+  }
+  /* phones held upright, down to 320px wide: the paper never gets wider than the screen, and Finish stays on it */
+  @media (max-width: 420px) {
+    #title { min-width: 0; width: 94vw; max-width: 94vw; }
+    #hud { gap: 4px; }
+    #hud .bar { width: 50px; }
+    #hud button, #hud #finishBtn { padding: 4px 6px; letter-spacing: 0; }
+    #hud #altBtn { font-size: 15px; line-height: 1; padding: 4px 7px; }
+  }
+  @media (max-width: 380px) { #hud #finishBtn { font-size: 11px; } #hud .fbar { width: 22px; } }
+  @media (max-width: 345px) { #hud #timer { display: none; } #hud .bar { width: 40px; } #hud .fuel { display: none; } #steerPad { transform: scale(.72) !important; } }
 </style>
 <!-- Three.js is the 3D engine. This tells the browser where to download it from. -->
 <script>
@@ -777,7 +801,15 @@ const PLAYER = (() => { let g = null; try { g = localStorage.getItem('lmg3d_play
 function txt(strs, ...vals) {
   const key = typeof strs === 'string' ? strs : strs.join('{}');
   const tr = PLAYER.girl && DICT[key + '@f'] !== undefined ? DICT[key + '@f'] : DICT[key];
-  if (tr === undefined) { let i = 0; return key.replace(/\{\}/g, () => vals[i++] ?? ''); }
+  if (tr === undefined) {
+    // English: "The Kowalskis" + "'s lawn" reads "the Kowalskis' lawn"
+    let i = 0;
+    return key.replace(/([a-z]:? )?\{\}('s\b)?/g, (_, before = '', own = '') => {
+      let v = vals[i++] ?? '';
+      if (typeof v === 'string' && own && v.startsWith('The ')) v = (before ? 'the ' : 'The ') + v.slice(4);
+      return before + v + (own && /s$/.test(v) ? "'" : own);
+    });
+  }
   let i = 0;
   return tr.replace(/\{(\d*)\}/g, (_, n) => n === '' ? (vals[i++] ?? '') : (vals[+n] ?? ''));
 }
@@ -1492,7 +1524,7 @@ const SFX = {
   ctx: null,
   on: (() => { try { return localStorage.getItem('lmg_sound') !== 'off'; } catch (e) { return true; } })(),
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && !PAUSE.on) this.ctx.resume().catch(() => {}); return; }   // (iPhones say 'interrupted' after a call or Siri)
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = this.ctx = new AC();
@@ -1709,6 +1741,8 @@ const SFX = {
 };
 window.addEventListener('keydown', () => SFX.init());
 window.addEventListener('pointerdown', () => SFX.init());
+// iPhones only let sound start again when the finger goes UP
+window.addEventListener('touchend', () => { if (SFX.ctx) SFX.init(); }, { passive: true });
 document.addEventListener('visibilitychange', () => {
   if (!SFX.ctx) return;
   if (document.hidden) SFX.ctx.suspend(); else if (!PAUSE.on) SFX.ctx.resume();
@@ -1753,7 +1787,7 @@ function swingBlocks(x, y, rot) {
   return swings.some(p => circleHitsRect(ox, oy, 4, { x: p.x + 4, y: p.y + 4, w: p.w - 8, h: p.h - 8 }));
 }
 function collides(x, y, rot, noKid) {
-  const R = MOWER.bodyRadius;
+  const R = MOWER.bodyRadius - (G.squeeze || 0);
   if (x - R < 0 || x + R > YARD_W || y - R < 0 || y + R > YARD_H) return true;
   for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < R + p.R) return true;    // don't run over the dog!
   return obstacleHit(x, y, R) || swingBlocks(x, y, rot) || (!noKid && kidHit(x, y, rot));
@@ -5588,6 +5622,7 @@ function styleMower(mw, model = mowerMesh) {
 }
 
 function newRun() {
+  if (G.finished) letGo();   // a thumb still on GO from the last job doesn't drive the next one
   if (typeof TITLE !== 'undefined' && !TITLE.on) setTimeout(() => { if (!TITLE.on && !G.inHub) uprightTip(); }, 1500);
   if (LEAVES.mesh || AUTUMN > 0) buildFallenLeaves();     // a fresh go: the fallen leaves are back
   $('finishBtn').classList.remove('ready');
@@ -5673,7 +5708,7 @@ const CREW = {
   from: 2,         // the summer it's there from the start
   week1: 4,        // ...but in the first summer it already starts in this week
   speed: 50,       // how fast the helper walks (units a second)
-  reach: 11,       // how far their trimmer cuts
+  reach: 12,       // how far their trimmer cuts
   share: 0.2       // on "pay per job", a helper who comes along gets 20% of that job (on a daily wage: nothing extra)
 };
 let crewMesh = null;
@@ -6379,6 +6414,7 @@ function tiltProblem(msg) {
 }
 clickBtn('levelBtn', () => { lockSideways(); levelSoon(txt`Level set`); });
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
+if (isPhone) document.querySelector('#pullBtn small').textContent = txt`tap fast`;
 // phones held upright get the "turn it sideways" note; tablets (wider than 700px) can be played either way
 const UPRIGHT_PHONE = '(orientation: portrait) and (pointer: coarse) and (max-width: 700px)';
 // ---- full screen: no browser bars around the game ----
@@ -6454,7 +6490,7 @@ function setMode(mode) {
   if (isTouch) lockSideways();
   else if (!tilt.on) startTilt();
   const hint = { auto: txt`Nudge forward to go · back to stop`, tilt: txt`Tilt away from you to go!`, touch: txt`Hold GO · drag the pad to steer` }[mode];
-  setTimeout(() => { if (!G.finished) pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20); }, 400);
+  setTimeout(() => { if (!G.finished && $('intro').classList.contains('hidden')) pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20); }, 400);
 }
 clickBtn('ctrlBtn', () => setMode(ctrl.mode === 'auto' ? 'tilt' : ctrl.mode === 'tilt' ? 'touch' : 'auto'));
 
@@ -6699,15 +6735,18 @@ function frame(now) {
 //  switch apps, get a call, lock the phone, or hold the phone upright.
 // =====================================================================
 const PAUSE = { on: false, drawn: 0 };
+// let go of every key, button and pad
+function letGo() {
+  keys.clear(); pointer.active = false; ctrl.sm = { turn: 0, drive: 0 };
+  touch.id = null; touch.steer = 0; touch.gas = touch.rev = false;
+  for (const id of ['gasBtn', 'revBtn']) $(id).classList.remove('on');
+  $('knob').style.transform = '';
+}
 function pauseGame() {
   if (PAUSE.on || !G.started || G.finished || G.inHub) return;
   saveRun();                                    // pausing (or the phone sending the game to the background) saves your yard
   PAUSE.on = true; PAUSE.drawn = 0;
-  // let go of everything, so the mower doesn't drive off by itself when you come back
-  keys.clear(); pointer.active = false;
-  touch.id = null; touch.steer = 0; touch.gas = touch.rev = false;
-  for (const id of ['gasBtn', 'revBtn']) $(id).classList.remove('on');
-  $('knob').style.transform = '';
+  letGo();   // so the mower doesn't drive off by itself when you come back
   if (SFX.ctx) SFX.ctx.suspend();
   document.body.classList.add('paused');
   const locked = RUN.paid && !RUN.watch;   // paid jobs: no do-overs, no leaving halfway
@@ -6741,12 +6780,14 @@ window.addEventListener('pagehide', pauseGame);
 // upright phones: a wider camera, and once per visit (when a yard starts) a small tip that sideways is roomier
 const UPRIGHT = { mq: window.matchMedia(UPRIGHT_PHONE), told: false };
 function uprightTip() {
-  if (UPRIGHT.told || !UPRIGHT.mq.matches) return;
+  if (UPRIGHT.told || !UPRIGHT.mq.matches || TITLE.on || G.inHub || G.finished) return;
+  if (!$('intro').classList.contains('hidden')) { setTimeout(uprightTip, 1500); return; }   // (not on top of the job card)
   UPRIGHT.told = true; track('played-upright');
   const m = $('rotateMsg'); m.classList.add('show');
   setTimeout(() => m.classList.remove('show'), 4500);
 }
 
+const SQUEEZE = { near: 14, after: 1, slack: 4 };
 function update(dt) {
   if (G.finished || G.inHub) return;
   if (RUN.watch) return watchUpdate(dt);
@@ -6868,6 +6909,11 @@ function update(dt) {
     m.x = nx; m.y = ny;
   }
   const moved = Math.hypot(m.x - prevX, m.y - prevY);
+  // Some gaps (between a tree and the fence, say) are exactly as wide as a mower: you could slide in and never line up
+  // well enough to get out again. Pushing for a second without getting anywhere makes the mower a tiny bit slimmer until it's free.
+  if (G.squeeze) { const q = G.squeeze; G.squeeze = 0; if (collides(m.x, m.y, m.rot, true)) G.squeeze = q; }
+  if (!G.anchor || drive === 0 || Math.hypot(m.x - G.anchor.x, m.y - G.anchor.y) > SQUEEZE.near) G.anchor = { x: m.x, y: m.y, t: 0 };
+  else if ((G.anchor.t += dt) > SQUEEZE.after) G.squeeze = SQUEEZE.slack;
 
   let newlyCut = 0;
   if (G.started && !G.stalled) {
@@ -7404,6 +7450,13 @@ function updateFading(dt) {
 //  HUD, FLOATING TEXT, INTRO AND RESULTS
 // =====================================================================
 const $ = (id) => document.getElementById(id);
+// the style sheet needs to know when these two are on screen (:has() would do it, but iPhones before iOS 15.4 don't know it)
+for (const [id, cls] of [['results', 'resultsopen'], ['toolBtn', 'hastool']]) {
+  const el = $(id), sync = () => document.body.classList.toggle(cls, !el.classList.contains('hidden'));
+  new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['class'] }); sync();
+}
+// iPhones ignore "no zooming": two fingers on a card would leave the whole game zoomed in
+document.addEventListener('gesturestart', (e) => e.preventDefault());
 function updateHud() {
   const f = G.cutCount / grassTotal, pct = Math.floor(f * 100);
   $('cutFill').style.width = (f * 100) + '%';
@@ -7800,7 +7853,7 @@ function buyThing(id) {
     const m = MOWERS.find(v => v.id === id);
     if (!m || m.hidden || c.money < m.price || c.owned.includes(id)) return false;
     c.money -= m.price; c.owned.push(m.id); c.mower = m.id; c.wearOf[m.id] = 0;
-    c.tank = Math.min(c.tank, m.tank);
+    fitTank();
   }
   saveCareer(); SFX.medal('gold'); track('bought-' + id);
   return true;
@@ -7948,7 +8001,11 @@ function helperWaiting(hd) {
   if (career.rep < hd.stars || (hd.summer || 1) > (career.summer || 1)) return false;
   return !hd.after || hd.after.helpers.every(id => yardsKnown(id) >= hd.after.yards);
 }
-const canSize = () => Math.max(BIZ.canSize, Math.round(currentMower().tank * 2.5));
+const canSize = () => Math.max(BIZ.canSize, ...career.owned.map(id => Math.round(mowerById(id).tank * 2.5)));   // the biggest can you own (going back to a small mower doesn't shrink it)
+function fitTank() {                                           // another mower with a smaller tank: the gas that doesn't fit goes back in the can
+  const over = career.tank - currentMower().tank;
+  if (over > 0) { career.tank -= over; career.gasCan = Math.max(career.gasCan, Math.min(canSize(), career.gasCan + over)); }
+}
 function getWear() { return career.wearOf[career.mower] || 0; }
 const grassDays = (y) => career.day - career.lastMowed[y.id];
 const payFactor = (days) => days <= BIZ.overdueDays ? 1 : Math.max(BIZ.minPayFactor, 1 - (days - BIZ.overdueDays) * BIZ.overduePenalty);
@@ -8051,7 +8108,7 @@ function testDriveCard(cut) {
     <p><b>${mw.name}</b></p>
     <p>${txt`You cut ${pct(cut)} of the test lawn in ${TEST_SECS} seconds.`}${before && cut <= before ? ' ' + txt`(Your best with it: ${pct(before)}.)` : ''}</p>
     <p>${cmp}</p>
-    <p class="small">${GOOD_FOR[mw.id] || mw.like} ${HILL_NOTE[mw.type] || ''}</p>
+    <p class="small">${GOOD_FOR[mw.id] || mw.like[0].toUpperCase() + mw.like.slice(1) + '.'} ${HILL_NOTE[mw.type] || ''}</p>
     <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${dollars(career.money)}`}</p>
     <div class="btns">
       ${owned || !afford ? '' : `<button id="tdBuy">${txt`Buy · $${mw.price}`}</button>`}
@@ -8069,7 +8126,7 @@ function testDriveCard(cut) {
     const c = career;
     if (c.money < mw.price || c.owned.includes(mw.id)) return;
     c.money -= mw.price; c.owned.push(mw.id); c.mower = mw.id; c.wearOf[mw.id] = 0;
-    c.tank = Math.min(c.tank, mw.tank);
+    fitTank();
     saveCareer(); SFX.medal('gold'); track('bought-after-test-' + mw.id);
     endTestDrive();
   });
@@ -8419,7 +8476,7 @@ function rollDay() {
   for (const hd of hired()) {
     const h = career.helpers[hd.id];
     h.today = 0;
-    if (h.plan === 'wage') { career.money -= HELP.wage; h.cost += HELP.wage; }
+    if (h.plan === 'wage') { const w = Math.min(HELP.wage, Math.max(0, career.money)); career.money -= w; h.cost += w; }   // (never into debt)
   }
   career.day++;
   career.slot = 0;
@@ -8599,7 +8656,7 @@ function showHub() {
   const wear = getWear();
   const cond = wear < 25 ? txt`<span class="good">Runs well</span>` : wear < 50 ? txt`A bit worn` : txt`<span class="warn">Needs a tune-up — it may stall!</span>`;
   const meter = (f) => `<span class="meter"><i style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></i></span>`;
-  const can = canSize(), fillL = can - c.gasCan, fillCost = Math.min(fillL * BIZ.gasPrice, c.money);
+  const can = canSize(), fillL = Math.max(0, can - c.gasCan), fillCost = Math.max(0, Math.min(fillL * BIZ.gasPrice, c.money));
   const bladeRow = c.owned.includes('walk30') && !(c.upg && c.upg.blade)
     ? `<div class="row"><div class="info"><div class="name">${txt`Sharp new blade`}</div><div class="sub2">${txt`For Dad's mower: it cuts cleaner, so you walk faster`}</div></div>
       <button data-goalbuy="blade" ${c.money >= BIZ.bladePrice ? '' : 'disabled'}>${txt`Buy · $${BIZ.bladePrice}`}</button></div>` : '';
@@ -8724,12 +8781,12 @@ function showHub() {
   on('[data-buy]', b => {
     const m = MOWERS.find(v => v.id === b.dataset.buy);
     c.money -= m.price; c.owned.push(m.id); c.mower = m.id; c.wearOf[m.id] = 0;
-    c.tank = Math.min(c.tank, m.tank);
+    fitTank();
     SFX.medal('gold'); showHub();
   });
   on('[data-goalbuy]', b => { if (buyThing(b.dataset.goalbuy)) showHub(); });
   on('[data-test]', b => startTestDrive(b.dataset.test));
-  on('[data-use]', b => { c.mower = b.dataset.use; c.tank = Math.min(c.tank, currentMower().tank); showHub(); });
+  on('[data-use]', b => { c.mower = b.dataset.use; fitTank(); showHub(); });
   // secret: tap the title 5 times to show or hide the practice tools
   $('hubTitle').addEventListener('click', () => {
     const now = performance.now();
@@ -9139,7 +9196,9 @@ function edDefault() {
     house: { x: 208, y: 24, size: 'M', storeys: 1, wall: 0xf3e6c9, roof: '#8a3b32', garages: 1, side: 'L', porch: false, columns: false, chimney: true },
     items: [{ k: 'tree', x: 112, y: 288, r: 24 }, { k: 'tree', x: 544, y: 128, r: 28 }, { k: 'bed', x: 32, y: 32, w: 112, h: 40 }] };
 }
-function edLoad() { try { ED.slots = JSON.parse(localStorage.getItem(ED.KEY)) || []; } catch (e) { ED.slots = []; } }
+function edLoad() {
+  try { ED.slots = (JSON.parse(localStorage.getItem(ED.KEY)) || []).map(s => ({ ...s, id: String(s.id).replace(/\W/g, ''), design: edClean(s.design) })).filter(s => s.design); } catch (e) { ED.slots = []; }
+}
 function edSave() { try { localStorage.setItem(ED.KEY, JSON.stringify(ED.slots)); } catch (e) {} }
 const edBest = (id) => { try { return JSON.parse(localStorage.getItem('lmg3d_best_my_' + id)); } catch (e) { return null; } };
 
@@ -9179,6 +9238,12 @@ function edCheck(d) {
 }
 
 // ---- turn a design into a yard the game can load (the same kind of thing as the customers' yards) ----
+// the car in the driveway, if there's one and it leaves room for you to start behind it (a house far forward has a short driveway)
+function edCar(d, g) {
+  if (d.car === 'none') return null;
+  const w = d.car === 'pickup' ? 58 : 62, h = d.car === 'pickup' ? 136 : 146, y = g.drive.y + 10;
+  return y + h > g.L.h - 33 - 52 ? null : { x: g.drive.x + (g.drive.w - w) / 2, y, w, h };
+}
 function edToYard(d, id) {
   const g = edGeom(d), h = d.house, S = g.S, L = g.L, two = h.storeys === 2;
   const look = { wall: h.wall, roof: h.roof, garages: g.garages, door: g.door, storeys: two ? 2 : 1, doorColor: 0x2f5d8a };
@@ -9203,9 +9268,9 @@ function edToYard(d, id) {
     if (it.k === 'shed') Object.assign(p, { wall: 0xb9603f, roof: '#5a4636' });
     return p;
   });
-  if (d.car !== 'none') {
-    const cw = d.car === 'pickup' ? 58 : 62, ch = d.car === 'pickup' ? 136 : 146;
-    props.push({ kind: d.car, x: g.drive.x + (g.drive.w - cw) / 2, y: g.drive.y + 10, w: cw, h: ch, color: d.car === 'pickup' ? 0x7a1f1f : 0x1c2f45 });
+  const car = edCar(d, g);
+  if (car) {
+    props.push({ kind: d.car, ...car, color: d.car === 'pickup' ? 0x7a1f1f : 0x1c2f45 });
   }
   return { id: 'my_' + id, custom: true, slotId: id, name: d.name, pay: 0, stars: 0, w: L.w, h: L.h, ref: L.ref,
     story: txt`${d.name} — a yard you designed. Mow it as fast as you can, then share it and see if your friends can beat your time.`,
@@ -9481,6 +9546,26 @@ function dailyFromLink() {
 }
 
 // ---- sharing: the whole design fits in a short code, so a link is all it takes (no server needed) ----
+// A design can come from a stranger's link, and its name and time end up on the page: rebuild it from known parts only,
+// so a made-up link can't put anything else in the game (or crash it).
+const edCleanName = (n) => String(n ?? '').replace(/[<>&"`]/g, '').trim().slice(0, 28);
+const edHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // (Object.hasOwn is missing before iOS 15.4)
+function edClean(d) {
+  if (!d || d.v !== 1 || !d.house || typeof d.house !== 'object' || !Array.isArray(d.items) || !edHas(ED.LOTS, d.lot)) return null;
+  const h = d.house, L = ED.LOTS[d.lot], one = (v, list) => list.includes(v) ? v : list[0];
+  const num = (v, lo, hi, or) => typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : or;
+  const out = { v: 1, name: edCleanName(d.name) || txt`My yard`, lot: d.lot, fence: one(d.fence, ['wood', 'picket', 'chain', 'iron']), car: one(d.car, ['none', 'pickup', 'sedan']), roses: !!d.roses,
+    house: { x: num(h.x, 0, L.w, 208), y: num(h.y, 0, L.h, 24), size: one(h.size, ['M', 'S', 'L']), storeys: one(h.storeys, [1, 2]), wall: one(h.wall, ED.WALLS), roof: one(h.roof, ED.ROOFS),
+      garages: one(h.garages, [1, 2, 3]), side: one(h.side, ['L', 'R']), porch: !!h.porch, columns: !!h.columns, chimney: !!h.chimney },
+    items: d.items.filter(it => it && edHas(ED.ITEMS, it.k)).slice(0, 60).map(it => {
+      const I = ED.ITEMS[it.k], o = { k: it.k, x: num(it.x, 0, L.w, 0), y: num(it.y, 0, L.h, 0) };
+      if (it.k === 'tree') o.r = num(it.r, 14, 40, I.r); else { o.w = num(it.w, 20, 320, I.w); o.h = num(it.h, 20, 320, I.h); }
+      return o;
+    }) };
+  if (typeof h.gx === 'number' && isFinite(h.gx)) out.house.gx = h.gx;
+  if (num(d.best, 1, 36000, 0)) out.best = +d.best.toFixed(1);
+  return out;
+}
 function edEncode(d, best) {
   const j = JSON.stringify({ ...d, best: best || undefined });
   return btoa(unescape(encodeURIComponent(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -9489,9 +9574,7 @@ function edDecode(code) {
   try {
     const s = code.trim().replace(/^.*#yard=/, '').replace(/-/g, '+').replace(/_/g, '/');
     const d = JSON.parse(decodeURIComponent(escape(atob(s + '==='.slice((s.length + 3) % 4)))));
-    if (!d || d.v !== 1 || !ED.LOTS[d.lot] || !d.house || !Array.isArray(d.items)) return null;
-    d.items = d.items.filter(it => ED.ITEMS[it.k]).slice(0, 60);
-    return d;
+    return edClean(d);
   } catch (e) { return null; }
 }
 function edLink(s) {
@@ -9677,7 +9760,8 @@ function edDraw() {
   x.fillStyle = edHex(d.house.wall); x.fillRect(H.x, H.y + H.h - 8, H.w, 8);
   x.fillStyle = '#ffffff'; for (const [gx, gw] of g.garages) x.fillRect(H.x + gx - gw / 2, H.y + H.h - 6, gw, 6);
   x.fillStyle = '#2f5d8a'; x.fillRect(H.x + g.door - 10, H.y + H.h - 6, 20, 6);
-  if (d.car !== 'none') { x.fillStyle = d.car === 'pickup' ? '#7a1f1f' : '#1c2f45'; x.fillRect(g.drive.x + (g.drive.w - 58) / 2, g.drive.y + 10, 58, 136); }
+  const car = edCar(d, g);
+  if (car) { x.fillStyle = d.car === 'pickup' ? '#7a1f1f' : '#1c2f45'; x.fillRect(car.x, car.y, car.w, car.h); }
   x.fillStyle = 'rgba(0,0,0,0.55)'; x.font = `${Math.max(12, 14 / ED.scale * 0.9)}px 'Gochi Hand', cursive`; x.textAlign = 'center';
   x.fillText(d.name, H.x + H.w / 2, H.y + H.h / 2 - 6);
   // the things you placed
@@ -9838,7 +9922,7 @@ function edPanel() {
   const nm = $('edName');
   if (nm) {
     nm.addEventListener('focus', () => nm.select());                      // tap it and just type: the old name goes
-    nm.addEventListener('input', () => { d.name = nm.value.trim() || txt`My yard`; edDraw(); edSave(); });
+    nm.addEventListener('input', () => { d.name = edCleanName(nm.value) || txt`My yard`; edDraw(); edSave(); });
     nm.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') nm.blur(); });   // (typing doesn't drive the mower)
   }
 }

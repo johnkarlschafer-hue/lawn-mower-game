@@ -4,6 +4,24 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-25: the bug hunt (John: "keep testing until they're finished")
+
+- **Sound on iPhones:** Safari can report the sound as `interrupted`, not only `suspended`, and then the old check never switched it back on.
+  `SFX.init` now resumes whenever the state isn't `running` (not while paused), and `touchend` counts as a tap too.
+- **Older iPhones:** no `Object.hasOwn` and no `:has()` for anything that matters (both need iOS 15.4). The body classes `resultsopen` and `hastool` do that job.
+  Two fingers or a double tap no longer zoom the page.
+- **No more traps** (`SQUEEZE`): a mower could slide into a gap exactly its own size and never get out. When it hardly moves for a second it gets up to 4 units thinner until it is free.
+- **Gas:** the can is as big as your biggest mower needs (`canSize`), and gas that doesn't fit after switching mowers goes back in the can (`fitTank`).
+  A helper's day wage never takes your money below zero.
+- **Shared yards are rebuilt from known parts** (`edClean`): the name and time from a link end up on the page, so a made-up link could have put code in the game.
+  A new editor item or option must be in `ED` or in `edClean`'s lists, or it is dropped.
+- A driveway car that would block the start is left out (`edCar`).
+- A helper who trims reaches the fence corners now (`CREW.reach` 12, it was 11: they always missed one). At Pine Lake they still can't get between the house and the flower bed; you can.
+- **The yard editor works upright** (the plan on top, the tools below), and touch buttons are at least 32 px.
+- The "Hold GO" hint and the "sideways" tip wait until the job card is gone.
+- A thumb still on GO from the last job no longer drives the next one or starts its clock (`letGo` in `newRun`).
+- How the iPhone checks were done: WebKitGTK (Safari's engine on Linux, `webkit2gtk-driver`), not a real iPhone.
+
 ### 2026-12-25: a faster start and a real neighborhood (John: "go at it hard")
 
 - **Shaders are kept, not rebuilt** (`warmWalls`): three.js throws a shader away with the last thing that used it, so every new yard built about 20 of them again.

@@ -62,7 +62,7 @@ more than 5 minutes on average, stop if two test rounds stay under 4. The reason
 - **Camera inside a neighbor's house:** fixed on 23 December 2026, see `DECISIONS.md` (`updateFading`).
 - **Far haze on Low graphics:** fixed on 24 December 2026, see `DECISIONS.md`.
   Snow Way Out moves `fog_fragment` before `tonemapping_fragment` in `THREE.ShaderLib`. That fix is not in this game.
-- **A held touch button may carry over into the next job.** Snow Way Out had this. Here `touch` is cleared when you pause (`pauseGame`), not in `newRun`. Not tested on a phone.
+- **A held touch button no longer carries over into the next job:** fixed on 25 December 2026 (`letGo` in `newRun`).
 - Riders' noses and tails can clip fences (collision is one circle). Left alone on purpose, see `DECISIONS.md`.
 - Upright phone: the steering pad's hint text sticks out of its box, and the start view is mostly house and sky.
 - **Medal times** come from a formula based on a robot, times 1.2 / 1.5 / 1.9 (`MEDALS`), with `medalEase` on some yards. The six yards added on 22 December have not been checked with real players.
