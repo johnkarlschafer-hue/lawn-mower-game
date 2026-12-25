@@ -118,6 +118,7 @@ function twInfo(id) {
   #twCard h3 { font-family: var(--print); font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--pencil); margin: 10px 0 2px; }
   #twCard .medal { display: inline-block; width: 15px; height: 15px; border-radius: 50%; vertical-align: -2px; margin-right: 4px; }
   #twCard .log { font-family: var(--print); font-size: 14px; color: var(--pencil); margin: 2px 0 0; padding-left: 18px; }
+  @media (max-width: 460px) { #twBar { gap: 5px; padding-left: 6px; padding-right: 6px; } #twBar b.t { font-size: 17px; } #twBar button { padding: 1px 7px; } }
   @media (max-height: 400px) {
     #twBar { height: 36px; } #twBar b.t { font-size: 20px; } #twBar button { font-size: 14px; padding: 1px 9px; } #twMini { top: 42px; width: 118px; height: 85px; }
     #twCard { padding: 8px 14px 10px; } #twCard h1 { font-size: 22px; } #twCard p, #twCard table, #twCard .row { font-size: 14.5px; }
