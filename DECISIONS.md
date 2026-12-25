@@ -25,6 +25,7 @@ Choices made while working on the game, newest first, with the reason. Dates are
 - **Held upright:** on hilly yards the camera stands further back (`CAMERA.hillsUp`), and the steering pad is low and wide, so the boy is always in view.
 - **Notes wait** while the job card or the pause card is up (`note`).
 - Jobs that don't pay don't promise tips, and an unfinished lawn isn't called a personal best.
+- The person with the trimmer is always the right one: you as you chose (`setPlayer` rebuilds `trimMesh`), and a helper beside you in their own clothes (`crewStart`).
 - **Medal times checked, not changed:** compared with the test robot, the six yards added on 22 December are as strict as the older ones.
   The robot gets lost with the tractor on Whitmore and Henderson, but random driving with it cut 100% of both, so those yards are fine.
 - How the iPhone checks were done: WebKitGTK (Safari's engine on Linux, `webkit2gtk-driver`), not a real iPhone.
