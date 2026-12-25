@@ -16,8 +16,10 @@ exports.drive = async ({ phone, check }) => {
     await g.tap(`#twCard [data-way="${id}"]`);
     await T.down(1, pad.x, pad.y);
     const dest = await p.evaluate((id) => { const s = window.__town.twSite(id); return [s.x, s.z]; }, id);
-    let t = 0, last = null, backing = 0, backs = 0, s;
-    for (; t < 90; t += 0.2) {
+    let t, last = null, backing = 0, backs = 0, s, tries = 0;
+    const go = async () => {
+    last = null; backing = 0;
+    for (t = 0; t < 90; t += 0.2) {
       s = await state();
       const dd = Math.hypot(dest[0] - s.x, dest[1] - s.z);
       if (s.near === id && dd < 140) break;
@@ -41,6 +43,22 @@ exports.drive = async ({ phone, check }) => {
       await g.step(6);
     }
     await press(null); await g.step(30); s = await state();
+    };
+    await go();
+    if (s.near !== id) {
+      // the robot is a clumsy driver: is the truck really trapped, or did the robot just lose its way?
+      const moved = [];
+      await p.evaluate(() => { const W = window.__town.TW; window.__at = { ...W.truck, tr: W.trailRot }; });
+      await T.up(1);
+      for (const which of ['gas', 'rev']) for (const turn of [-1, 0, 1]) {
+        await p.evaluate(() => { const W = window.__town.TW, S = window.__at; Object.assign(W.truck, S); W.trailRot = S.tr; });
+        await T.down(1, pad.x, pad.y); await T.move(1, pad.x + 70 * turn, pad.y); await press(which); await g.step(75); await press(null); await T.up(1);
+        moved.push(await p.evaluate(() => Math.round(Math.hypot(window.__town.TW.truck.x - window.__at.x, window.__town.TW.truck.z - window.__at.z))));
+      }
+      check(Math.max(...moved) > 60, `drive: the truck is trapped on the way to ${id}`, { at: [Math.round(s.x), Math.round(s.z)], moved });
+      console.log(`  note: the robot lost its way to ${id} at ${Math.round(s.x)},${Math.round(s.z)} (the truck can move ${Math.max(...moved)}); trying again`);
+      await T.down(1, pad.x, pad.y); await go();
+    }
     check(s.near === id, `drive: arrives at ${id}`, { secs: Math.round(t), backs, at: [Math.round(s.x), Math.round(s.z)] });
     if (process.env.VERBOSE) console.log('  ', id, Math.round(t), 's', backs, 'backups');
     if (s.near !== id) await g.shot(`d-fail-${id}`); else if (id === 'at_peterson' || id === 'pane') await g.shot(`d-${id}`);
