@@ -20,6 +20,13 @@ Choices made while working on the game, newest first, with the reason. Dates are
 - **The yard editor works upright** (the plan on top, the tools below), and touch buttons are at least 32 px.
 - The "Hold GO" hint and the "sideways" tip wait until the job card is gone.
 - A thumb still on GO from the last job no longer drives the next one or starts its clock (`letGo` in `newRun`).
+- **Animals no longer freeze beside the mower** (`petFits`, `petDodge`): a startled cat or dog picked a new spot every frame while it was blocked, so it never turned round,
+  and in small yards no spot counted as far enough. In a test with 150 starts per yard, about a quarter stayed longer than 5 seconds; now almost none do.
+- **Held upright:** on hilly yards the camera stands further back (`CAMERA.hillsUp`), and the steering pad is low and wide, so the boy is always in view.
+- **Notes wait** while the job card or the pause card is up (`note`).
+- Jobs that don't pay don't promise tips, and an unfinished lawn isn't called a personal best.
+- **Medal times checked, not changed:** compared with the test robot, the six yards added on 22 December are as strict as the older ones.
+  The robot gets lost with the tractor on Whitmore and Henderson, but random driving with it cut 100% of both, so those yards are fine.
 - How the iPhone checks were done: WebKitGTK (Safari's engine on Linux, `webkit2gtk-driver`), not a real iPhone.
 
 ### 2026-12-25: a faster start and a real neighborhood (John: "go at it hard")
