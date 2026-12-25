@@ -5370,6 +5370,7 @@ function loadYard(id) {
     * (1 + OBSTACLE_PACE * ((YARD.trees || []).length + (YARD.beds || []).length + (YARD.props || []).length));
   for (const k of ['gold', 'silver', 'bronze']) medalT[k] = Math.round(robotT * MEDALS[k] * (YARD.medalEase || 1));
   buildGrass(cellsTemplate);
+  warmWalls();
 }
 
 const G = { cells: new Uint8Array(COLS * ROWS), ghostShown: true, inHub: true, mower: { x: 0, y: 0, rot: 0 } };
@@ -7228,6 +7229,16 @@ const FADE = { start: 2, to: 0.09 };
 let fadeTick = 0;
 const fadeRay = new THREE.Raycaster(), tmpV = new THREE.Vector3(), fadeP = new THREE.Vector3(), fadeHits = [];
 const FADE_SPOTS = [[0, 14], [18, 12], [-40, 25], [-40, 45], [-40, 66]];       // [ahead of the mower's middle, height]: mower, front of it, legs, chest, head
+// get the see-through walls' shaders ready while a yard loads: made at the moment a house first fades, they'd freeze the picture for a blink
+function warmWalls() {
+  if (!warmWalls.on) return;                              // (the very first yard is done by the start-up code at the bottom)
+  const walls = fadeables.flatMap(f => f.mats).filter(mt => !mt.transparent), old = renderer.getRenderTarget();
+  renderer.setRenderTarget(QUALITY[qLevel].post ? composer.readBuffer : null);
+  for (const mt of walls) mt.transparent = true;
+  try { renderer.compile(scene, camera); } catch (e) {}
+  for (const mt of walls) mt.transparent = false;
+  renderer.setRenderTarget(old);
+}
 function updateFading(dt) {
   const m = G.mower, cam = camera.position, gy = hAt(m.x, m.y), on = !G.finished && !G.inHub, fx = Math.cos(m.rot), fy = Math.sin(m.rot);
   const hiddenSpots = (f) => {
@@ -9739,11 +9750,8 @@ updateCamera(0, true);
   try {
     // prepare them for the way this phone will really draw (High and Medium draw to a picture in memory first, which needs
     // other shaders), and prepare the see-through walls too, so the game doesn't stutter the first time a house fades
+    warmWalls.on = true; warmWalls();
     renderer.setRenderTarget(QUALITY[qLevel].post ? composer.readBuffer : null);
-    const walls = fadeables.flatMap(f => f.mats).filter(mt => !mt.transparent);
-    for (const mt of walls) mt.transparent = true;
-    renderer.compile(scene, camera);
-    for (const mt of walls) mt.transparent = false;
     if (renderer.compileAsync) { renderer.compileAsync(scene, camera).then(start, start); setTimeout(start, 6000); }
     else start();
   } catch (e) { start(); }
