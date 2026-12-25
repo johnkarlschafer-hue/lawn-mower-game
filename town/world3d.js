@@ -127,6 +127,8 @@ function twInfo(id) {
   #twFrame { position: fixed; inset: 0; z-index: 60; background: #22332b; display: none; }
   #twFrame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   body.twframe #twFrame { display: block; }
+  #twCard:not(.hidden), #twGo.show { animation: twPop .18s ease-out; } #twFrame { animation: twFade .28s ease-out; }
+  @keyframes twPop { from { opacity: 0; scale: .96; } } @keyframes twFade { from { opacity: 0; } }
   body.inleaf #hud .fuel, body.inleaf #style, body.inleaf #combo, body.inleaf #stripe, body.inleaf #ghostDelta, body.inleaf #toolBtn,
   body.inleaf #altBtn, body.inleaf #finishBtn, body.inleaf #miniWrap, body.inleaf #help, body.inleaf #ctrlBtn, body.inleaf #levelBtn { display: none !important; }
   `;
