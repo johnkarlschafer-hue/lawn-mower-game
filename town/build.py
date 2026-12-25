@@ -71,11 +71,12 @@ def world():
     html = swap(html, 'function pauseGame() {\n', "function pauseGame() {\n  if (document.body.classList.contains('inleaf')) return leafPause();\n", 'the pause card')
     html = swap(html, 'if (!G.started || G.finished || RUN.watch ||', 'if (!G.started || G.finished || RUN.leaf || RUN.watch ||', 'saving a run')   # (a leaf job is not a lawn to carry on with)
     html = swap(html, '<script src="lang/es.js"></script>', first + '<script src="lang/es.js"></script>\n<script src="lang/town-es.js"></script>', 'the language line')
-    # iPhones also call sleeping sound "interrupted", and only a finished tap may wake it
-    html = swap(html, "if (this.ctx.state === 'suspended') this.ctx.resume(); return; }",
-                "if (this.ctx.state !== 'running' && !document.body.classList.contains('paused')) this.ctx.resume().catch(() => {}); return; }", 'starting the sound')
-    html = swap(html, "window.addEventListener('pointerdown', () => SFX.init());",
-                "window.addEventListener('pointerdown', () => SFX.init());\nwindow.addEventListener('touchend', () => SFX.init(), { passive: true });", 'waking the sound')
+    # iPhones also call sleeping sound "interrupted", and only a finished tap may wake it (newer Grass Routes does this itself)
+    if "state !== 'running' && !PAUSE.on" not in html:
+        html = swap(html, "if (this.ctx.state === 'suspended') this.ctx.resume(); return; }",
+                    "if (this.ctx.state !== 'running' && !document.body.classList.contains('paused')) this.ctx.resume().catch(() => {}); return; }", 'starting the sound')
+        html = swap(html, "window.addEventListener('pointerdown', () => SFX.init());",
+                    "window.addEventListener('pointerdown', () => SFX.init());\nwindow.addEventListener('touchend', () => SFX.init(), { passive: true });", 'waking the sound')
     if not LEAF:                                    # the town shows whole dollars everywhere (the price of a litre of gas keeps its cents)
         html = html.replace("'$' + v.toFixed(2)", "'$' + Math.round(v)")
         html = html.replace("function dollars(v) { return v.toFixed(2).replace('.00', ''); }", 'function dollars(v) { return Math.round(v); }')
