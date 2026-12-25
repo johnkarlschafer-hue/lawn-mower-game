@@ -1591,6 +1591,6 @@ else if (G.inHub) {
     <p>${isPhone ? txt`Hold GO and drag the pad to steer. REV backs up.` : txt`Arrow keys or WASD to drive. Enter opens the job you are parked at.`}</p>
     <div class="btns"><button class="big" data-ok>${txt`Let's go`} ▶</button><button data-jobs>${txt`Show me the jobs`}</button></div>`);
   const ok = $('twCard').querySelector('[data-ok]'), jb = $('twCard').querySelector('[data-jobs]');
-  if (ok) ok.addEventListener('click', () => twCloseCard());
+  if (ok) ok.addEventListener('click', () => { twCloseCard(); note(txt`The yellow ring ahead is Grass Routes. Drive into it.`); });
   if (jb) jb.addEventListener('click', twJobs);
 }

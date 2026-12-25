@@ -99,7 +99,8 @@
     "Clipboard": "Libreta",
     "Mow the lawn": "Cortar el césped",
     "tap to stop the arrows": "toca para quitar las flechas",
-    "Every sign in town is a game of its own. Your neighbors live on Orchard Road. Drive there in Dad's pickup, or go straight from the Jobs list.": "Cada cartel del pueblo es un juego aparte. Tus vecinos viven en Orchard Road. Ve con la camioneta de papá, o entra directo desde la lista de trabajos."
+    "Every sign in town is a game of its own. Your neighbors live on Orchard Road. Drive there in Dad's pickup, or go straight from the Jobs list.": "Cada cartel del pueblo es un juego aparte. Tus vecinos viven en Orchard Road. Ve con la camioneta de papá, o entra directo desde la lista de trabajos.",
+    "The yellow ring ahead is Grass Routes. Drive into it.": "El aro amarillo de delante es Grass Routes. Entra en él."
   };
   for (var k in T) if (es[k] === undefined) es[k] = T[k];
 })();
