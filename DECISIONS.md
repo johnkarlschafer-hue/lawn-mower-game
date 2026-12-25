@@ -131,3 +131,6 @@ The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The shor
 - Smoother: the town's shadows are redrawn only when the truck has moved on (not every frame); the truck, trailer and load are glued into a few pieces and use a soft patch of shade.
 - Prettier: street edge lines, crossings, lamps, awnings, planters, benches, driveways and garden bushes; wheels that turn and steer; lighter grass and a sunnier light, only in the town (Grass Routes is untouched).
 - Job rings only show when you are close, so they stop cluttering the road.
+
+## 2026-12-25: more life in the town (looks only)
+- Lighter shapes in the town (about half the triangles), road layers so paint never flickers, neighbors out walking (they wave and step aside), birds, chimney smoke, a rippling sea with washing foam, one birdsong now and then, a one-line first-drive hint. Nothing new to bump into and no rule changed.

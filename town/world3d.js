@@ -734,8 +734,13 @@ function twLifeBuild(P) {
     twGlue(b.g); twNoShadow(b.g); b.g.userData.live = true; P.add(b.g);   // (buildBird gives it to the yard's flock; it moves to ours)
     return Object.assign(b, { a: i * 0.9, r: 260 + (i % 3) * 55, y: 230 + (i % 4) * 16, cx: i < 4 ? 1500 : 3000, cz: i < 4 ? 1000 : 1900, flap: i * 2 });
   });
+  // smoke from a few chimneys on Maple Lane (one drawing order for all the puffs)
+  TW.chimneys = [[1158, 364], [1330, 370], [1630, 350]];
+  TW.smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(6, 1), new THREE.MeshLambertMaterial({ color: 0xe9e7e2, transparent: true, opacity: 0.38, depthWrite: false }), TW.chimneys.length * 6);
+  TW.smoke.userData.live = true; TW.smoke.frustumCulled = false; P.add(TW.smoke);
   twLife(0);
 }
+const twPuff = new THREE.Matrix4(), twPuffAt = new THREE.Vector3(), twPuffSize = new THREE.Vector3(), twNoTurn = new THREE.Quaternion();
 function twLife(dt) {
   if (!TW.walkers) return;
   const t = TW.truck || { x: -9999, z: -9999 };
@@ -755,6 +760,15 @@ function twLife(dt) {
     const wave = stop && near > 75;
     w.arms[1].rotation.x = wave ? 0 : sw * 0.8; w.arms[1].rotation.z = wave ? 2.6 + Math.sin(performance.now() / 130) * 0.35 : 0;
   }
+  const clock = performance.now() / 1000;
+  TW.chimneys.forEach(([x, z], c) => {
+    for (let i = 0; i < 6; i++) {
+      const k = (clock * 0.16 + i / 6 + c * 0.37) % 1, s = (0.4 + k * 1.5) * Math.min(1, (1 - k) * 3);
+      twPuffAt.set(x + k * k * 60 + Math.sin(clock + i * 2) * 4 * k, 166 + k * 95, z + k * 14);
+      TW.smoke.setMatrixAt(c * 6 + i, twPuff.compose(twPuffAt, twNoTurn, twPuffSize.set(s, s, s)));
+    }
+  });
+  TW.smoke.instanceMatrix.needsUpdate = true;
   if (TW.foam) TW.foam.position.z = 2506 + Math.sin(performance.now() / 1100) * 9;
   // somewhere a bird sings, now and then
   TW.chirp = (TW.chirp || 4) - dt;
