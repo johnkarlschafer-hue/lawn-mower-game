@@ -1,7 +1,7 @@
 // Odd Jobs Town: every game page loads this first. The town is only the map: each game keeps its own money and
 // progress, exactly as it does on its own. All this file adds is a little "Town" tab to drive on to another game.
 (function () {
-  const GAMES = ['pane-relief', 'bale-out', 'tide-and-seek', 'dough-nut', 'weed-it-and-reap'];
+  const GAMES = ['pane-relief', 'bale-out', 'tide-and-seek', 'dough-nut', 'weed-it-and-reap', 'snow-way-out'];
   const here = GAMES.find(id => location.pathname.includes('/' + id + '/')) || null;
   const framed = (() => { try { return window.parent !== window; } catch (e) { return true; } })();
 

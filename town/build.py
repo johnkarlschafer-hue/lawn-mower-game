@@ -144,6 +144,39 @@ def no_has():
     open(path, 'w', encoding='utf-8').write(html)
 
 
+# Snow Way Out is a 3D game of its own, copied from its branch with the same 3D engine packed beside it.
+SNOW = ('snow-plow-game', 'origin/claude/project-thread-ikti74')
+# It began as a copy of Grass Routes and still reads some of its save names, so inside the town those get a drawer of their own.
+SNOW_SAVES = """<script>(function () { var P = Storage.prototype; ['getItem', 'setItem', 'removeItem'].forEach(function (n) { var f = P[n]; P[n] = function (k) { var a = [].slice.call(arguments); if (/^lmg/.test(a[0])) a[0] = 'snowway_' + a[0]; return f.apply(this, a); }; }); })();</script>"""
+
+
+def snow():
+    src = os.path.join(PARENT, SNOW[0])
+    if not os.path.isdir(src): sys.exit(f'Missing {src}: clone the {SNOW[0]} repo next to this one.')
+    subprocess.call(['git', '-C', src, 'fetch', '-q', 'origin'])
+    dest = os.path.join(OUT, 'games', 'snow-way-out')
+    data = subprocess.check_output(['git', '-C', src, 'archive', '--format=tar', SNOW[1], 'index.html', 'lang', 'fonts', 'tools/portal_build.py'])
+    with tarfile.open(fileobj=io.BytesIO(data)) as t: t.extractall(dest, filter='data')
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('snow_portal', os.path.join(dest, 'tools', 'portal_build.py'))
+    sp = importlib.util.module_from_spec(spec); sys.dont_write_bytecode = True; spec.loader.exec_module(sp)
+    def engine(name):                               # 'three@0.160.0/build/…' out of the engine Grass Routes already fetched
+        pkg, rest = name.split('/', 1)
+        with open(os.path.join(PB.fetch(pkg), rest), 'rb') as f: return f.read()
+    sp.fetch = engine
+    path = os.path.join(dest, 'index.html')
+    page = open(path, encoding='utf-8').read()
+    for rel, content in sp.engine_files(page).items():
+        os.makedirs(os.path.dirname(os.path.join(dest, 'vendor', rel)), exist_ok=True)
+        open(os.path.join(dest, 'vendor', rel), 'wb').write(content)
+    page = page.replace(sp.CDN, './vendor/')
+    page = re.sub(r'\s*<link rel="(?:manifest|modulepreload)"[^>]*>', '', page)
+    page = page.replace('<head>', '<head>\n' + SNOW_SAVES, 1)
+    open(path, 'w', encoding='utf-8').write(page)
+    shutil.rmtree(os.path.join(dest, 'tools'))
+    inject(path)
+
+
 def inject(path):
     html = open(path, encoding='utf-8').read()
     if 'town.js' in html: return
@@ -190,6 +223,7 @@ def main():
                 page = open(path, encoding='utf-8').read()
                 if 'href="fonts/' in page: open(path, 'w', encoding='utf-8').write(page.replace('href="fonts/', 'href="../../fonts/'))
             inject(os.path.join(dest, 'index.html'))
+        snow()
     old_phones()
     no_has()
     total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs)

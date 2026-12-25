@@ -48,7 +48,7 @@ const TW_SITES = [
   { id: 'weed', name: 'Weed It and Reap', go: txt`Pull weeds`, x: 900, z: 1760, col: '#5d7a1f', frame: 'weed-it-and-reap' },
   { id: 'tide', name: 'Tide and Seek', go: txt`Hunt treasure`, x: 1500, z: 2560, col: '#1f7a86', frame: 'tide-and-seek' },
   { id: 'bale', name: 'Bale Out', go: txt`Haul hay`, x: 3020, z: 1300, col: '#9a6a12', frame: 'bale-out' },
-  { id: 'snow', name: 'Snow Way Out', go: '', x: 520, z: 600, col: '#5b7d9c', locked: true }
+  { id: 'snow', name: 'Snow Way Out', go: txt`Plow snow`, x: 520, z: 600, col: '#5b7d9c', page: 'snow-way-out' }
 ];
 const twSite = (id) => TW_SITES.find(s => s.id === id);
 
@@ -70,7 +70,7 @@ function twInfo(id) {
       rows: [[txt`Beaches combed`, twKeys('tideseek_scores_')]] }),
     bale: () => ({ what: txt`Stack the hay bales on the trailer and drive them to the barn without losing the load.`,
       rows: [[txt`Fields delivered`, twKeys('baleout_scores_')]] }),
-    snow: () => ({ what: txt`Plow the driveways and push the snow onto the lawns. The plow comes to town with the first snow.`, rows: [] }),
+    snow: () => ({ what: txt`Plow driveways and lots, and push the snow onto the lawns. It is always winter up by the pond.`, rows: [] }),
   })[id]();
 }
 
@@ -1194,7 +1194,7 @@ function twOpenSite(s) {
     ${info.rows.length ? `<table>${info.rows.map(([a, b]) => `<tr><td>${a}</td><td>${twEsc(b)}</td></tr>`).join('')}</table>` : ''}
     <div class="btns">${s.locked ? `<span style="font-family:var(--hand);font-size:19px;color:var(--pencil)">${txt`Coming when winter comes to town.`}</span>` : `<button class="big" data-go>${s.go} ▶</button>`}</div>`);
   const go = c.querySelector('[data-go]');
-  if (go) go.addEventListener('click', () => { twCloseCard(); if (s.id === 'grass') { TW.mowedAt = null; twGrass(); } else twFrame(s); });
+  if (go) go.addEventListener('click', () => { twCloseCard(); if (s.id === 'grass') { TW.mowedAt = null; twGrass(); } else if (s.page) twPage(s); else twFrame(s); });
 }
 // Grass Routes is this very page: leave the town and open its clipboard (or its first lawn, for a new player)
 function twGrass() {
@@ -1205,6 +1205,12 @@ function twGrass() {
   G.inHub = true; document.body.classList.add('inhub');
   updateCamera(0, true);
   playFromTitle();
+}
+// Snow Way Out is a 3D game of its own: the town makes way for it (two 3D worlds at once is too much for a phone). Its "Town" tab drives back.
+function twPage(s) {
+  twTried(s.id);
+  try { sessionStorage.setItem('town_back', s.id); } catch (e) {}
+  location.href = `games/${s.page}/index.html`;
 }
 // a 2D game: it opens in a frame over the town, with its own "Town" tab to come back
 function twFrame(s) {
@@ -1783,7 +1789,8 @@ window.__town = { TW, LF, LEAF, enterTown, leafStart, twOpenSite, twSite, twFram
 // start in town (unless the page came back in the middle of a lawn)
 if (W3_ONLY) { document.title = 'Leaf Me Alone'; leafMenu(); }
 else if (G.inHub) {
-  enterTown();
+  let back = null; try { back = sessionStorage.getItem('town_back'); sessionStorage.removeItem('town_back'); } catch (e) {}
+  enterTown(back || undefined);                          // (coming back from Snow Way Out: the truck is up by the pond)
   const hello = W3_first && !twJson('town_welcomed');     // once, not on every visit until the first lawn is mown
   if (hello) try { localStorage.setItem('town_welcomed', '1'); } catch (e) {}
   if (hello) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a little game of its own. New here? Start by mowing Grandpa's lawn.`}</p>
