@@ -7,52 +7,83 @@
 const DAY = { cell: 40 };
 
 // ---- the houses: where each customer lives ----
-// north side of Orchard Road first (door to the south), then the south side (door to the north)
+// north side of Orchard Road first (front to the south), then the south side (front to the north).
+// x = the left edge of the yard; every yard is the size you mow it in Grass Routes.
+const ORCHARD = { north: 2032, south: 2198 };      // where the yards meet the pavement
 const LOTS = [
-  { id: 'grandpa', x: 1810, n: true }, { id: 'peterson', x: 2230, n: true }, { id: 'alvarez', x: 2650, n: true }, { id: 'kowalski', x: 3070, n: true },
-  { id: 'daniels', x: 2020, n: false }, { id: 'henderson', x: 2530, n: false }, { id: 'whitmore', x: 3040, n: false }
+  { id: 'grandpa', x: 1700, n: true }, { id: 'peterson', x: 2260, n: true }, { id: 'alvarez', x: 2980, n: true }, { id: 'kowalski', x: 3700, n: true },
+  { id: 'daniels', x: 1700, n: false }, { id: 'henderson', x: 2580, n: false }, { id: 'whitmore', x: 3620, n: false }
 ].filter(l => YARDS.some(y => y.id === l.id));
 for (const l of LOTS) {
   l.yard = YARDS.find(y => y.id === l.id);
-  TW_SITES.push({ id: 'at_' + l.id, lot: l, name: l.yard.name, go: txt`Knock on the door`, x: l.x, z: l.n ? 1735 : 1795, col: l.yard.look.roof });
+  l.w = l.yard.w || 640; l.h = l.yard.h || 448;
+  l.z = l.n ? ORCHARD.north - l.h : ORCHARD.south;                     // the top edge of the yard, on the map
+  // a place inside the yard (as Grass Routes counts it) -> on the town's map
+  l.at = (x, y) => l.n ? { x: l.x + x, z: l.z + y } : { x: l.x + l.w - x, z: l.z + l.h - y };
+  l.rect = (r) => { const a = l.at(r.x, r.y), b = l.at(r.x + r.w, r.y + r.h); return [Math.min(a.x, b.x), Math.min(a.z, b.z), r.w, r.h]; };
+}
+for (const l of LOTS) {
+  l.yard = YARDS.find(y => y.id === l.id);
+  const dr = l.yard.driveway;
+  TW_SITES.push({ id: 'at_' + l.id, lot: l, name: l.yard.name, go: txt`Knock on the door`, x: l.at(dr.x + dr.w / 2, 0).x, z: l.n ? 2085 : 2145, col: l.yard.look.roof });
 }
 // how their yard looks right now, from what each game saved
 const lotMowed = (id) => career.lastMowed && career.lastMowed[id] !== undefined && grassDays(YARDS.find(y => y.id === id)) < BIZ.readyDays;
 const lotCleared = (id) => leafCareer().done.includes(id);
-function lotLawnTex(mowed) {
+function lotLawnTex(mowed, stripes) {
   const c = canvas2d(64, 64), g = c.getContext('2d'), rnd = seeded(mowed ? 3 : 4);
   g.fillStyle = mowed ? '#5c9b3c' : '#4d8231'; g.fillRect(0, 0, 64, 64);
   if (mowed) { g.fillStyle = '#72b04b'; g.fillRect(0, 0, 16, 64); g.fillRect(32, 0, 16, 64); }
   else for (let i = 0; i < 220; i++) { g.fillStyle = rnd() < 0.5 ? '#6a9c3e' : '#3d6b27'; g.fillRect(rnd() * 64, rnd() * 64, 1.5, 3); }
-  return texFrom(c, [mowed ? 3 : 4, 1]);
+  return texFrom(c, [stripes, 1]);
 }
-function buildLots(P, own, flat, block) {
-  const lawns = [lotLawnTex(false), lotLawnTex(true)].map(map => new THREE.MeshStandardMaterial({ map, roughness: 1, envMapIntensity: ENV }));
+// Each customer's place is built by Grass Routes itself, from the same plan you mow: the same house, fence,
+// driveway, trees, flower beds and things in the yard, at the same size, seen from the same side.
+function buildYardInto(l, houseG, yardG) {
+  const keep = { YARD, YARD_W, YARD_H, AUTUMN, hills: HG.on, box: BOX.yard, fade: fadeables.length, trees: treeSpots.length };
+  const y = l.yard;
+  YARD = y; YARD_W = l.w; YARD_H = l.h; AUTUMN = 0; HG.on = false; BOX.yard = BOX.phone;
+  buildHouse(y.house, { ...y.look, parent: houseG });
+  const n = yardGroup.children.length, rnd = seeded(y.seed ?? 3);
+  for (const t of y.trees) buildTree(t.x, t.y, t.r, rnd, true, yardG);
+  buildBeds(); buildDriveway(); buildFence(); buildProps();
+  for (const o of yardGroup.children.slice(n)) yardG.add(o);
+  fadeables.length = keep.fade; treeSpots.length = keep.trees;
+  ({ YARD, YARD_W, YARD_H, AUTUMN } = keep); HG.on = keep.hills; BOX.yard = keep.box;
+}
+function buildLots(P, own, flat, block, round) {
   const white = mat(0xf4f1ea), post = mat(0x6e5230), rnd = seeded(77);
   for (const l of LOTS) {
-    const h = l.yard.house, k = 0.72, w = h.w * k, d = h.h * k, n = l.n;
-    const hz = n ? 1420 : 2140 - d;                                  // the back of the lot
-    const lawnZ = n ? (hz + d + 1690) / 2 : (1872 + hz) / 2, depth = n ? 1690 - (hz + d) : hz - 1872;
-    l.lawn = flat(380, depth, lawns[0], l.x, lawnZ, 0.14); l.mats = lawns;
-    own(() => {
-      const holder = new THREE.Group(); holder.position.set(l.x, 0, hz + d / 2); holder.scale.setScalar(k); if (!n) holder.rotation.y = Math.PI; P.add(holder);
-      buildHouse({ x: -h.w / 2, y: -h.h / 2, w: h.w, h: h.h }, { ...l.yard.look, parent: holder });
-    });
-    block(l.x - w / 2 - 4, hz - 4, w + 8, d + 8);
-    twGarden(P, l, hz, d, w, k);
-    // a picket fence down both sides, and the mailbox by the road
-    for (const sx of [-1, 1]) for (let z = 0; z <= depth; z += 24) addMesh(new THREE.BoxGeometry(4, 20, 4), white, l.x + sx * 190, 10, lawnZ - depth / 2 + z, P);
-    const mz = n ? 1686 : 1878;
-    addMesh(new THREE.BoxGeometry(4, 30, 4), post, l.x - 90, 15, mz, P);
-    addMesh(new RoundedBoxGeometry(16, 12, 24, 2, 3), mat(0x3b4a5c), l.x - 90, 34, mz, P);
+    const y = l.yard, cx = l.x + l.w / 2, cz = l.z + l.h / 2, d = y.driveway;
+    const lawns = [false, true].map(m => new THREE.MeshStandardMaterial({ map: lotLawnTex(m, Math.round(l.w / 110)), roughness: 1, envMapIntensity: ENV }));
+    l.lawn = flat(l.w, l.h, lawns[0], cx, cz, 0.14); l.mats = lawns;
+    const holder = () => {
+      const g = new THREE.Group(), at = l.at(0, 0);
+      g.position.set(at.x, 0, at.z); if (!l.n) g.rotation.y = Math.PI; P.add(g); return g;
+    };
+    let yardG;
+    own(() => { const houseG = holder(); yardG = holder(); buildYardInto(l, houseG, yardG); P.remove(yardG); });
+    P.add(yardG);
+    // what you cannot drive through: the house, the fence (the driveway gate is open), trees and big things
+    block(...l.rect({ x: y.house.x - 4, y: y.house.y - 4, w: y.house.w + 8, h: y.house.h + 8 }));
+    block(...l.rect({ x: 0, y: 0, w: l.w, h: 6 }));
+    block(...l.rect({ x: 0, y: 0, w: 6, h: l.h })); block(...l.rect({ x: l.w - 6, y: 0, w: 6, h: l.h }));
+    block(...l.rect({ x: 0, y: l.h - 6, w: Math.max(0, d.x - 4), h: 6 }));
+    block(...l.rect({ x: d.x + d.w + 4, y: l.h - 6, w: l.w - d.x - d.w - 4, h: 6 }));
+    for (const t of y.trees) { const p = l.at(t.x, t.y); round(p.x, p.z, 9); }
+    for (const p of y.props || []) block(...l.rect(p));
+    // the mailbox by the gate
+    const mb = l.at(d.x - 24, l.h + 10);
+    addMesh(new THREE.BoxGeometry(4, 30, 4), post, mb.x, 15, mb.z, P);
+    addMesh(new RoundedBoxGeometry(16, 12, 24, 2, 3), mat(0x3b4a5c), mb.x, 34, mb.z, P);
     // the leaves, until somebody clears them
-    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
-    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: lfTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), 90);
+    const many = Math.round(l.w * l.h / 1500), geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: lfTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), many);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < many; i++) {
       const s = 8 + rnd() * 6;
       e.set(0, rnd() * 6.28, 0); q.setFromEuler(e);
-      m4.compose(v.set(l.x + (rnd() - 0.5) * 350, 1 + rnd(), lawnZ + (rnd() - 0.5) * (depth - 12)), q, sc.set(s, 1, s)); m.setMatrixAt(i, m4);
+      m4.compose(v.set(l.x + 12 + rnd() * (l.w - 24), 1.2 + rnd(), l.z + 12 + rnd() * (l.h - 24)), q, sc.set(s, 1, s)); m.setMatrixAt(i, m4);
       m.setColorAt(i, col.setHex(rnd.pick(LEAF_COLS)).multiplyScalar(0.85 + rnd() * 0.3));
     }
     m.receiveShadow = true; m.userData.live = true; P.add(m); l.leaves = m;
@@ -98,7 +129,7 @@ function dayMakeGrid() {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = (i + 0.5) * C, z = (j + 0.5) * C;
     let c = TW_ROADS.some(r => x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.h) ? 1 : 3.5;
-    if (z > 2440 || TW.blocks.some(b => circleHitsRect(x, z, 30, b)) || TW.rounds.some(t => (x - t.x) ** 2 + (z - t.y) ** 2 < (t.r + 24) ** 2)) c = 60;   // (a way out if you're wedged in)
+    if (z > TW.h - 70 || TW.blocks.some(b => circleHitsRect(x, z, 30, b)) || TW.rounds.some(t => (x - t.x) ** 2 + (z - t.y) ** 2 < (t.r + 24) ** 2)) c = 60;   // (a way out if you're wedged in)
     cost[j * nx + i] = c;
   }
   dayGrid = { nx, nz, cost };

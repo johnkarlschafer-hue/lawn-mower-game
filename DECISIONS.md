@@ -149,3 +149,9 @@ The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The shor
 
 ## 2026-12-25: more life in the town (looks only)
 - Lighter shapes in the town (about half the triangles), road layers so paint never flickers, neighbors out walking (they wave and step aside), birds, chimney smoke, a rippling sea with washing foam, one birdsong now and then, a one-line first-drive hint. Nothing new to bump into and no rule changed.
+
+## 2026-12-25: John drove the town and it did not feel like his town
+
+- Orchard Road is now built by Grass Routes' own yard builders (house, fence, driveway, trees, beds, things in the yard) at the size you mow them, so each customer's place is recognizable on sight. The town got wider (4800) and taller (2950) to fit them.
+- The pickup has weight (slower pull-away, braking distance, coasting, a steering wheel that takes a moment) and turns about its back axle. The trailer follows real hitch geometry: backing up it swings the opposite way and folds if you keep going. After about 1.6 s of being wedged it gives way, so nobody is stuck for good.
+- The beach is a small cove at the far end of Beach Road, away from the houses.

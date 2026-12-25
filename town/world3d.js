@@ -18,7 +18,7 @@ function W3_boot(first) { W3_first = first; }
 
 const TW = {
   ox: 12000, oz: 12000,          // the town is built far away from the yard, so the two never show together
-  w: 3600, h: 2600,              // its size, in the same units as the yards
+  w: 4800, h: 2950,              // its size, in the same units as the yards
   mode: null,                    // 'town' | 'leaf' | null (Grass Routes as usual)
   group: null, truck: null, truckG: null, blocks: [], rounds: [], near: null, frame: null, miniT: 0
 };
@@ -36,8 +36,8 @@ const TW_ROADS = [
   { x: 440, z: 535, w: 1790, h: 130 },       // Maple Lane
   { x: 835, z: 535, w: 130, h: 1500 },       // First Avenue
   { x: 2035, z: 535, w: 130, h: 830 },       // Second Avenue
-  { x: 1435, z: 1235, w: 130, h: 960 },      // Beach Road
-  { x: 1435, z: 1700, w: 1965, h: 130 }      // Orchard Road, where the customers live
+  { x: 1435, z: 1235, w: 130, h: 1440 },     // Beach Road, down to the cove
+  { x: 1435, z: 2050, w: 3225, h: 130 }      // Orchard Road, where the customers live
 ];
 // ---- the jobs: where you stop (x, z), and what opens ----
 const TW_SITES = [
@@ -46,7 +46,7 @@ const TW_SITES = [
   { id: 'pane', name: 'Pane Relief', go: txt`Clean windows`, x: 1640, z: 1300, col: '#2f6f9f', frame: 'pane-relief' },
   { id: 'dough', name: 'Dough Nut', go: txt`Run the bakery`, x: 2010, z: 1300, col: '#a8457a', frame: 'dough-nut' },
   { id: 'weed', name: 'Weed It and Reap', go: txt`Pull weeds`, x: 900, z: 1760, col: '#5d7a1f', frame: 'weed-it-and-reap' },
-  { id: 'tide', name: 'Tide and Seek', go: txt`Hunt treasure`, x: 1500, z: 2090, col: '#1f7a86', frame: 'tide-and-seek' },
+  { id: 'tide', name: 'Tide and Seek', go: txt`Hunt treasure`, x: 1500, z: 2560, col: '#1f7a86', frame: 'tide-and-seek' },
   { id: 'bale', name: 'Bale Out', go: txt`Haul hay`, x: 3020, z: 1300, col: '#9a6a12', frame: 'bale-out' },
   { id: 'snow', name: 'Snow Way Out', go: '', x: 520, z: 600, col: '#5b7d9c', locked: true }
 ];
@@ -91,7 +91,7 @@ function twInfo(id) {
   body.intown #twBar { display: flex; }
   body.intown #hud, body.intown #miniWrap, body.intown #help, body.intown #results, body.intown #intro { display: none !important; }
   body.twcard #touchUI, body.twcard #twGo, body.twframe #touchUI, body.twframe #twBar, body.twframe #twGo, body.twframe #hud { display: none !important; }
-  #twMini { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 52px; width: 150px; height: 108px; z-index: 5; display: none;
+  #twMini { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 52px; width: 160px; height: 98px; z-index: 5; display: none;
     border: 2px solid #6e5230; border-radius: 4px; background: #8fb36a; box-shadow: 2px 2px 0 rgba(0,0,0,.3); }
   body.intown #twMini { display: block; }
   body.twcard #twMini, body.twframe #twMini { display: none; }
@@ -120,7 +120,7 @@ function twInfo(id) {
   #twCard .log { font-family: var(--print); font-size: 14px; color: var(--pencil); margin: 2px 0 0; padding-left: 18px; }
   @media (max-width: 460px) { #twBar { gap: 5px; padding-left: 6px; padding-right: 6px; } #twBar b.t { font-size: 17px; } #twBar button { padding: 1px 7px; } }
   @media (max-height: 400px) {
-    #twBar { height: 36px; } #twBar b.t { font-size: 20px; } #twBar button { font-size: 14px; padding: 1px 9px; } #twMini { top: 42px; width: 118px; height: 85px; }
+    #twBar { height: 36px; } #twBar b.t { font-size: 20px; } #twBar button { font-size: 14px; padding: 1px 9px; } #twMini { top: 42px; width: 126px; height: 77px; }
     #twCard { padding: 8px 14px 10px; } #twCard h1 { font-size: 22px; } #twCard p, #twCard table, #twCard .row { font-size: 14.5px; }
     #twCard .btns .big { font-size: 18px; } #twGo { font-size: 18px; padding: 5px 16px 6px; } #twGo small { font-size: 15px; }
   }
@@ -137,7 +137,7 @@ function twInfo(id) {
   const add = (tag, id, html, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; e.innerHTML = html || ''; document.body.appendChild(e); return e; };
   add('div', 'twBar', `<b class="t">Odd Jobs Town</b><span class="sp"></span>
     <button id="twJobs">${txt`Jobs`}</button><button id="twSound" class="quiet"></button><button id="twFs" class="quiet">${ic('full')}</button>`);
-  add('canvas', 'twMini', '').width = 300; $('twMini').height = 216;
+  add('canvas', 'twMini', '').width = 300; $('twMini').height = 184;
   add('button', 'twGo', '');
   add('div', 'twCard', '', 'card hidden');
   add('div', 'twFrame', '');
@@ -391,6 +391,7 @@ function twBlob(wide, deep) {
 const twNoShadow = (o) => o.traverse(x => { if (x.isMesh) x.castShadow = false; });
 // ---- the trailer behind the pickup: what's on it depends on the job ----
 // It hangs from the hitch and follows the truck. Its local +x is forward, with the hitch at 0.
+const COVE = { x: 1050, z: 3150, sea: 520, sand: 640 };
 const TRAILER = { hitch: 74, axle: 74, tow: 100, bed: 18, bend: 1.1 };      // tow: how long it handles (longer is calmer)
 function twTrailer() {
   const g = new THREE.Group();
@@ -641,7 +642,7 @@ function buildTown() {
     ring.castShadow = ice.castShadow = true;
     barC([0, -44, 0], [0, -80, 0], 3, mat(0x8a8f96, { metalness: 0.6, roughness: 0.4 }), d, true);
   }
-  for (const [x, z, r] of [[2200, 1480, 26], [1780, 1500, 24], [1700, 1700, 30], [2000, 1750, 34], [2300, 1800, 28], [1750, 2000, 26]]) if (x < 1600 || x > 3400) tree(x, z, r, false);           // (Orchard Road has its houses there)
+  for (const [x, z, r] of [[2200, 1480, 26], [1780, 1500, 24], [1700, 1700, 30], [2000, 1750, 34], [2300, 1800, 28], [1750, 2000, 26]]) if (x < 1600) tree(x, z, r, false);           // (Orchard Road has its houses there)
 
   // ---- First Avenue: the garden plots (Weed It and Reap) ----
   {
@@ -662,25 +663,33 @@ function buildTown() {
     for (const [x, z, r] of [[380, 1560, 24], [800, 1980, 26], [330, 1800, 20]]) tree(x, z, r, false);
   }
 
-  // ---- the beach at the end of Beach Road (Tide and Seek) ----
+  // ---- a small cove at the end of Beach Road (Tide and Seek), well away from the houses ----
   {
-    flat(6000, 320, 0xe6d3a1, TW.w / 2, 2360, 0.1, { roughness: 1 });
-    flat(6000, 1800, waterMat(0x3d8fb3), TW.w / 2, 3400, 0.16);
-    const foam = TW.foam = flat(6000, 26, 0xf4f1e6, TW.w / 2, 2506, 0.2, { roughness: 0.6 });  // foam at the water's edge (it washes in and out)
-    foam.userData.live = true;
-    flat(190, 150, 0x5a5d62, 1500, 2230, 0.22);                                      // the parking place
+    const { x: cx, z: cz, sea, sand } = COVE;
+    const disc = (r, m, y, layer) => {
+      const g = new THREE.CircleGeometry(r, 64); g.rotateX(-Math.PI / 2);
+      Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -4 * layer });
+      const d = new THREE.Mesh(g, m); d.position.set(cx, y, cz); d.receiveShadow = true; P.add(d); return d;
+    };
+    disc(sand, mat(0xe6d3a1, { roughness: 1 }), 0.1, 1);
+    disc(sea, waterMat(0x3d8fb3), 0.45, 2);
+    const ring = new THREE.RingGeometry(sea - 6, sea + 14, 64); ring.rotateX(-Math.PI / 2);
+    const foam = TW.foam = new THREE.Mesh(ring, mat(0xf4f1e6, { roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 }));
+    foam.position.set(cx, 0.8, cz); foam.userData.live = true; P.add(foam);                     // foam at the water's edge (it washes in and out)
+    flat(150, 110, 0x5a5d62, 1500, 2620, 0.22);                                      // the parking place
     const cols = [0xd8403a, 0xf2c230, 0x2f8fb3, 0xf4f1ea];
-    [[1280, 2340], [1420, 2400], [1640, 2350], [1790, 2410], [1120, 2400]].forEach(([x, z], i) => {
+    [[851, 2605], [1180, 2590], [720, 2672]].forEach(([x, z], i) => {
       barC([x, 0, z], [x + 4, 62, z], 1.6, mat(0xe9e5da), P, true);
       const top = addMesh(new THREE.ConeGeometry(42, 20, 10), mat(cols[i % 4], { roughness: 0.7 }), x + 4, 66, z, P); top.rotation.z = 0.08;
       addMesh(new THREE.BoxGeometry(26, 1, 52), mat(cols[(i + 2) % 4]), x + 26, 0.8, z + 10, P, false);
       round(x, z, 6);
     });
     // the lifeguard's chair
-    for (const sx of [-16, 16]) for (const sz of [-16, 16]) barC([1560 + sx * 1.3, 0, 2380 + sz * 1.3], [1560 + sx, 70, 2380 + sz], 2, mat(0xf4f1ea), P, true);
-    addMesh(new RoundedBoxGeometry(40, 4, 40, 1, 1), mat(0xf4f1ea), 1560, 70, 2380, P);
-    addMesh(new RoundedBoxGeometry(40, 30, 4, 1, 1), mat(0xd8403a), 1560, 86, 2362, P);
-    block(1536, 2356, 48, 48);
+    for (const sx of [-16, 16]) for (const sz of [-16, 16]) barC([1300 + sx * 1.3, 0, 2628 + sz * 1.3], [1300 + sx, 70, 2628 + sz], 2, mat(0xf4f1ea), P, true);
+    addMesh(new RoundedBoxGeometry(40, 4, 40, 1, 1), mat(0xf4f1ea), 1300, 70, 2628, P);
+    addMesh(new RoundedBoxGeometry(40, 30, 4, 1, 1), mat(0xd8403a), 1300, 86, 2610, P);
+    block(1276, 2604, 48, 48);
+    round(cx, cz, sea);                                                              // no driving into the sea
   }
 
   // ---- the farm at the east end of Main Street (Bale Out) ----
@@ -706,11 +715,11 @@ function buildTown() {
   // trees round the edges of town, so it does not end in an empty field
   for (let k = 0; k < 26; k++) {
     const a = k / 26 * Math.PI * 2, x = TW.w / 2 + Math.cos(a) * (TW.w / 2 + 160 + rnd() * 200), z = Math.min(2150, 1100 + Math.sin(a) * (1300 + rnd() * 200));
-    if (z > 2150 || TW_ROADS.some(r => x > r.x - 60 && x < r.x + r.w + 60 && z > r.z - 60 && z < r.z + r.h + 60)) continue;
+    if (z > 2150 || (x > 1600 && z > 1300) || TW_ROADS.some(r => x > r.x - 60 && x < r.x + r.w + 60 && z > r.z - 60 && z < r.z + r.h + 60)) continue;
     buildTree(x, z, 30 + rnd() * 16, rnd, false, P);
   }
 
-  if (!W3_ONLY) buildLots(P, own, flat, block);
+  if (!W3_ONLY) buildLots(P, own, flat, block, round);
   twDress(P, flat, round, signs);
   twPark(P, flat, round, tree);
 
@@ -781,7 +790,7 @@ function twPark(P, flat, round, tree) {
 // ---- life in the town: neighbors out for a walk and birds going over (looks only, nothing to bump into) ----
 const TW_WALKS = [           // a stretch of pavement each: from, to
   [460, 1224, 790, 1224], [1010, 1376, 1400, 1376], [1600, 1224, 1990, 1224], [2200, 1376, 2700, 1376],
-  [1010, 524, 1400, 524], [1700, 1690, 2350, 1690], [2500, 1840, 3100, 1840], [1424, 1420, 1424, 1660]
+  [1010, 524, 1400, 524], [1900, 2040, 2650, 2040], [3000, 2190, 3700, 2190], [1424, 1420, 1424, 1660]
 ];
 function twPerson(shirt, legs, hair, small) {
   const g = new THREE.Group(), body = new THREE.Group(), skin = mat(0xe0a982, { roughness: 0.8 }), sh = mat(shirt, { roughness: 0.85 }), lg = mat(legs, { roughness: 0.9 });
@@ -852,7 +861,7 @@ function twLife(dt) {
     d.g.position.set(x, 1.4 + Math.sin(clock * 3 + d.a * 9) * 0.5, z);
     d.g.rotation.y = Math.atan2(-Math.cos(d.a) * P2.rz * d.way, -Math.sin(d.a) * P2.rx * d.way);
   }
-  if (TW.foam) TW.foam.position.z = 2506 + Math.sin(performance.now() / 1100) * 9;
+  if (TW.foam) { const f = 1 + Math.sin(performance.now() / 1100) * 0.012; TW.foam.scale.set(f, 1, f); }
   // somewhere a bird sings, now and then
   TW.chirp = (TW.chirp || 4) - dt;
   if (TW.chirp <= 0 && !document.hidden) { TW.chirp = 5 + Math.random() * 9; if (SFX.amb.birds) SFX.chirp(0.018, Math.random() * 1.6 - 0.8); }
@@ -953,37 +962,19 @@ function twDress(P, flat, round, signs) {
   }
 }
 // one customer's front garden: a driveway to the garage, bushes and flowers under the windows
-function twGarden(P, l, hz, d, w, k) {
-  const h = l.yard.house, look = l.yard.look, out = l.n ? 1 : -1, front = l.n ? hz + d : hz, road = l.n ? 1700 : 1830;
-  const garage = look.garage !== undefined ? look.garage : look.garages ? (look.garages[0][0] + look.garages[look.garages.length - 1][0]) / 2 : null;
-  const concrete = mat(0xbdb9ae, { roughness: 1 }), len = Math.abs(road - front);
-  const drive = (x, wide) => { const p = new THREE.PlaneGeometry(wide, len); p.rotateX(-Math.PI / 2); const m = new THREE.Mesh(p, concrete); m.position.set(x, 0.18, (road + front) / 2); m.receiveShadow = true; P.add(m); };
-  const gx = garage === null ? null : l.x + out * (garage - h.w / 2) * k;
-  if (gx !== null) drive(gx, look.garages ? 76 : 46);
-  if (look.door !== undefined) drive(l.x + out * (look.door - h.w / 2) * k, 18);
-  const green = mat(0x3f7a2c, { roughness: 1 }), light = mat(0x5c9a3c, { roughness: 1 }), blooms = [0xe2574c, 0xf2c230, 0xf4f1ea, 0xb06ad8].map(c => mat(c));
-  const rnd = seeded(Math.round(l.x));
-  for (let x = l.x - w / 2 + 8; x < l.x + w / 2; x += 17) {
-    if (gx !== null && Math.abs(x - gx) < (look.garages ? 46 : 32)) continue;
-    if (look.door !== undefined && Math.abs(x - (l.x + out * (look.door - h.w / 2) * k)) < 17) continue;
-    const r = 7 + rnd() * 3.5;
-    addMesh(new THREE.IcosahedronGeometry(r, 1), rnd() < 0.5 ? green : light, x, r * 0.7, front + out * 10, P);
-    if (rnd() < 0.6) addMesh(new THREE.IcosahedronGeometry(2.8, 0), blooms[Math.floor(rnd() * 4)], x + rnd() * 6 - 3, r * 1.5, front + out * 14, P);
-  }
-}
 
 // ---------------------------------------------------------------------
 //  DRIVING ROUND THE TOWN
 // ---------------------------------------------------------------------
 // a heavy pickup: it gathers speed, rolls on when you lift off, and needs room to stop
 const TRUCK = { speed: 330, reverse: 80, pull: 185, brake: 330, coast: 55, lock: 0.64, wheelbase: 92, axle: 42, grass: 0.6, r: 27, half: 40 };     // r: the two circles (front, back) that stand for the truck
-const truckSpotHits = (x, z, r) => x < 40 || x > TW.w - 40 || z < 40 || z > 2470
+const truckSpotHits = (x, z, r) => x < 40 || x > TW.w - 40 || z < 40 || z > TW.h - 60
   || TW.blocks.some(b => circleHitsRect(x, z, r, b)) || TW.rounds.some(t => (x - t.x) ** 2 + (z - t.y) ** 2 < (t.r + r) ** 2);
 function truckHits(x, z, rot) {
   const c = Math.cos(rot), s = Math.sin(rot);
   for (const k of [-1, 1]) {
     const px = x + c * TRUCK.half * k, pz = z + s * TRUCK.half * k;
-    if (px < 60 || px > TW.w - 60 || pz < 60 || pz > 2470) return true;
+    if (px < 60 || px > TW.w - 60 || pz < 60 || pz > TW.h - 60) return true;
     for (const b of TW.blocks) if (circleHitsRect(px, pz, TRUCK.r, b)) return true;
     for (const t of TW.rounds) if ((px - t.x) ** 2 + (pz - t.y) ** 2 < (t.r + TRUCK.r) ** 2) return true;
   }
@@ -1144,7 +1135,8 @@ function townCamera(dt, snap) {
 function townMini() {
   const c = $('twMini'), g = c.getContext('2d'), k = c.width / TW.w;
   g.fillStyle = '#8fb36a'; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = '#e6d3a1'; g.fillRect(0, 2200 * k, c.width, 300 * k); g.fillStyle = '#4f9cc0'; g.fillRect(0, 2500 * k, c.width, c.height);
+  for (const [r, col] of [[COVE.sand, '#e6d3a1'], [COVE.sea, '#4f9cc0']]) { g.fillStyle = col; g.beginPath(); g.arc(COVE.x * k, COVE.z * k, r * k, 0, 6.3); g.fill(); }
+  if (typeof LOTS !== 'undefined') { g.fillStyle = '#7fa85a'; for (const l of LOTS) g.fillRect(l.x * k, l.z * k, l.w * k, l.h * k); }
   if (TW.pond) { g.fillStyle = '#4f9cc0'; g.beginPath(); g.ellipse(TW.pond.cx * k, TW.pond.cz * k, TW.pond.rx * k, TW.pond.rz * k, 0, 0, 6.3); g.fill(); }
   g.fillStyle = '#f4f1e6'; for (const r of TW_ROADS) g.fillRect(r.x * k, r.z * k, r.w * k, r.h * k);
   for (const s of TW_SITES) {
