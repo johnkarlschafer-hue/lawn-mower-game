@@ -162,7 +162,7 @@
     #results .btns.main button.big { font-size: 21px; padding: 9px 14px; } }
   @media (pointer: coarse) and (max-height: 500px) {
     #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -40px 0; padding: 6px 12px 8px; }
-    #results .btns.main button { font-size: 15px; padding: 6px 12px; margin: 0; }
+    #results .btns.main button, #results .btns.main button.big { font-size: 15px; padding: 6px 12px; margin: 0; }
   }
   body.firstCut #results { animation: cardLate .3s .8s ease-out backwards; }
   @keyframes cardLate { from { visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.85); } }
@@ -355,6 +355,7 @@
   #hub .row .sub2 { color: var(--pencil); font-size: 15px; }
   #hub .row button { font-size: 16px; padding: 3px 11px; }
   #hub .row img.pic { background: radial-gradient(ellipse at 50% 70%, rgba(255,255,255,0.7), rgba(255,255,255,0) 70%); }
+  @media (max-width: 500px) { #hub .row:has([data-practice]) .info { flex-basis: 100%; } }   /* the two buttons stay side by side */
   #hub button:disabled { background: #ece5d2; color: #a39c8c; border-color: #b9b19e; box-shadow: none; }
   #hub .warn, .card .warn { color: var(--red); } #hub .good, .card .good { color: var(--green); }
   #hub .note { background: rgba(255, 214, 102, 0.3); border-left: 4px solid #c9a227; border-radius: 3px; font-size: 16px; }
@@ -4790,14 +4791,14 @@ function spawnPet(force) {
   clearPets();
   if (YARD.pets) {                                     // a yard with several animals: they're always out
     for (const [kind, name] of YARD.pets) addPet(kind, name);
-    if (pets.length) setTimeout(() => pets.length && pop(pets[0].x, pets[0].y, txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
+    if (pets.length) setTimeout(() => pets.length && !G.finished && pop(pets[0].x, pets[0].y, txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
     return;
   }
   const info = YARD.pet;
   const kind = force || (info && Math.random() < PETS.chance ? info.kind : null);
   if (!kind) return;
   const p = addPet(kind, force ? (kind === 'dog' ? 'Buddy' : 'Whiskers') : info.name);
-  if (p) setTimeout(() => pets.includes(p) && pop(p.x, p.y, txt`${p.name} the ${kind} is out on the lawn — mow around!`, '#ffe9a3', 18), 600);
+  if (p) setTimeout(() => pets.includes(p) && !G.finished && pop(p.x, p.y, txt`${p.name} the ${kind} is out on the lawn — mow around!`, '#ffe9a3', 18), 600);
 }
 // the pet walks or runs to a new spot (away from you, if it got startled)
 function petGo(pet, run) {
@@ -7454,6 +7455,9 @@ function note(text, color) {
   el.t = setTimeout(() => noteOut(el), el.ms);
 }
 function noteOut(el) { el.classList.add('out'); setTimeout(() => el.remove(), 400); }
+// money as people write it: 12 for twelve dollars, 3.40 with cents
+function dollars(v) { return v.toFixed(2).replace('.00', ''); }
+
 function pop(x, y, text, color = '#ffffff', size = 19) {
   if (String(text).trim().split(/\s+/).length >= 4) return note(text, color);
   const v = new THREE.Vector3(x, 95, y).project(camera);
@@ -7485,7 +7489,7 @@ function showIntro() {
   el.innerHTML = txt`
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
-      ? txt`Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
+      ? txt`Day ${career.day} · paid job · up to $${dollars(jobPay(YARD))}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
       : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : RUN.secret ? (YARD.snow ? txt`A secret yard · clear the snow, Santa!` : txt`A secret yard · rainbow grass`) : RUN.testHills ? txt`Hills test yard · try going up, down and across` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
     ${RUN.testDrive ? `<p style="margin:8px 0 0">${txt`You have ${TEST_SECS} seconds. Cut as much grass as you can, then compare it with your own mower.`}</p>`
     : `<p class="small sub" style="color:#c9dcbf;margin:6px 0 0">${txt`Finish the lawn fast for a medal:`}</p>
@@ -7626,7 +7630,7 @@ function finish(reason) {
       const fee = h.plan === 'share' ? Math.round(total * CREW.share * part * 100) / 100 : 0;
       career.money -= fee; h.cost += fee; career.wk.earned -= fee; career.sum.earned -= fee;
       if (!did) bizLines.push(txt`${hd.name} didn't get to trim anything this time, so there's no charge.`);
-      else bizLines.push(fee ? txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (you paid them $${fee.toFixed(2)}).`
+      else bizLines.push(fee ? txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (you paid them $${dollars(fee)}).`
                         : txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (part of their daily wage).`);
       if (G.crew && G.crew.tidy) bizLines.push(txt`…and tidied ${G.crew.tidy} awkward spots by the fence, beds and trees, for free.`);
     }
@@ -7650,7 +7654,7 @@ function finish(reason) {
   }
 
   const pct = (v) => (v * 100).toFixed(1) + '%';
-  const money = (v) => '$' + v.toFixed(2);
+  const money = (v) => '$' + dollars(v);
   const lines = [
     txt`Time: ${t.toFixed(1)}s &nbsp;·&nbsp; Cut: ${pct(cut)} &nbsp;·&nbsp; Skipped: ${pct(1 - cut)}`,
     txt`Clean stripes: ${G.cleanStripes} &nbsp;·&nbsp; Best combo: ×${G.bestCombo}`,
@@ -8048,7 +8052,7 @@ function testDriveCard(cut) {
     <p>${txt`You cut ${pct(cut)} of the test lawn in ${TEST_SECS} seconds.`}${before && cut <= before ? ' ' + txt`(Your best with it: ${pct(before)}.)` : ''}</p>
     <p>${cmp}</p>
     <p class="small">${GOOD_FOR[mw.id] || mw.like} ${HILL_NOTE[mw.type] || ''}</p>
-    <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${career.money.toFixed(2)}`}</p>
+    <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${dollars(career.money)}`}</p>
     <div class="btns">
       ${owned || !afford ? '' : `<button id="tdBuy">${txt`Buy · $${mw.price}`}</button>`}
       <button id="tdAgain">${txt`Try again`}</button>
@@ -8240,7 +8244,7 @@ function runHelperJob(hid, yid) {
   }
   h.poor = h.poor || {};
   if (poor) h.poor[yid] = { got: pay + tip, max: maxPay, gas: ranOut }; else delete h.poor[yid];
-  if (poor) (career.notes = career.notes || []).push(txt`<span class="warn"><b>${hd.name} had a bad day at ${y.name}'s:</b> only $${(pay + tip).toFixed(2)} of a possible $${maxPay.toFixed(2)}.</span> ${ranOut ? txt`Fill up your gas can first.` : txt`Teach ${hd.name} that yard again.`}`);
+  if (poor) (career.notes = career.notes || []).push(txt`<span class="warn"><b>${hd.name} had a bad day at ${y.name}'s:</b> only $${dollars((pay + tip))} of a possible $${dollars(maxPay)}.</span> ${ranOut ? txt`Fill up your gas can first.` : txt`Teach ${hd.name} that yard again.`}`);
   saveCareer();
   lastHelperRun = { hid, yid, path: path.map(([x, y]) => [Math.round(x), Math.round(y)]), mower: mw.id,
     report: { hd, y, cut, pay, tip, share, plan: h.plan, notes, repChange, err, jobs: h.jobs[yid], mower: mw, maxPay, poor, fixes } };
@@ -8250,7 +8254,7 @@ function showHelperReport(r) {
   G.inHub = true;
   document.body.classList.add('inhub');
   $('hub').classList.add('hidden');
-  const money = (v) => '$' + v.toFixed(2), pct = (r.cut * 100).toFixed(1);
+  const money = (v) => '$' + dollars(v), pct = (r.cut * 100).toFixed(1);
   const grade = r.cut >= BIZ.fullPayCut ? txt`Great job!` : r.cut >= BIZ.okPayCut ? txt`Not bad (85% pay)` : txt`Needs more practice (half pay)`;
   const el = $('results');
   el.innerHTML = txt`
@@ -8372,7 +8376,7 @@ function weekBox(c, notes) {
 }
 // the end of a summer: a summary, then the next summer
 function summerOverCard() {
-  const c = career, s = c.sum, money = v => '$' + v.toFixed(2);
+  const c = career, s = c.sum, money = (v) => '$' + dollars(v);
   const el = $('hub');
   el.innerHTML = `<h1>${txt`Your "summery"`} <span style="font-family:'Gochi Hand',cursive">;)</span></h1>
     <h2 style="text-align:center;margin-top:0">${txt`Summer ${c.summer} is over!`}</h2>
@@ -8517,7 +8521,7 @@ function showHub() {
 
   const c = career, mw = currentMower(), wet = c.weather === 'rain';
   const left = BIZ.jobsPerDay - c.slot;
-  const money = (v) => '$' + v.toFixed(2);
+  const money = (v) => '$' + dollars(v);
   // helpers work on top of your own jobs: each can do HELP.jobsPerDay yards a day that they've learned and that are ready
   const helperLeft = (hd) => Math.max(0, HELP.jobsPerDay - (c.helpers[hd.id].today || 0));
   let helperCan = 0;
@@ -8580,7 +8584,7 @@ function showHub() {
         helperInfo += txt` · ${hd.name} knows this yard (${h.jobs[y.id] || 0} jobs)`;
         if (free && lowGas) helperInfo += ` · <span class="warn">${txt`${hd.name} needs about ${gasNeed.toFixed(1)} L of gas here — fill up your gas can first`}</span>`;
         const bad = h.poor && h.poor[y.id];
-        if (bad) helperInfo += ` · <span class="warn">${txt`${hd.name}'s last job here only brought in $${bad.got.toFixed(2)} of $${bad.max.toFixed(2)}`} — ${bad.gas ? txt`fill up the gas can` : txt`teach this yard again`}</span>`;
+        if (bad) helperInfo += ` · <span class="warn">${txt`${hd.name}'s last job here only brought in $${dollars(bad.got)} of $${dollars(bad.max)}`} — ${bad.gas ? txt`fill up the gas can` : txt`teach this yard again`}</span>`;
       } else {
         helperBtns += txt`<button class="quiet" data-teach="${hd.id}|${y.id}" ${can ? '' : 'disabled'} title="Mow it with ${hd.name}'s mower while they watch">Teach ${hd.name} ${n}/${HELP.lessonsNeeded}</button>`;
       }
