@@ -3221,6 +3221,8 @@ function mulchLeaves(i) {
 // for each yard, because yards come in different sizes.
 const hoodGroup = new THREE.Group();
 scene.add(hoodGroup);
+// the houses across the street: where they stand (x, y = the corner nearest the street and furthest left)
+const acrossHouses = (W, H) => [{ x: -330, w: 220 }, { x: W * 0.3 - 95, w: 190 }, { x: W * 0.8 - 85, w: 170 }, { x: W + 130, w: 230 }].map(q => ({ ...q, y: H + 262, h: 140 }));
 function buildHood() {
   const W = YARD_W, H = YARD_H, P = hoodGroup;
   // trees outside the fence: spread along the sides and the back, wherever the yard ends
@@ -3234,6 +3236,7 @@ function buildHood() {
     const a = k / 18 * Math.PI * 2 + rnd() * 0.2, d = 1.05 + rnd() * 0.35;
     const x = W / 2 + Math.cos(a) * (W / 2 + 420) * d, z = H / 2 + Math.sin(a) * (H / 2 + 380) * d;
     if (z > H && z < H + 170) continue;   // not on the street
+    if (acrossHouses(W, H).some(q => x > q.x - 50 && x < q.x + q.w + 50 && z > q.y - 90 && z < q.y + q.h + 50)) continue;
     spots.push([x, z, 34 + rnd() * 18]);
   }
   for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, P);   // (winter: snowy pines)
@@ -3248,9 +3251,12 @@ function buildHood() {
     for (let i = 0; i < 1400; i++) { ctx.fillStyle = rnd.pick(['#c0bcb2', '#d8d4ca', '#b8b4aa']); ctx.fillRect(rnd() * 128, rnd() * 128, 1.2, 1.2); }
     ctx.fillStyle = 'rgba(80,76,70,0.55)'; ctx.fillRect(0, 0, 2, 128);
     const t = texFrom(c, [6000 / 34, 1]);
-    addMesh(new RoundedBoxGeometry(6000, 2, 34, 2, 0.8), mat(0xffffff, { map: t, roughness: 0.9 }), W / 2, -0.5, H + 21, P, false).receiveShadow = true;   // (a little lower than the driveway, so they don't flicker where they cross)
+    const slabs = mat(0xffffff, { map: t, roughness: 0.9 });
+    addMesh(new RoundedBoxGeometry(6000, 2, 34, 2, 0.8), slabs, W / 2, -0.5, H + 173, P, false).receiveShadow = true;      // the far side of the street
+    addMesh(new RoundedBoxGeometry(6000, 2, 34, 2, 0.8), slabs, W / 2, -0.5, H + 21, P, false).receiveShadow = true;   // (a little lower than the driveway, so they don't flicker where they cross)
   }
   addMesh(new RoundedBoxGeometry(6000, 5, 6, 2, 2), mat(0xb5b1a7, { roughness: 0.9 }), W / 2, 1.5, H + 40, P, false).receiveShadow = true;   // curb
+  addMesh(new RoundedBoxGeometry(6000, 5, 6, 2, 2), mat(0xb5b1a7, { roughness: 0.9 }), W / 2, 1.5, H + 154, P, false).receiveShadow = true;
   // the street: old asphalt with little stones, a few sealed cracks, and paler tracks where the cars drive
   {
     const c = canvas2d(512, 128), ctx = c.getContext('2d'), rnd = seeded(23);
@@ -3268,6 +3274,15 @@ function buildHood() {
   const pk = (YARD.seed ?? 3) + (YARD.id || '').length, [wallW, roofW] = PAINT[pk % 6], [wallE, roofE] = PAINT[(pk + 1 + (pk >> 1) % 5) % 6];
   fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: wallW, roof: roofW, windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
   fadeables.push(buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: wallE, roof: roofE, windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] }));
+  // across the street: four more houses that look back at yours, each with its driveway
+  acrossHouses(W, H).forEach((q, i) => {
+    const [wall, roof] = PAINT[(pk + 2 + i * (pk % 2 ? 1 : 5)) % 6], g0 = i % 2 ? 50 : q.w - 50, d0 = i % 2 ? q.w - 45 : 45;
+    const f = buildHouse(q, { parent: P, wall, roof, garage: g0, door: d0, windows: [[q.w / 2 + (i % 2 ? 8 : -8), 's']], doorColor: [0x8a2f2a, 0x2f5d8a, 0x3f5a3c, 0x5a3a24][(pk + i) % 4] });
+    f.group.rotation.y = Math.PI; f.group.position.set(2 * q.x + q.w, 0, 2 * q.y + q.h);      // (built facing you, then turned round)
+    f.group.updateMatrixWorld(true); f.box.setFromObject(f.group);
+    fadeables.push(f);
+    flat(62, q.y - H - 190, 0xbdb8ad, q.x + q.w - g0, 0.4, (q.y + H + 190) / 2);
+  });
   // the sun's shadows have to cover the whole yard
   const k = Math.max(W / 640, H / 448);
   sun.position.set(W / 2, 0, H / 2).addScaledVector(SUN_DIR, 1000 * k);
