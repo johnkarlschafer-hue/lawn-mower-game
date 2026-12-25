@@ -505,6 +505,8 @@ window.GR_LANG.es = {
   "⟲ Level": "⟲ Nivelar",
   "Trimmer": "Desbrozadora",
   "⇄ Push mower": "⇄ Empuje",
+  "Tip: sideways gives you a wider view": "Truco: en horizontal se ve más",
+  "…but you can mow like this too": "…pero así también puedes cortar",
   "drag left / right to steer": "arrastra a izquierda / derecha para girar",
   "REV": "REV",
   "GO": "GO",
