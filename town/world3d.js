@@ -165,6 +165,25 @@ function twSoundBtn() { $('twSound').innerHTML = SFX.on ? ic('sound') : ic('mute
 // ---------------------------------------------------------------------
 // glue the town's thousands of small pieces (shutters, posts, steps) into a few big ones per block, so a phone can draw it.
 // Plain painted pieces keep their color in their corners; anything with a picture on it is only glued to its own kind.
+// Grass Routes' parts are made to be seen from a few steps away. From the truck, a fence rail or a rounded corner
+// needs far fewer triangles, so the town swaps in lighter shapes before gluing (the yards themselves are not touched).
+const twLight = new Map();
+function twSlim(o) {
+  const g = o.geometry, p = g.parameters;
+  if (!p || g.attributes.color) return;
+  let light = twLight.get(g);
+  if (light === undefined) {
+    light = null;
+    if (g.type === 'CapsuleGeometry' && p.radius <= 2.5) light = new THREE.CapsuleGeometry(p.radius, p.length ?? p.height, 1, 6);
+    else if (g.type === 'BoxGeometry' && p.width === 1 && p.height === 1 && p.widthSegments === 5) {       // a rounded box, two steps per corner
+      g.computeBoundingBox();
+      const s = g.boundingBox.getSize(new THREE.Vector3()), c = g.boundingBox.getCenter(new THREE.Vector3());
+      light = new RoundedBoxGeometry(s.x, s.y, s.z, 1, Math.min(2, Math.min(s.x, s.y, s.z) * 0.25)).translate(c.x, c.y, c.z);
+    }
+    twLight.set(g, light);
+  }
+  if (light) o.geometry = light;
+}
 function twGlue(root, cellSize = 900) {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert(), lots = new Map(), c = new THREE.Vector3(), m4 = new THREE.Matrix4();
@@ -172,11 +191,13 @@ function twGlue(root, cellSize = 900) {
     const m = o.material;
     if (!o.isMesh || o.isInstancedMesh || o.userData.live || !m || Array.isArray(m) || m.transparent || !o.visible) return;
     for (let a = o.parent; a && a !== root; a = a.parent) if (a.userData.live || !a.visible) return;
-    const g = o.geometry; if (!g || !g.attributes.position) return;
+    if (!o.geometry || !o.geometry.attributes.position) return;
+    twSlim(o);
+    const g = o.geometry;
     if (!g.boundingSphere) g.computeBoundingSphere();
     c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
     const std = m.type === 'MeshStandardMaterial' && !m.normalMap && !m.emissiveMap, plain = std && !m.map && !m.vertexColors;
-    const same = [m.roughness, m.metalness, m.side, m.envMapIntensity, m.alphaTest, std ? m.emissive.getHex() : 0].join('|');
+    const same = [m.roughness, m.metalness, m.side, m.envMapIntensity, m.alphaTest, std ? m.emissive.getHex() : 0, m.polygonOffset ? m.polygonOffsetFactor : 0].join('|');
     // (pieces with the same picture and paint, such as every tree's bark, are glued too; so are pieces that already carry their colors)
     const kind = plain ? 'p|' + same : std && g.attributes.uv && m.map && !m.vertexColors ? 'm|' + m.map.uuid + '|' + m.color.getHex() + '|' + same
       : std && m.vertexColors && !m.map && g.attributes.color ? 'v|' + m.color.getHex() + '|' + same : m.uuid;
@@ -359,10 +380,10 @@ function twBlob(wide, deep) {
     const c = canvas2d(64, 64), g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 8, 32, 32, 32);
     grad.addColorStop(0, 'rgba(0,0,0,0.6)'); grad.addColorStop(0.65, 'rgba(0,0,0,0.42)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-    twBlob.mat = new THREE.MeshBasicMaterial({ map: texFrom(c, [1, 1]), transparent: true, depthWrite: false });
+    twBlob.mat = new THREE.MeshBasicMaterial({ map: texFrom(c, [1, 1]), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -20 });
   }
   const geo = new THREE.PlaneGeometry(wide, deep); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, twBlob.mat); m.position.y = 0.7; m.userData.live = true; return m;
+  const m = new THREE.Mesh(geo, twBlob.mat); m.position.y = 1.4; m.userData.live = true; return m;
 }
 const twNoShadow = (o) => o.traverse(x => { if (x.isMesh) x.castShadow = false; });
 // ---- the trailer behind the pickup: what's on it depends on the job ----
@@ -469,7 +490,10 @@ function buildTown() {
   const rnd = seeded(2026);
   const flat = (w, d, color, x, z, y = 0.2, extra) => {
     const p = new THREE.PlaneGeometry(w, d); p.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(p, typeof color === 'object' ? color : mat(color, extra)); m.position.set(x, y, z); m.receiveShadow = true; P.add(m); return m;
+    const layer = y >= 0.25 ? 3 : y >= 0.15 ? 2 : 1;
+    if (typeof color === 'object') Object.assign(color, { polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -4 * layer });
+    const paintOn = typeof color === 'object' ? color : mat(color, Object.assign({ polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -4 * layer }, extra));
+    const m = new THREE.Mesh(p, paintOn); m.position.set(x, y >= 0.25 ? y + 0.6 : y >= 0.15 ? y + 0.3 : y, z); m.receiveShadow = true; P.add(m); return m;
   };
   const block = (x, z, w, h) => TW.blocks.push({ x, y: z, w, h });
   const round = (x, z, r) => TW.rounds.push({ x, y: z, r });
@@ -655,8 +679,8 @@ function buildTown() {
 
   // ---- every job: a ring painted on the road where you stop, and its name floating above ----
   for (const s of TW_SITES) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(s.lot ? 40 : 58, s.lot ? 47 : 68, 40), new THREE.MeshBasicMaterial({ color: s.locked ? 0xd8dde2 : 0xffe066, transparent: true, opacity: 0.85, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(s.x, 0.6, s.z); ring.userData.live = true; P.add(ring);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(s.lot ? 40 : 58, s.lot ? 47 : 68, 40), new THREE.MeshBasicMaterial({ color: s.locked ? 0xd8dde2 : 0xffe066, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -20, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(s.x, 1.6, s.z); ring.userData.live = true; P.add(ring);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: twSignTex([s.name, s.locked ? txt`when winter comes` : s.go], '#f6eed6', s.col), toneMapped: false, depthWrite: false }));
     sp.scale.set(s.lot ? 150 : 210, s.lot ? 48 : 66, 1); sp.position.set(s.x, 215, s.z + (s.lot ? (s.lot.n ? -90 : 90) : s.z < 700 ? -150 : s.id === 'dough' || s.id === 'tide' ? 130 : s.id === 'weed' ? 0 : -130));
     if (s.id === 'weed') sp.position.x -= 200;
@@ -820,6 +844,7 @@ function enterTown(spot) {
   if (!TW.fog) TW.fog = [scene.fog.near, scene.fog.far];
   skyLook('sun'); scene.fog.color.set(SKY_LOOK.sun.low);             // the town is always a sunny day
   scene.fog.near = 1500; scene.fog.far = 4600;
+  camera.near = 20; camera.updateProjectionMatrix();       // nothing is ever that close here, and road paint stops flickering
   SFX.setProfile('tractor42');
   if (isPhone && ctrl.mode !== 'touch') setMode('touch');
   twSoundBtn();
@@ -842,6 +867,7 @@ function leaveTown() {
   if (TW.group) { TW.group.visible = false; TW.truckG.visible = false; TW.trailer.visible = false; }
   if (TW.skyAt) sky.position.copy(TW.skyAt);
   if (TW.fog) { [scene.fog.near, scene.fog.far] = TW.fog; TW.fog = null; }
+  camera.near = 1; camera.updateProjectionMatrix();
   renderer.shadowMap.autoUpdate = true;
   if (TW.light) { [hemi.intensity, renderer.toneMappingExposure] = TW.light; TW.light = null; }
   if (grassMesh) grassMesh.visible = true; if (outerGrass) outerGrass.visible = true;
