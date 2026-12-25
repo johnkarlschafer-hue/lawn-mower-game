@@ -6479,19 +6479,43 @@ function applyQuality() {
 applyQuality();
 const fpsMeter = { t: 0, frames: 0 };
 function checkSpeed(dt) {
-  if (!qAuto || qLevel >= QUALITY.length - 1) return;
+  if (!qAuto || qLevel >= QUALITY.length - 1 || fpsMeter.busy) return;
   if (dt > 0.5) { fpsMeter.t = 0; fpsMeter.frames = 0; return; }   // the game was paused or in the background, not slow
   fpsMeter.t += dt; fpsMeter.frames++;
   if (fpsMeter.t < 3) return;
   const fps = fpsMeter.frames / fpsMeter.t;
   fpsMeter.t = 0; fpsMeter.frames = 0;
-  if (fps < 45 && qLevel < 2 && sharp < SHARP.length - 1) { perfMark('graphics-lowered'); sharp++; applyQuality(); return; }
-  if (fps < 40) {
+  if (fps < 45 && qLevel < 2 && sharp < SHARP.length - 1) {
     perfMark('graphics-lowered');
-    qLevel++;
-    applyQuality();
-    pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
+    sharp = fps < 28 ? SHARP.length - 1 : sharp + 1;                 // (far too slow: don't take it one small step at a time)
+    applyQuality(); return;
   }
+  if (fps < 40) {
+    fpsMeter.busy = true;
+    shadersFor(qLevel + 1, () => {
+      fpsMeter.busy = false; fpsMeter.t = 0; fpsMeter.frames = 0;
+      if (!qAuto || qLevel >= QUALITY.length - 1) return;              // (picked by hand in the meantime)
+      perfMark('graphics-lowered');
+      qLevel++;
+      applyQuality();
+      if (!isPhone) pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
+    });
+  }
+}
+// Low draws straight to the screen, which needs other shaders than Medium and High. Get them ready in the background
+// before switching: made all at once, they'd freeze the picture for a second in the middle of a job.
+function shadersFor(level, done) {
+  if (QUALITY[level].post === QUALITY[qLevel].post) return done();
+  const old = renderer.getRenderTarget(), until = performance.now() + 5000;
+  try {
+    renderer.setRenderTarget(QUALITY[level].post ? composer.readBuffer : null);
+    renderer.compile(scene, camera);
+  } catch (e) {}
+  renderer.setRenderTarget(old);
+  const wait = () => {
+    if (performance.now() < until && renderer.info.programs.some(p => !p.isReady())) setTimeout(wait, 60); else done();
+  };
+  wait();
 }
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'KeyQ' || e.repeat) return;
