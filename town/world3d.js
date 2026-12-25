@@ -1014,6 +1014,7 @@ function enterTown(spot) {
   buildTown();
   if (TW.mode === 'leaf') leafLeave();
   TW.mode = 'town';
+  document.title = 'Odd Jobs Town';
   RUN = { paid: false, tall: false, payFactor: 1, town: true };
   if (TITLE.on) { TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle'); }
   for (const id of ['hub', 'results', 'intro', 'pauseCard']) $(id).classList.add('hidden');

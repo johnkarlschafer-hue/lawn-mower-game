@@ -36,7 +36,12 @@ OUT = os.path.join(ROOT, 'dist', 'leaf-3d' if LEAF else 'town')
 PHASER_CDN = 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js'
 FONTS_CDN = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800'
              '&family=Gochi+Hand&display=swap">')
-HOOK = "<script>window.__PORTAL = 'town';</script><script src=\"../../town.js\"></script>"
+# older iPhones (iOS 15 and before) have no canvas roundRect, and pages that use it stop working
+OLD_PHONES = ("<script>[window.CanvasRenderingContext2D, window.Path2D].forEach(function (C) { if (!C || C.prototype.roundRect) return;"
+    " C.prototype.roundRect = function (x, y, w, h, r) { var c = [].concat(r || 0), k = function (i) { return Math.max(0, Math.min(c[i % c.length], Math.abs(w) / 2, Math.abs(h) / 2)); };"
+    " this.moveTo(x + k(0), y); this.arcTo(x + w, y, x + w, y + h, k(1)); this.arcTo(x + w, y + h, x, y + h, k(2));"
+    " this.arcTo(x, y + h, x, y, k(3)); this.arcTo(x, y, x + w, y, k(0)); this.closePath(); return this; }; });</script>")
+HOOK = OLD_PHONES + "<script>window.__PORTAL = 'town';</script><script src=\"../../town.js\"></script>"
 
 
 def swap(html, old, new, what):
@@ -62,7 +67,7 @@ def world():
         html = html.replace('<title>', '<title>Leaf Me Alone · ', 1)
     else:
         # a brand-new Grass Routes business starts with the town wallet's money, not its own $15
-        first = "<script>window.__PORTAL = 'town';" + (' window.__COFFEE = false;' if PLAY else '') + "</script>\n"
+        first = OLD_PHONES + "<script>window.__PORTAL = 'town';" + (' window.__COFFEE = false;' if PLAY else '') + "</script>\n"
     html = swap(html, 'function pauseGame() {\n', "function pauseGame() {\n  if (document.body.classList.contains('inleaf')) return leafPause();\n", 'the pause card')
     html = swap(html, 'if (!G.started || G.finished || RUN.watch ||', 'if (!G.started || G.finished || RUN.leaf || RUN.watch ||', 'saving a run')   # (a leaf job is not a lawn to carry on with)
     html = swap(html, '<script src="lang/es.js"></script>', first + '<script src="lang/es.js"></script>\n<script src="lang/town-es.js"></script>', 'the language line')
@@ -73,6 +78,10 @@ def world():
     packed = PB.bundle(html, PB.fetch('three@' + PB.THREE), OUT)
     if not packed: sys.exit('Could not pack the game (esbuild is missing for this computer).')
     packed = re.sub(r'<link rel="manifest"[^>]*>\s*', '', packed)
+    if not LEAF:                                    # its own name in the browser, in a shared link and on a home screen
+        packed = re.sub(r'<title>[^<]*</title>', '<title>Odd Jobs Town</title>\n<meta name="apple-mobile-web-app-title" content="Odd Jobs Town">\n<meta name="apple-mobile-web-app-capable" content="yes">', packed, count=1)
+        packed = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="A little town of odd jobs: drive round in a pickup and play the game behind each door.">', packed, count=1)
+        packed = re.sub(r'<meta property="og:[^>]*>\s*', '', packed)
     if 'cdn.jsdelivr.net' in packed: sys.exit('A jsdelivr link is left in index-3d.html: update tools/portal_build.py.')
     if DEMO:        # (a private Claude demo page wants a short description of itself)
         packed = packed.replace('</title>', '</title>\n<meta name="claude:search" content="Odd Jobs Town is a small 3D town you drive around in a pickup truck. Each sign is an odd job that opens a game: mowing lawns, raking leaves, cleaning windows, baking, weeding, beach treasure and hauling hay. All jobs pay into one wallet with one tool shop. It looks like a sunny toy neighborhood with paper menus.">', 1)
