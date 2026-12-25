@@ -602,6 +602,12 @@
   #revBtn { right: calc(140px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
   body.touch #miniWrap { left: calc(8px + env(safe-area-inset-left)); }
   @media (max-height: 520px) { #revBtn { right: calc(120px + env(safe-area-inset-right)); } }
+  /* the title: on a wide screen the menu stands on the left, beside the lawn */
+  @keyframes popinLeft { from { transform: translate(0, -50%) scale(0.92); opacity: 0; } }
+  @media (min-aspect-ratio: 3/2) { #title { left: calc(22px + env(safe-area-inset-left)); transform: translate(0, -50%); animation-name: popinLeft; } }
+  #title .menu button[data-feedback] { grid-column: 1 / -1; justify-self: center; }
+  /* a narrow phone held upright: at the gate the trimmer button needs the clock's place for a moment */
+  @media (max-width: 460px) { body:has(#toolBtn:not(.hidden)) #timer { display: none; } }
   /* very short screens (a phone on its side with the browser's bars showing): a smaller map, so it doesn't cover the steering pad */
   @media (max-height: 360px) { body.touch #miniWrap { width: 15vw; min-width: 96px; } }
 </style>
@@ -6567,6 +6573,18 @@ function portalTick() {
   try { on ? window.CrazyGames.SDK.game.gameplayStart() : window.CrazyGames.SDK.game.gameplayStop(); } catch (e) {}
 }
 
+// Phones rarely show every picture for the same time: a 16 ms one can follow a 33 ms one, and moving by exactly those
+// steps looks jerky. This evens the steps out, and pays any difference back bit by bit, so the clock stays honest.
+const STEP = { even: 1 / 60, owed: 0 };
+function evenStep(gap) {
+  const raw = Math.min(0.05, gap);
+  if (gap > 0.2) { STEP.even = 1 / 60; STEP.owed = 0; return raw; }        // (the game was away for a moment: start afresh)
+  STEP.even += (raw - STEP.even) * 0.2;
+  STEP.owed += raw - STEP.even;
+  const back = clamp(STEP.owed * 0.1, -STEP.even * 0.25, STEP.even * 0.25);
+  STEP.owed -= back;
+  return STEP.even + back;
+}
 function frame(now) {
   portalTick();
   pollPad(Math.min(0.1, (now - (frame.padT || now)) / 1000)); frame.padT = now;
@@ -6577,8 +6595,9 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  const dt = Math.min(0.05, (now - lastT) / 1000);
-  const gap = (now - lastT) / 1000, t0 = performance.now();
+  // the clipboard covers nearly the whole screen: 12 pictures a second behind it is plenty, and the phone stays cooler
+  if (G.inHub && !TITLE.on && now - lastT < 80) { frame.prev = now; requestAnimationFrame(frame); return; }
+  const gap = (now - lastT) / 1000, dt = evenStep(gap), t0 = performance.now();
   lastT = now;
   timeU.value = sky.material.uniforms.time.value = now / 1000;
   checkSpeed((now - (frame.prev || now)) / 1000); frame.prev = now;
@@ -6592,7 +6611,7 @@ function frame(now) {
   updateRain(dt);
   updateWinter(dt);
   updateCamera(dt, false);
-  if (TITLE.on) titleCamera(dt);
+  if (TITLE.on) titleCamera(dt); else plainView();
   thinGrass();
   updateFading(dt);
   updateTiltDbg();
@@ -8974,9 +8993,32 @@ function playFromTitle() {
 // the slow circle around the yard behind the title screen
 function titleCamera(dt) {
   TITLE.t += dt;
-  const a = TITLE.t * 0.045 + 1.1, R = Math.max(YARD_W, YARD_H) * 0.78;
-  camera.position.set(YARD_W / 2 + Math.cos(a) * R, 190, YARD_H / 2 + Math.sin(a) * R);
-  camera.lookAt(YARD_W / 2, 10, YARD_H / 2 - 40);
+  // swing slowly to and fro in front of the house, looking at the kid and the fresh stripes
+  const a = 1.2 + Math.sin(TITLE.t * 0.11 + 0.4) * 0.5, R = 250 + YARD_W * 0.24, cx = YARD_W * 0.52, cz = YARD_H * 0.5, up = hAt(cx, cz);
+  camera.position.set(cx + Math.cos(a) * R, 128 + up, cz + Math.sin(a) * R);
+  camera.lookAt(cx, 26 + up, cz - 40);
+  // on a wide screen the menu stands on the left, so slide the picture over to the right
+  const w = window.innerWidth, h = window.innerHeight, off = TITLE_WIDE.matches ? -Math.round(w * 0.2) : 0, v = camera.view;
+  if (!off) plainView();
+  else if (!v || !v.enabled || v.offsetX !== off || v.fullWidth !== w || v.fullHeight !== h) camera.setViewOffset(w, h, off, 0, w, h);
+}
+const TITLE_WIDE = window.matchMedia('(min-aspect-ratio: 3/2)');
+function plainView() { if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
+// the picture behind the title: a half-mowed lawn with fresh stripes, and the kid at the end of one (starting any job wipes it clean)
+function dressTitle() {
+  if (YARD.snow || YARD.rainbow) return;
+  const R = MOWER.deckRadius, step = R * 1.8, last = YARD_H * 0.4;
+  let k = 0, y = YARD_H - R - 6;
+  for (; y > last; y -= step, k++)
+    for (let x = R + 6; x < YARD_W - R - 6; x += 3) if (!obstacleHit(x, y, R * 0.8) && !inRect(x, y, YARD.driveway)) stampMask(x, y, k % 2 === 0, false);
+  // the kid: on the last stripe, at the first free spot right of the middle
+  y += step;
+  for (let x = YARD_W * 0.56; x < YARD_W - 60; x += 8) {
+    if (obstacleHit(x, y, 34) || inRect(x - 40, y, YARD.driveway)) continue;
+    G.mower = { x, y, rot: k % 2 ? 0 : Math.PI };
+    placeModel(mowerMesh, x, y, G.mower.rot);
+    break;
+  }
 }
 
 // =====================================================================
@@ -9744,7 +9786,7 @@ G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
 TITLE.welcome = checkVisit();
 trackReturn();
-if (FIRST_VISIT) firstStraightIn(); else showTitle('main');
+if (FIRST_VISIT) firstStraightIn(); else { dressTitle(); showTitle('main'); }
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
 track('lang-' + LANG);
 updateFsBtn();
