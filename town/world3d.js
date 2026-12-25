@@ -1197,6 +1197,7 @@ function twOpenSite(s) {
 }
 // Grass Routes is this very page: leave the town and open its clipboard (or its first lawn, for a new player)
 function twGrass() {
+  twTried('grass');
   leaveTown();
   SFX.init();
   yardsChanged = true;
@@ -1206,6 +1207,7 @@ function twGrass() {
 }
 // a 2D game: it opens in a frame over the town, with its own "Town" tab to come back
 function twFrame(s) {
+  twTried(s.id);
   const f = document.createElement('iframe');
   f.src = `games/${s.frame}/index.html`; f.allow = 'fullscreen; autoplay; gamepad'; f.title = s.name;
   $('twFrame').appendChild(f);
@@ -1481,6 +1483,7 @@ function leafYard(def) {
 }
 
 function leafStart(id) {
+  if (!W3_ONLY) twTried('leaf');
   const def = LEAF_YARDS.find(d => d.id === id) || LEAF_YARDS[0], c = leafCareer();
   LF.air = false;
   LF.def = def; LF.tool = c.owned.includes('blower') && c.tool === 'blower' ? 'blower' : 'rake';
@@ -1781,10 +1784,11 @@ else if (G.inHub) {
   enterTown();
   const hello = W3_first && !twJson('town_welcomed');     // once, not on every visit until the first lawn is mown
   if (hello) try { localStorage.setItem('town_welcomed', '1'); } catch (e) {}
-  if (hello) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a game of its own. Your neighbors live on Orchard Road. Drive there in Dad's pickup, or go straight from the Jobs list.`}</p>
+  if (hello) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a little game of its own. New here? Start by mowing Grandpa's lawn.`}</p>
     <p>${isPhone ? txt`Hold GO and drag the pad to steer. REV backs up.` : txt`Arrow keys or WASD to drive. Enter opens the job you are parked at.`}</p>
-    <div class="btns"><button class="big" data-ok>${txt`Let's go`} ▶</button><button data-jobs>${txt`Show me the jobs`}</button></div>`);
+    <div class="btns"><button class="big" data-first>${txt`Mow Grandpa's lawn`} ▶</button><button data-ok>${txt`Drive around`}</button><button data-jobs>${txt`Show me the jobs`}</button></div>`);
+  $('twCard').querySelector('[data-first]')?.addEventListener('click', () => { twCloseCard(); TW.lastLot = 'at_grandpa'; lotMow('grandpa'); });
   const ok = $('twCard').querySelector('[data-ok]'), jb = $('twCard').querySelector('[data-jobs]');
-  if (ok) ok.addEventListener('click', () => { twCloseCard(); note(txt`The yellow ring ahead is Grass Routes. Drive into it.`); });
+  if (ok) ok.addEventListener('click', () => { twCloseCard(); note(txt`Follow the yellow arrows to your first job.`); });
   if (jb) jb.addEventListener('click', twJobs);
 }

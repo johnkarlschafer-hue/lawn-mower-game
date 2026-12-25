@@ -115,6 +115,7 @@ function lotCard(s) {
   on('[data-leaf]', () => { twCloseCard(); leafStart(l.id); });
 }
 function lotMow(id) {
+  twTried('grass');
   TW.mowedAt = 'at_' + id;
   if (!PLAYER.chosen) return twGrass();
   leaveTown(); SFX.init(); yardsChanged = true;
@@ -196,7 +197,22 @@ function dayMakeThings() {
   addMesh(new THREE.SphereGeometry(7, 12, 10), white, 0, 24, -15, g, false);
   g.userData.live = true; g.visible = false; TW.group.add(g);
 }
+// ---- so a newcomer always knows where to go: arrows to the first job they have not tried yet ----
+const NEXT = [['grass', 'at_grandpa'], ['pane', 'pane'], ['dough', 'dough'], ['leaf', 'leaf'], ['tide', 'tide'], ['weed', 'weed'], ['bale', 'bale']];
+function twTried(job) {
+  const had = twJson('town_tried') || [];
+  if (had.includes(job)) return;
+  try { localStorage.setItem('town_tried', JSON.stringify([...had, job])); } catch (e) {}
+}
+const twNext = () => { const had = twJson('town_tried') || [], n = NEXT.find(([job]) => !had.includes(job)); return n && n[1]; };
+function twSuggest() {
+  if (TW.noTips || TW.target || twCardOpen()) return;
+  const s = twSite(twNext()), t = TW.truck;
+  if (!s || Math.hypot(s.x - t.x, s.z - t.z) < 220) return;
+  TW.target = s.id; TW.tip = s.id; TW.path = null;
+}
 function dayTick(dt) {
+  twSuggest();
   const t = TW.truck, now = performance.now();
   let s = TW.target && twSite(TW.target);
   if (s && Math.hypot(s.x - t.x, s.z - t.z) < 150) { s = TW.target = null; TW.path = null; }     // you're there
@@ -214,7 +230,8 @@ function dayTick(dt) {
   if (!s) return;
   const ahead = TW.path && dayAlong(TW.path, 220, 1, 1)[0] || s;
   $('twArrow').style.transform = `rotate(${wrapAngle(Math.atan2(ahead.z - t.z, ahead.x - t.x) - camYaw).toFixed(2)}rad)`;
-  const text = `<b>${twEsc(s.name)}</b><small>${txt`tap to stop the arrows`}</small>`;
+  const who = TW.tip === s.id ? (s.lot ? 'Grass Routes' : s.name) : null;
+  const text = `<b>${who ? txt`Try next: ${twEsc(who)}` : twEsc(s.name)}</b><small>${txt`tap to stop the arrows`}</small>`;
   if (TW.chipText !== text) { TW.chipText = text; $('twGoalText').innerHTML = text; }
 }
 function twHonk() {
@@ -240,7 +257,7 @@ if (!W3_ONLY) {
   const chip = document.createElement('button'); chip.id = 'twGoal';
   chip.innerHTML = '<svg id="twArrow" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L26 16 H19.5 V28 H10.5 V16 H4 Z" fill="#ffc62e" stroke="#2a2a33" stroke-width="2.4" stroke-linejoin="round"/></svg><span id="twGoalText"></span>';
   document.body.appendChild(chip);
-  chip.addEventListener('click', () => { TW.target = null; TW.path = null; chip.classList.remove('show'); SFX.tone(600, 0.05, 'sine', 0.06); });
+  chip.addEventListener('click', () => { if (TW.target === TW.tip) TW.noTips = true; TW.target = null; TW.path = null; chip.classList.remove('show'); SFX.tone(600, 0.05, 'sine', 0.06); });
   const honk = document.createElement('button'); honk.textContent = txt`Honk`;
   $('twBar').querySelector('.sp').insertAdjacentElement('afterend', honk);
   honk.addEventListener('pointerdown', () => twHonk());                  // (on the touch itself, so it sounds while your other thumb holds GO)
@@ -277,7 +294,7 @@ if (!W3_ONLY) {
     _jobs();
     const card = $('twCard');
     card.querySelectorAll('[data-site]').forEach(b => b.insertAdjacentHTML('beforebegin', `<button data-way="${b.dataset.site}" class="quiet">${txt`Show the way`}</button>`));
-    card.querySelectorAll('[data-way]').forEach(b => b.addEventListener('click', () => { TW.target = b.dataset.way; TW.path = null; twCloseCard(); }));
+    card.querySelectorAll('[data-way]').forEach(b => b.addEventListener('click', () => { TW.target = b.dataset.way; TW.tip = null; TW.path = null; twCloseCard(); }));
   };
 
   // Grass Routes' own results card gets a way straight back to the street
