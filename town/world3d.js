@@ -94,6 +94,8 @@ function twInfo(id) {
   #twMini { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 52px; width: 160px; height: 98px; z-index: 5; display: none;
     border: 2px solid #6e5230; border-radius: 4px; background: #8fb36a; box-shadow: 2px 2px 0 rgba(0,0,0,.3); }
   body.intown #twMini { display: block; }
+  body.intown #notes { width: max-content; max-width: calc(100vw - 360px); }
+  @media (max-width: 560px) { body.intown #notes { top: 160px; max-width: 92vw; } }
   body.twcard #twMini, body.twframe #twMini { display: none; }
   #twGo { position: fixed; left: max(8px, env(safe-area-inset-left)); top: calc(112px + env(safe-area-inset-top)); z-index: 7; display: none;   /* at the side: the middle is where you're driving */
     font-family: var(--print); font-size: 21px; font-weight: 700; padding: 8px 20px 9px; max-width: 40vw; line-height: 1.1; text-align: left;
@@ -1758,7 +1760,9 @@ window.__town = { TW, LF, LEAF, enterTown, leafStart, twOpenSite, twSite, twFram
 if (W3_ONLY) { document.title = 'Leaf Me Alone'; leafMenu(); }
 else if (G.inHub) {
   enterTown();
-  if (W3_first) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a game of its own. Your neighbors live on Orchard Road. Drive there in Dad's pickup, or go straight from the Jobs list.`}</p>
+  const hello = W3_first && !twJson('town_welcomed');     // once, not on every visit until the first lawn is mown
+  if (hello) try { localStorage.setItem('town_welcomed', '1'); } catch (e) {}
+  if (hello) twCard(`<h1>${txt`Welcome to Odd Jobs Town`}</h1><p>${txt`Every sign in town is a game of its own. Your neighbors live on Orchard Road. Drive there in Dad's pickup, or go straight from the Jobs list.`}</p>
     <p>${isPhone ? txt`Hold GO and drag the pad to steer. REV backs up.` : txt`Arrow keys or WASD to drive. Enter opens the job you are parked at.`}</p>
     <div class="btns"><button class="big" data-ok>${txt`Let's go`} ▶</button><button data-jobs>${txt`Show me the jobs`}</button></div>`);
   const ok = $('twCard').querySelector('[data-ok]'), jb = $('twCard').querySelector('[data-jobs]');
