@@ -376,7 +376,7 @@ function twPickup(parent, color) {
   box(62, 8, 6, chrome, 0, 14, 70, 2.4);
   box(62, 6, 6, chrome, 0, 15, -70, 2);
   for (const wl of wheels) twGlue(wl.spin);
-  g.userData.wheels = wheels;
+  g.userData.wheels = wheels; g.userData.tail = red;
   parent.add(g);
   return g;
 }
@@ -741,7 +741,7 @@ function buildTown() {
   twLifeBuild(P);
   // Dad's pickup: the one you drive
   const tg = TW.truckG = new THREE.Group(), inner = new THREE.Group();
-  const truck = twPickup(inner, 0x2f5a3c); TW.wheels = truck.userData.wheels;
+  const truck = twPickup(inner, 0x2f5a3c); TW.wheels = truck.userData.wheels; TW.tail = truck.userData.tail;
   twGlue(truck); twNoShadow(truck);
   inner.rotation.y = Math.PI / 2; tg.add(inner); tg.add(twBlob(186, 92)); tg.userData.live = true; scene.add(tg);
   TW.trailer = twTrailer(); twGlue(TW.trailer); twNoShadow(TW.trailer);
@@ -1083,6 +1083,8 @@ function townUpdate(dt) {
   TW.wedged = drive && Math.hypot(t.x - px, t.z - pz) < dt * 8 ? (TW.wedged || 0) + dt : 0;
   if (TW.wedged > 1.6) { TW.free = 1.5; TW.wedged = 0; }
   TW.free = Math.max(0, (TW.free || 0) - dt);
+  // the brake lights come on, as on any pickup
+  TW.tail.emissiveIntensity = (drive < -0.02 && t.v > 1) || (drive > 0.02 && t.v < -1) ? 6 : 1;
   G.mower.x = TW.ox + t.x; G.mower.y = TW.oz + t.z; G.mower.rot = t.rot; G.throttle = Math.max(0, t.v / TRUCK.speed);
   placeModel(TW.truckG, G.mower.x, G.mower.y, t.rot);
   // the body rolls in a bend, dips its nose under braking and squats when you pull away
