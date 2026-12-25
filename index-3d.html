@@ -602,6 +602,12 @@
   #revBtn { right: calc(140px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
   body.touch #miniWrap { left: calc(8px + env(safe-area-inset-left)); }
   @media (max-height: 520px) { #revBtn { right: calc(120px + env(safe-area-inset-right)); } }
+  /* the title: on a wide screen the menu stands on the left, beside the lawn */
+  @keyframes popinLeft { from { transform: translate(0, -50%) scale(0.92); opacity: 0; } }
+  @media (min-aspect-ratio: 3/2) { #title { left: calc(22px + env(safe-area-inset-left)); transform: translate(0, -50%); animation-name: popinLeft; } }
+  #title .menu button[data-feedback] { grid-column: 1 / -1; justify-self: center; }
+  /* a narrow phone held upright: at the gate the trimmer button needs the clock's place for a moment */
+  @media (max-width: 460px) { body:has(#toolBtn:not(.hidden)) #timer { display: none; } }
   /* very short screens (a phone on its side with the browser's bars showing): a smaller map, so it doesn't cover the steering pad */
   @media (max-height: 360px) { body.touch #miniWrap { width: 15vw; min-width: 96px; } }
 </style>
@@ -908,7 +914,7 @@ const YARDS = [
   { id: 'grandpa', name: txt`Grandpa`, pay: 15, stars: 0, w: 480, h: 340,
     story: txt`Dad gave you his old push mower. Your first customer is Grandpa: his little front lawn. Show him what you can do!`,
     house:    { x: 30, y: 20, w: 180, h: 110 },
-    look:     { wall: 0xe9dcc4, roof: '#7a5a48', garage: 75, door: 150, chimney: [140, 30],
+    look:     { wall: 0xe3cfa4, roof: '#7a5a48', garage: 75, door: 150, chimney: [140, 30],
                 windows: [[30, 's'], [40, 'n'], [120, 'n'], [35, 'e'], [75, 'e'], [35, 'w'], [75, 'w']] },
     driveway: { x: 75, y: 130, w: 60, h: 178 },
     fence: 'chain',
@@ -919,7 +925,7 @@ const YARDS = [
     story: txt`Mrs. Peterson next door saw you mowing Grandpa's lawn. "Could you do mine every few days, dear?" Time to start a business!`,
     house:    { x: 30,  y: 20,  w: 220, h: 150 },
     // Mrs. Peterson's house is the oldest on the street: faded paint, a mossy roof, a chain-link fence
-    look:     { wall: 0xf3e6c9, roof: '#c4603a', garage: 100, door: 185, chimney: [158, 34], old: true,
+    look:     { wall: 0xf2dc9a, roof: '#c4603a', garage: 100, door: 185, chimney: [158, 34], old: true,
                 windows: [[30, 's'], [40, 'n'], [110, 'n'], [180, 'n'], [45, 'e'], [105, 'e'], [45, 'w'], [105, 'w']] },
     driveway: { x: 95,  y: 170, w: 70,  h: 278 },
     fence: 'chain',
@@ -929,7 +935,7 @@ const YARDS = [
   { id: 'alvarez', name: txt`Mr. Alvarez`, pay: 30, stars: 1, pet: { kind: 'dog', name: 'Bruno' },
     story: txt`Mr. Alvarez saw your stripes from across the street. "Can you do mine too? Watch out for my roses."`,
     house:    { x: 380, y: 20,  w: 230, h: 140 },
-    look:     { wall: 0xdfe9d4, roof: '#4f6b8a', garage: 125, door: 200, chimney: [60, 30],
+    look:     { wall: 0xb4cda2, roof: '#4f6b8a', garage: 125, door: 200, chimney: [60, 30],
                 windows: [[40, 's'], [40, 'n'], [115, 'n'], [190, 'n'], [40, 'e'], [100, 'e'], [40, 'w'], [100, 'w']] },
     driveway: { x: 470, y: 160, w: 70,  h: 288 },
     beds:     [ { x: 36, y: 30, w: 46, h: 150 } ], roses: true,
@@ -948,7 +954,7 @@ const YARDS = [
     story: txt`Coach Daniels has a big lot, lots of trees and not much patience. "Make it look like a ball field, kid." He pays well, though.`,
     house:    { x: 30,  y: 20,  w: 180, h: 120 },
     // a roomy house with a two-car garage, a basketball hoop and a covered front porch
-    look:     { wall: 0xcfe0ee, roof: '#8a3b32', garages: [[62, 110]], door: 152, chimney: [40, 30], hoop: 62,
+    look:     { wall: 0xa3c3dc, roof: '#8a3b32', garages: [[62, 110]], door: 152, chimney: [40, 30], hoop: 62,
                 porch: [122, 180, 20], doorColor: 0x7a2a22,
                 windows: [[45, 'n'], [135, 'n'], [40, 'e'], [90, 'e'], [40, 'w'], [90, 'w']] },
     driveway: { x: 55,  y: 140, w: 70,  h: 420 },
@@ -962,7 +968,7 @@ const YARDS = [
   { id: 'brennan', name: txt`The Brennans`, pay: 70, stars: 8, pet: { kind: 'cat', name: 'Pepper' }, w: 800, h: 560, ref: 'walk36', medalEase: 1.2,
     story: txt`The Brennans live up on Ridge Road, and their lawn slopes all the way down to the street. Pushing uphill is slow, hard work — try mowing across the slope instead of up and down it.`,
     house:    { x: 40,  y: 20,  w: 220, h: 130 },
-    look:     { wall: 0xe9dcc8, roof: '#3f5a6b', garage: 70, door: 165, chimney: [180, 30],
+    look:     { wall: 0xe0b592, roof: '#3f5a6b', garage: 70, door: 165, chimney: [180, 30],
                 windows: [[40, 's'], [60, 'n'], [150, 'n'], [40, 'e'], [90, 'e'], [40, 'w'], [90, 'w']] },
     driveway: { x: 75,  y: 150, w: 70,  h: 410 },
     beds:     [ { x: 560, y: 36, w: 140, h: 40 } ],
@@ -975,7 +981,7 @@ const YARDS = [
     house:    { x: 330, y: 20,  w: 300, h: 160 },
     // the fanciest house on the street: two storeys, a three-car garage, tall columns at the front door,
     // a white picket fence and lanterns at the gate
-    look:     { wall: 0xf1e7d0, roof: '#3f5a3c', storeys: 2, garages: [[80, 58], [146, 58], [212, 58]], door: 272, chimney: [60, 40],
+    look:     { wall: 0xf0dfae, roof: '#3f5a3c', storeys: 2, garages: [[80, 58], [146, 58], [212, 58]], door: 272, chimney: [60, 40],
                 porch: [244, 300, 24], columns: true, lanterns: true, doorColor: 0x1f3d2b,
                 windows: [[60, 'n'], [150, 'n'], [240, 'n'], [50, 'e'], [110, 'e'], [50, 'w'], [110, 'w']],
                 windows2: [[80, 's'], [146, 's'], [212, 's'], [272, 's']] },
@@ -1009,7 +1015,7 @@ const YARDS = [
     slope:    [80, 60, 0, 0],
     hills:    [ { x: 220, y: 400, r: 150, h: 22 } ],
     house:    { x: 380, y: 30,  w: 360, h: 180 },
-    look:     { wall: 0xe9e4d8, roof: '#4a4f5c', door: 180, wallH: 125,
+    look:     { wall: 0xf1efe8, roof: '#4a4f5c', door: 180, wallH: 125,
                 windows: [[60, 's'], [120, 's'], [240, 's'], [300, 's'], [60, 'n'], [180, 'n'], [300, 'n'], [60, 'e'], [120, 'e'], [60, 'w'], [120, 'w']] },
     driveway: { x: 520, y: 210, w: 160, h: 510 },
     beds:     [ { x: 395, y: 222, w: 110, h: 30 }, { x: 695, y: 222, w: 40, h: 30 } ],
@@ -1035,7 +1041,7 @@ const YARDS = [
     story: txt`Mr. Ashford owns the big house on the hill: a fountain, hedges you could get lost in, and a lawn the size of a park. "Only the best crew in town will do."`,
     house:    { x: 380, y: 20,  w: 520, h: 200 },
     // a mansion: two storeys, tall columns, three-car garage, wrought-iron fence with stone gate posts
-    look:     { wall: 0xefe6d6, roof: '#2f3440', storeys: 2, garages: [[60, 58], [126, 58], [192, 58]], door: 400, chimney: [470, 50],
+    look:     { wall: 0xefe3cc, roof: '#2f3440', storeys: 2, garages: [[60, 58], [126, 58], [192, 58]], door: 400, chimney: [470, 50],
                 porch: [340, 460, 26], columns: true, lanterns: true, doorColor: 0x2a2a2a, roofH: 90,
                 windows: [[60, 'n'], [180, 'n'], [300, 'n'], [420, 'n'], [60, 'e'], [140, 'e'], [60, 'w'], [140, 'w'], [280, 's']],
                 windows2: [[60, 's'], [126, 's'], [192, 's'], [280, 's'], [400, 's'], [490, 's']] },
@@ -1057,7 +1063,7 @@ const YARDS = [
   { id: 'okafor', name: txt`The Okafors`, pay: 150, stars: 14, summer: 2, pet: { kind: 'dog', name: 'Kofi' }, w: 1040, h: 680, ref: 'standon48', medalEase: 1.1,
     story: txt`The Okafors just moved into the big house on Ridge Road. Their lawn rolls down the hill in waves, with a basketball court at the top. "We heard you're the one to call."`,
     house:    { x: 60,  y: 30,  w: 280, h: 160 },
-    look:     { wall: 0xd9c9b0, roof: '#4b3a33', storeys: 2, garages: [[70, 58], [136, 58]], door: 220, chimney: [240, 40], doorColor: 0x2c4a3e,
+    look:     { wall: 0xc3b28f, roof: '#4b3a33', storeys: 2, garages: [[70, 58], [136, 58]], door: 220, chimney: [240, 40], doorColor: 0x2c4a3e,
                 windows: [[40, 'n'], [200, 'n'], [40, 'e'], [110, 'e'], [40, 'w'], [110, 'w']],
                 windows2: [[70, 's'], [136, 's'], [220, 's']] },
     driveway: { x: 105, y: 190, w: 120, h: 490 },
@@ -1071,7 +1077,7 @@ const YARDS = [
   { id: 'hillcrest', name: txt`Hillcrest Park`, pay: 200, stars: 20, summer: 2, w: 1280, h: 800, ref: 'zt54', medalEase: 1.05,
     story: txt`The town needs someone to look after Hillcrest Park: gentle hills, big old trees, benches and a playground. A huge job, so bring your fastest mower and your helpers.`,
     house:    { x: 40,  y: 30,  w: 180, h: 110 },
-    look:     { wall: 0xcfc6b2, roof: '#5a3d2f', door: 90, wallH: 70, windows: [[40, 's'], [140, 's'], [50, 'e'], [50, 'w']] },
+    look:     { wall: 0xb7c4ae, roof: '#5a3d2f', door: 90, wallH: 70, windows: [[40, 's'], [140, 's'], [50, 'e'], [50, 'w']] },
     driveway: { x: 95,  y: 140, w: 70,  h: 660 },
     beds:     [ { x: 600, y: 60, w: 160, h: 40 } ],
     trees:    [ { x: 330, y: 140, r: 30 }, { x: 760, y: 220, r: 26 }, { x: 1150, y: 120, r: 32 }, { x: 420, y: 640, r: 28 },
@@ -1101,7 +1107,7 @@ const YARDS = [
   { id: 'grandview', name: txt`Grandview Estate`, pay: 320, stars: 30, summer: 3, pet: { kind: 'dog', name: 'Duke' }, w: 1440, h: 900, ref: 'zt61', medalEase: 1.05,
     story: txt`The Grandview Estate sits on top of the hill with a view of the whole town. The owners want "the best crew in town" — and they've heard that's yours.`,
     house:    { x: 540, y: 30,  w: 360, h: 170 },
-    look:     { wall: 0xefe7d8, roof: '#3a3f47', storeys: 2, garages: [[70, 58], [136, 58], [202, 58]], door: 290, chimney: [320, 40],
+    look:     { wall: 0xdfe3e4, roof: '#3a3f47', storeys: 2, garages: [[70, 58], [136, 58], [202, 58]], door: 290, chimney: [320, 40],
                 porch: [262, 318, 22], lanterns: true, doorColor: 0x2c3e5a, shutter: 0x34495e,
                 windows: [[60, 'n'], [180, 'n'], [300, 'n'], [50, 'e'], [120, 'e'], [50, 'w'], [120, 'w']],
                 windows2: [[70, 's'], [136, 's'], [202, 's'], [290, 's']] },
@@ -1126,7 +1132,7 @@ YARDS.push(
   { id: 'nakamura', name: txt`Mrs. Nakamura`, pay: 42, stars: 4, seed: 41, pet: { kind: 'cat', name: 'Mochi' },
     story: txt`Mrs. Nakamura keeps a koi pond in her front garden. "Mind the water, please. Those fish are older than you are."`,
     house:    { x: 400, y: 20,  w: 210, h: 130 },
-    look:     { wall: 0xe8e2d2, roof: '#3d4a45', garage: 60, door: 150, chimney: [175, 30], doorColor: 0x8a2f2a,
+    look:     { wall: 0x9fbfb6, roof: '#3d4a45', garage: 60, door: 150, chimney: [175, 30], doorColor: 0x8a2f2a,
                 windows: [[120, 's'], [50, 'n'], [150, 'n'], [40, 'e'], [90, 'e'], [40, 'w'], [90, 'w']] },
     driveway: { x: 430, y: 150, w: 60,  h: 298 },
     beds:     [ { x: 300, y: 30, w: 60, h: 40 } ],
@@ -1137,7 +1143,7 @@ YARDS.push(
   { id: 'garcia', name: txt`The Garcias`, pay: 76, stars: 9, seed: 42, pet: { kind: 'dog', name: 'Paco' }, w: 800, h: 560, ref: 'walk36',
     story: txt`The Garcias have four kids and a backyard to match: a trampoline, a sandbox, swings and a picnic table. "If you can find the grass, you can mow it!"`,
     house:    { x: 540, y: 20,  w: 230, h: 140 },
-    look:     { wall: 0xf0d9b5, roof: '#a04a32', garage: 165, door: 60, chimney: [40, 30], doorColor: 0x2f6f6a, shutter: 0x2f6f6a,
+    look:     { wall: 0xf2c98c, roof: '#a04a32', garage: 165, door: 60, chimney: [40, 30], doorColor: 0x2f6f6a, shutter: 0x2f6f6a,
                 windows: [[110, 's'], [50, 'n'], [120, 'n'], [190, 'n'], [45, 'e'], [100, 'e'], [45, 'w'], [100, 'w']] },
     driveway: { x: 670, y: 160, w: 70,  h: 400 },
     beds:     [ { x: 496, y: 50, w: 40, h: 100 } ],
@@ -3241,8 +3247,11 @@ function buildHood() {
   }
   for (let x = -2600; x < 3200 + W; x += 60) flat(30, 3, 0xf2d05c, x, 0.35, H + 97);   // center line
   // the neighbors' houses fade too: the camera swings out over the fence, and could end up behind their roof or even inside it
-  fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: 0xd9e7f2, roof: '#5f6f86', windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
-  fadeables.push(buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: 0xf6d9c2, roof: '#7a5240', windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] }));
+  // the houses next door: another pair of colors for each customer
+  const PAINT = [[0xaecbe2, '#5f6f86'], [0xf0bf98, '#7a5240'], [0xf3e2ae, '#6b4a3a'], [0xbdd2ab, '#4d5a4a'], [0xf3efe6, '#8a3b32'], [0xd9b3a6, '#4a4550']];
+  const pk = (YARD.seed ?? 3) + (YARD.id || '').length, [wallW, roofW] = PAINT[pk % 6], [wallE, roofE] = PAINT[(pk + 1 + (pk >> 1) % 5) % 6];
+  fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: wallW, roof: roofW, windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
+  fadeables.push(buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: wallE, roof: roofE, windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] }));
   // the sun's shadows have to cover the whole yard
   const k = Math.max(W / 640, H / 448);
   sun.position.set(W / 2, 0, H / 2).addScaledVector(SUN_DIR, 1000 * k);
@@ -6470,19 +6479,43 @@ function applyQuality() {
 applyQuality();
 const fpsMeter = { t: 0, frames: 0 };
 function checkSpeed(dt) {
-  if (!qAuto || qLevel >= QUALITY.length - 1) return;
+  if (!qAuto || qLevel >= QUALITY.length - 1 || fpsMeter.busy) return;
   if (dt > 0.5) { fpsMeter.t = 0; fpsMeter.frames = 0; return; }   // the game was paused or in the background, not slow
   fpsMeter.t += dt; fpsMeter.frames++;
   if (fpsMeter.t < 3) return;
   const fps = fpsMeter.frames / fpsMeter.t;
   fpsMeter.t = 0; fpsMeter.frames = 0;
-  if (fps < 45 && qLevel < 2 && sharp < SHARP.length - 1) { perfMark('graphics-lowered'); sharp++; applyQuality(); return; }
-  if (fps < 40) {
+  if (fps < 45 && qLevel < 2 && sharp < SHARP.length - 1) {
     perfMark('graphics-lowered');
-    qLevel++;
-    applyQuality();
-    pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
+    sharp = fps < 28 ? SHARP.length - 1 : sharp + 1;                 // (far too slow: don't take it one small step at a time)
+    applyQuality(); return;
   }
+  if (fps < 40) {
+    fpsMeter.busy = true;
+    shadersFor(qLevel + 1, () => {
+      fpsMeter.busy = false; fpsMeter.t = 0; fpsMeter.frames = 0;
+      if (!qAuto || qLevel >= QUALITY.length - 1) return;              // (picked by hand in the meantime)
+      perfMark('graphics-lowered');
+      qLevel++;
+      applyQuality();
+      if (!isPhone) pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
+    });
+  }
+}
+// Low draws straight to the screen, which needs other shaders than Medium and High. Get them ready in the background
+// before switching: made all at once, they'd freeze the picture for a second in the middle of a job.
+function shadersFor(level, done) {
+  if (QUALITY[level].post === QUALITY[qLevel].post) return done();
+  const old = renderer.getRenderTarget(), until = performance.now() + 5000;
+  try {
+    renderer.setRenderTarget(QUALITY[level].post ? composer.readBuffer : null);
+    renderer.compile(scene, camera);
+  } catch (e) {}
+  renderer.setRenderTarget(old);
+  const wait = () => {
+    if (performance.now() < until && renderer.info.programs.some(p => !p.isReady())) setTimeout(wait, 60); else done();
+  };
+  wait();
 }
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'KeyQ' || e.repeat) return;
@@ -6564,6 +6597,18 @@ function portalTick() {
   try { on ? window.CrazyGames.SDK.game.gameplayStart() : window.CrazyGames.SDK.game.gameplayStop(); } catch (e) {}
 }
 
+// Phones rarely show every picture for the same time: a 16 ms one can follow a 33 ms one, and moving by exactly those
+// steps looks jerky. This evens the steps out, and pays any difference back bit by bit, so the clock stays honest.
+const STEP = { even: 1 / 60, owed: 0 };
+function evenStep(gap) {
+  const raw = Math.min(0.05, gap);
+  if (gap > 0.2) { STEP.even = 1 / 60; STEP.owed = 0; return raw; }        // (the game was away for a moment: start afresh)
+  STEP.even += (raw - STEP.even) * 0.2;
+  STEP.owed += raw - STEP.even;
+  const back = clamp(STEP.owed * 0.1, -STEP.even * 0.25, STEP.even * 0.25);
+  STEP.owed -= back;
+  return STEP.even + back;
+}
 function frame(now) {
   portalTick();
   pollPad(Math.min(0.1, (now - (frame.padT || now)) / 1000)); frame.padT = now;
@@ -6574,8 +6619,9 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  const dt = Math.min(0.05, (now - lastT) / 1000);
-  const gap = (now - lastT) / 1000, t0 = performance.now();
+  // the clipboard covers nearly the whole screen: 12 pictures a second behind it is plenty, and the phone stays cooler
+  if (G.inHub && !TITLE.on && now - lastT < 80) { frame.prev = now; requestAnimationFrame(frame); return; }
+  const gap = (now - lastT) / 1000, dt = evenStep(gap), t0 = performance.now();
   lastT = now;
   timeU.value = sky.material.uniforms.time.value = now / 1000;
   checkSpeed((now - (frame.prev || now)) / 1000); frame.prev = now;
@@ -6589,7 +6635,7 @@ function frame(now) {
   updateRain(dt);
   updateWinter(dt);
   updateCamera(dt, false);
-  if (TITLE.on) titleCamera(dt);
+  if (TITLE.on) titleCamera(dt); else plainView();
   thinGrass();
   updateFading(dt);
   updateTiltDbg();
@@ -8971,9 +9017,32 @@ function playFromTitle() {
 // the slow circle around the yard behind the title screen
 function titleCamera(dt) {
   TITLE.t += dt;
-  const a = TITLE.t * 0.045 + 1.1, R = Math.max(YARD_W, YARD_H) * 0.78;
-  camera.position.set(YARD_W / 2 + Math.cos(a) * R, 190, YARD_H / 2 + Math.sin(a) * R);
-  camera.lookAt(YARD_W / 2, 10, YARD_H / 2 - 40);
+  // swing slowly to and fro in front of the house, looking at the kid and the fresh stripes
+  const a = 1.2 + Math.sin(TITLE.t * 0.11 + 0.4) * 0.5, R = 250 + YARD_W * 0.24, cx = YARD_W * 0.52, cz = YARD_H * 0.5, up = hAt(cx, cz);
+  camera.position.set(cx + Math.cos(a) * R, 128 + up, cz + Math.sin(a) * R);
+  camera.lookAt(cx, 26 + up, cz - 40);
+  // on a wide screen the menu stands on the left, so slide the picture over to the right
+  const w = window.innerWidth, h = window.innerHeight, off = TITLE_WIDE.matches ? -Math.round(w * 0.2) : 0, v = camera.view;
+  if (!off) plainView();
+  else if (!v || !v.enabled || v.offsetX !== off || v.fullWidth !== w || v.fullHeight !== h) camera.setViewOffset(w, h, off, 0, w, h);
+}
+const TITLE_WIDE = window.matchMedia('(min-aspect-ratio: 3/2)');
+function plainView() { if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
+// the picture behind the title: a half-mowed lawn with fresh stripes, and the kid at the end of one (starting any job wipes it clean)
+function dressTitle() {
+  if (YARD.snow || YARD.rainbow) return;
+  const R = MOWER.deckRadius, step = R * 1.8, last = YARD_H * 0.4;
+  let k = 0, y = YARD_H - R - 6;
+  for (; y > last; y -= step, k++)
+    for (let x = R + 6; x < YARD_W - R - 6; x += 3) if (!obstacleHit(x, y, R * 0.8) && !inRect(x, y, YARD.driveway)) stampMask(x, y, k % 2 === 0, false);
+  // the kid: on the last stripe, at the first free spot right of the middle
+  y += step;
+  for (let x = YARD_W * 0.56; x < YARD_W - 60; x += 8) {
+    if (obstacleHit(x, y, 34) || inRect(x - 40, y, YARD.driveway)) continue;
+    G.mower = { x, y, rot: k % 2 ? 0 : Math.PI };
+    placeModel(mowerMesh, x, y, G.mower.rot);
+    break;
+  }
 }
 
 // =====================================================================
@@ -9741,7 +9810,7 @@ G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
 TITLE.welcome = checkVisit();
 trackReturn();
-if (FIRST_VISIT) firstStraightIn(); else showTitle('main');
+if (FIRST_VISIT) firstStraightIn(); else { dressTitle(); showTitle('main'); }
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
 track('lang-' + LANG);
 updateFsBtn();
