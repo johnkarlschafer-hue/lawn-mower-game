@@ -128,7 +128,7 @@ function dayMakeGrid() {
   const C = DAY.cell, nx = Math.ceil(TW.w / C), nz = Math.ceil(TW.h / C), cost = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = (i + 0.5) * C, z = (j + 0.5) * C;
-    let c = TW_ROADS.some(r => x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.h) ? 1 : 3.5;
+    let c = TW_ROADS.some(r => x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.h) ? 1 : 9;
     if (z > TW.h - 70 || TW.blocks.some(b => circleHitsRect(x, z, 30, b)) || TW.rounds.some(t => (x - t.x) ** 2 + (z - t.y) ** 2 < (t.r + 24) ** 2)) c = 60;   // (a way out if you're wedged in)
     cost[j * nx + i] = c;
   }

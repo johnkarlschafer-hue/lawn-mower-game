@@ -497,8 +497,8 @@ function twDrive(t, dt) {
   const nrx = rx + Math.cos(rot) * t.v * dt, nrz = rz + Math.sin(rot) * t.v * dt;
   const nx = nrx + Math.cos(rot) * a, nz = nrz + Math.sin(rot) * a;
   if (!truckHits(nx, nz, rot)) { t.x = nx; t.z = nz; t.rot = rot; }
-  else if (!truckHits(nx, t.z, t.rot)) { t.x = nx; t.v *= 0.96; }          // scrape along whatever it is
-  else if (!truckHits(t.x, nz, t.rot)) { t.z = nz; t.v *= 0.96; }
+  else if (!truckHits(nx, t.z, t.rot)) { t.x = nx; t.v *= 0.96; twGlance(t, Math.cos(t.rot) > 0 ? 0 : Math.PI, dt); }          // scrape along whatever it is
+  else if (!truckHits(t.x, nz, t.rot)) { t.z = nz; t.v *= 0.96; twGlance(t, Math.sin(t.rot) > 0 ? Math.PI / 2 : -Math.PI / 2, dt); }
   else twBump(t);
   const h1 = twHitch(t.x, t.z, t.rot), was = wrapAngle(TW.trailRot - before.rot);
   const dir = twTrailTurn(TW.trailRot, h0.x, h0.z, h1.x, h1.z);
@@ -515,6 +515,12 @@ function twDrive(t, dt) {
   }
   bend = clamp(bend, -TRAILER.bend, TRAILER.bend);
   TW.trailRot = t.rot + bend;
+}
+// a glancing touch turns the truck along the wall or fence, so it never hangs up on a corner
+function twGlance(t, along, dt) {
+  if (t.v <= 0) return;
+  const rot = t.rot + wrapAngle(along - t.rot) * Math.min(1, dt * 3);
+  if (!truckHits(t.x, t.z, rot)) t.rot = rot;
 }
 function twBump(t) {
   if (Math.abs(t.v) > 90) { G.shake = 0.5; SFX.noiseHit(0.12, 300, 0.25); }
@@ -970,7 +976,7 @@ function twDress(P, flat, round, signs) {
 //  DRIVING ROUND THE TOWN
 // ---------------------------------------------------------------------
 // a heavy pickup: it gathers speed, rolls on when you lift off, and needs room to stop
-const TRUCK = { speed: 330, reverse: 80, pull: 185, brake: 330, coast: 55, lock: 0.64, wheelbase: 92, axle: 42, grass: 0.6, r: 27, half: 40 };     // r: the two circles (front, back) that stand for the truck
+const TRUCK = { speed: 330, reverse: 80, pull: 185, brake: 330, coast: 55, lock: 0.74, wheelbase: 92, axle: 42, grass: 0.6, r: 27, half: 40 };     // r: the two circles (front, back) that stand for the truck
 const truckSpotHits = (x, z, r) => x < 40 || x > TW.w - 40 || z < 40 || z > TW.h - 60
   || TW.blocks.some(b => circleHitsRect(x, z, r, b)) || TW.rounds.some(t => (x - t.x) ** 2 + (z - t.y) ** 2 < (t.r + r) ** 2);
 function truckHits(x, z, rot) {
@@ -1073,7 +1079,7 @@ function townUpdate(dt) {
     if (Math.abs(t.v) < 3) { t.v = 0; TW.stopped = 1; }
   }
   // the wheel takes a moment to come round, and at speed you only need a little of it
-  const lock = t.v < 0 ? TRUCK.lock * 0.8 : TRUCK.lock - 0.36 * Math.min(1, Math.abs(t.v) / TRUCK.speed);
+  const lock = t.v < 0 ? TRUCK.lock * 0.8 : TRUCK.lock - 0.45 * Math.min(1, Math.abs(t.v) / TRUCK.speed);
   t.steer = (t.steer || 0) + (turn * lock - (t.steer || 0)) * (1 - Math.exp(-dt * (turn ? 5.5 : 8)));
   if (TW.trailRot === undefined) TW.trailRot = t.rot;
   const steps = Math.max(1, Math.ceil(dt / 0.02));
