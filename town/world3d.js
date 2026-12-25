@@ -630,8 +630,9 @@ function buildTown() {
   // ---- the beach at the end of Beach Road (Tide and Seek) ----
   {
     flat(6000, 320, 0xe6d3a1, TW.w / 2, 2360, 0.1, { roughness: 1 });
-    flat(6000, 1800, new THREE.MeshStandardMaterial({ color: 0x3d8fb3, roughness: 0.12, metalness: 0.2, envMapIntensity: ENV * 2 }), TW.w / 2, 3400, 0.16);
-    flat(6000, 26, 0xf4f1e6, TW.w / 2, 2506, 0.2, { roughness: 0.6 });                 // foam at the water's edge
+    flat(6000, 1800, waterMat(0x3d8fb3), TW.w / 2, 3400, 0.16);
+    const foam = TW.foam = flat(6000, 26, 0xf4f1e6, TW.w / 2, 2506, 0.2, { roughness: 0.6 });  // foam at the water's edge (it washes in and out)
+    foam.userData.live = true;
     flat(190, 150, 0x5a5d62, 1500, 2230, 0.22);                                      // the parking place
     const cols = [0xd8403a, 0xf2c230, 0x2f8fb3, 0xf4f1ea];
     [[1280, 2340], [1420, 2400], [1640, 2350], [1790, 2410], [1120, 2400]].forEach(([x, z], i) => {
@@ -754,6 +755,10 @@ function twLife(dt) {
     const wave = stop && near > 75;
     w.arms[1].rotation.x = wave ? 0 : sw * 0.8; w.arms[1].rotation.z = wave ? 2.6 + Math.sin(performance.now() / 130) * 0.35 : 0;
   }
+  if (TW.foam) TW.foam.position.z = 2506 + Math.sin(performance.now() / 1100) * 9;
+  // somewhere a bird sings, now and then
+  TW.chirp = (TW.chirp || 4) - dt;
+  if (TW.chirp <= 0 && !document.hidden) { TW.chirp = 5 + Math.random() * 9; if (SFX.amb.birds) SFX.chirp(0.018, Math.random() * 1.6 - 0.8); }
   for (const b of TW.birds) {
     b.a += dt * 62 / b.r; b.flap += dt;
     b.g.position.set(b.cx + Math.cos(b.a) * b.r * 1.5, b.y + Math.sin(b.a * 3) * 9, b.cz + Math.sin(b.a) * b.r);
