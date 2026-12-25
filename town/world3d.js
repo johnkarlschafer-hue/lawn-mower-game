@@ -391,7 +391,7 @@ function twBlob(wide, deep) {
 const twNoShadow = (o) => o.traverse(x => { if (x.isMesh) x.castShadow = false; });
 // ---- the trailer behind the pickup: what's on it depends on the job ----
 // It hangs from the hitch and follows the truck. Its local +x is forward, with the hitch at 0.
-const TRAILER = { hitch: 74, axle: 74, bed: 18, bend: 1.1 };
+const TRAILER = { hitch: 74, axle: 74, tow: 100, bed: 18, bend: 1.1 };      // tow: how long it handles (longer is calmer)
 function twTrailer() {
   const g = new THREE.Group();
   const steel = mat(0x3c4046, { roughness: 0.55, metalness: 0.6 }), plank = mat(0x9a7446, { roughness: 0.9 }), black = mat(0x1a1a1c, { roughness: 0.85 });
@@ -472,17 +472,49 @@ function twLoad(id) {
   TW.load = key;
 }
 // pull the trailer along: its axle trails the hitch. Backing up, it just straightens out, so it never jackknifes.
-function twTow(dt, snap) {
-  const t = TW.truck, H = TRAILER.hitch, L = TRAILER.axle;
-  const hx = t.x - Math.cos(t.rot) * H, hz = t.z - Math.sin(t.rot) * H;
-  if (snap || !TW.axle) TW.trailRot = t.rot;
-  else if (t.v < 0) TW.trailRot += wrapAngle(t.rot - TW.trailRot) * (1 - Math.exp(-dt * 3));
-  else TW.trailRot = Math.atan2(hz - TW.axle.z, hx - TW.axle.x);
-  const bend = clamp(wrapAngle(TW.trailRot - t.rot), -TRAILER.bend, TRAILER.bend);
-  TW.trailRot = t.rot + bend;
-  TW.axle = { x: hx - Math.cos(TW.trailRot) * L, z: hz - Math.sin(TW.trailRot) * L };
-  TW.trailer.position.set(TW.ox + hx, TW.truckG.position.y, TW.oz + hz);
+// where the trailer points after the hitch moves from (ax, az) to (bx, bz): its wheels roll but never slide
+// sideways. Driving forward it follows; backing up it swings the other way and wants to fold, like a real one.
+function twTrailTurn(dir, ax, az, bx, bz) {
+  return dir + ((bz - az) * Math.cos(dir) - (bx - ax) * Math.sin(dir)) / TRAILER.tow;
+}
+const twHitch = (x, z, rot) => ({ x: x - Math.cos(rot) * TRAILER.hitch, z: z - Math.sin(rot) * TRAILER.hitch });
+function twTow(snap) {
+  const t = TW.truck, h = twHitch(t.x, t.z, t.rot);
+  if (snap || TW.trailRot === undefined) TW.trailRot = t.rot;
+  TW.trailer.position.set(TW.ox + h.x, TW.truckG.position.y, TW.oz + h.z);
   TW.trailer.rotation.y = -TW.trailRot;
+}
+// one small step of driving. The truck turns about its back axle, so the nose swings out, and backing up
+// with the wheel over pushes the trailer the opposite way.
+function twDrive(t, dt) {
+  const before = { x: t.x, z: t.z, rot: t.rot }, h0 = twHitch(t.x, t.z, t.rot);
+  const a = TRUCK.axle, rx = t.x - Math.cos(t.rot) * a, rz = t.z - Math.sin(t.rot) * a;
+  const rot = t.rot + t.v * Math.tan(t.steer) / TRUCK.wheelbase * dt;
+  const nrx = rx + Math.cos(rot) * t.v * dt, nrz = rz + Math.sin(rot) * t.v * dt;
+  const nx = nrx + Math.cos(rot) * a, nz = nrz + Math.sin(rot) * a;
+  if (!truckHits(nx, nz, rot)) { t.x = nx; t.z = nz; t.rot = rot; }
+  else if (!truckHits(nx, t.z, t.rot)) { t.x = nx; t.v *= 0.96; }          // scrape along whatever it is
+  else if (!truckHits(t.x, nz, t.rot)) { t.z = nz; t.v *= 0.96; }
+  else twBump(t);
+  const h1 = twHitch(t.x, t.z, t.rot), was = wrapAngle(TW.trailRot - before.rot);
+  const dir = twTrailTurn(TW.trailRot, h0.x, h0.z, h1.x, h1.z);
+  let bend = wrapAngle(dir - t.rot);
+  if (t.v < 0 && !(TW.free > 0)) {
+    const ax = h1.x - Math.cos(dir) * TRAILER.tow, az = h1.z - Math.sin(dir) * TRAILER.tow;
+    const folded = Math.abs(bend) > TRAILER.bend && Math.abs(bend) >= Math.abs(was);
+    if (folded || (truckSpotHits(ax, az, 30) && !truckSpotHits(h0.x - Math.cos(TW.trailRot) * TRAILER.tow, h0.z - Math.sin(TW.trailRot) * TRAILER.tow, 30))) {
+      t.x = before.x; t.z = before.z; t.rot = before.rot;
+      if (folded && performance.now() - (TW.foldSaid || -1e9) > 6000) { TW.foldSaid = performance.now(); note(txt`The trailer is folding up. Pull forward to straighten it.`); }
+      twBump(t);
+      return;
+    }
+  }
+  bend = clamp(bend, -TRAILER.bend, TRAILER.bend);
+  TW.trailRot = t.rot + bend;
+}
+function twBump(t) {
+  if (Math.abs(t.v) > 90) { G.shake = 0.5; SFX.noiseHit(0.12, 300, 0.25); }
+  t.v = t.v > 90 ? -t.v * 0.12 : 0;
 }
 function buildTown() {
   if (TW.group) return;
@@ -943,7 +975,10 @@ function twGarden(P, l, hz, d, w, k) {
 // ---------------------------------------------------------------------
 //  DRIVING ROUND THE TOWN
 // ---------------------------------------------------------------------
-const TRUCK = { speed: 330, reverse: 130, turn: 1.9, grass: 0.6, r: 27, half: 40 };     // r: the two circles (front, back) that stand for the truck
+// a heavy pickup: it gathers speed, rolls on when you lift off, and needs room to stop
+const TRUCK = { speed: 330, reverse: 80, pull: 185, brake: 330, coast: 55, lock: 0.64, wheelbase: 92, axle: 42, grass: 0.6, r: 27, half: 40 };     // r: the two circles (front, back) that stand for the truck
+const truckSpotHits = (x, z, r) => x < 40 || x > TW.w - 40 || z < 40 || z > 2470
+  || TW.blocks.some(b => circleHitsRect(x, z, r, b)) || TW.rounds.some(t => (x - t.x) ** 2 + (z - t.y) ** 2 < (t.r + r) ** 2);
 function truckHits(x, z, rot) {
   const c = Math.cos(rot), s = Math.sin(rot);
   for (const k of [-1, 1]) {
@@ -991,7 +1026,7 @@ function enterTown(spot) {
   townSun(true);
   if (s) TW.job = s.id;
   twLoad(TW.job || 'grass');
-  placeModel(TW.truckG, G.mower.x, G.mower.y, TW.truck.rot); twTow(0, !!s || !TW.axle);
+  placeModel(TW.truckG, G.mower.x, G.mower.y, TW.truck.rot); TW.truck.steer = 0; twTow(!!s || TW.trailRot === undefined);
   updateCamera(0, true);
 }
 function leaveTown() {
@@ -1029,30 +1064,45 @@ function townUpdate(dt) {
     if (gp) { turn = gp.turn; drive = gp.drive; } else if (ph) { turn = ph.turn; drive = ph.drive; }
   }
   if (drive !== 0 && !TW.drove) { TW.drove = true; SFX.init(); }
-  const road = onRoad(t.x, t.z), want = drive > 0 ? TRUCK.speed * drive * (road ? 1 : TRUCK.grass) : drive < 0 ? TRUCK.reverse * drive : 0;
-  t.v += (want - t.v) * (1 - Math.exp(-dt * (drive !== 0 ? 2.4 : 3.2)));
-  if (Math.abs(t.v) < 2 && drive === 0) t.v = 0;
-  // a truck steers with its front wheels: it only turns while it rolls, and the faster it goes the wider the turn
-  const roll = clamp(t.v / 110, -1, 1);
-  const rot = t.rot + turn * TRUCK.turn * roll * dt * (1 - 0.3 * Math.min(1, Math.abs(t.v) / TRUCK.speed));
-  if (!truckHits(t.x, t.z, rot)) t.rot = rot;
-  if (t.v !== 0) {
-    const nx = t.x + Math.cos(t.rot) * t.v * dt, nz = t.z + Math.sin(t.rot) * t.v * dt;
-    if (!truckHits(nx, nz, t.rot)) { t.x = nx; t.z = nz; }
-    else if (!truckHits(nx, t.z, t.rot)) { t.x = nx; t.v *= 0.9; }
-    else if (!truckHits(t.x, nz, t.rot)) { t.z = nz; t.v *= 0.9; }
-    else { if (Math.abs(t.v) > 120) { G.shake = 0.5; SFX.noiseHit(0.12, 300, 0.25); } t.v = -t.v * 0.15; }
+  const road = onRoad(t.x, t.z), top = TRUCK.speed * (road ? 1 : TRUCK.grass), v0 = t.v;
+  const toward = (goal, rate) => t.v < goal ? Math.min(goal, t.v + rate * dt) : Math.max(goal, t.v - rate * dt);
+  if (drive > 0.02) {
+    if (t.v < -1) t.v = toward(0, TRUCK.brake);                                       // GO while backing up is the brake
+    else if (t.v > top * drive) t.v = toward(top * drive, TRUCK.coast + 90);
+    else t.v = toward(top * drive, TRUCK.pull * (1.15 - 0.75 * t.v / TRUCK.speed) * (0.4 + 0.6 * drive));
+    TW.stopped = 0;
+  } else if (drive < -0.02) {
+    if (t.v > 1) t.v = toward(0, TRUCK.brake * -drive);                               // REV while rolling is the brake
+    else if ((TW.stopped = (TW.stopped || 0) + dt) > 0.22) t.v = toward(TRUCK.reverse * drive, 90);   // a beat, to find reverse
+  } else {
+    t.v = toward(0, TRUCK.coast + 0.3 * Math.abs(t.v));
+    if (Math.abs(t.v) < 3) { t.v = 0; TW.stopped = 1; }
   }
+  // the wheel takes a moment to come round, and at speed you only need a little of it
+  const lock = t.v < 0 ? TRUCK.lock * 0.8 : TRUCK.lock - 0.36 * Math.min(1, Math.abs(t.v) / TRUCK.speed);
+  t.steer = (t.steer || 0) + (turn * lock - (t.steer || 0)) * (1 - Math.exp(-dt * (turn ? 5.5 : 8)));
+  if (TW.trailRot === undefined) TW.trailRot = t.rot;
+  const steps = Math.max(1, Math.ceil(dt / 0.02));
+  const px = t.x, pz = t.z;
+  for (let i = 0; i < steps && t.v !== 0; i++) twDrive(t, dt / steps);
+  // never wedged for good: keep trying for a moment and the trailer gives way
+  TW.wedged = drive && Math.hypot(t.x - px, t.z - pz) < dt * 8 ? (TW.wedged || 0) + dt : 0;
+  if (TW.wedged > 1.6) { TW.free = 1.5; TW.wedged = 0; }
+  TW.free = Math.max(0, (TW.free || 0) - dt);
   G.mower.x = TW.ox + t.x; G.mower.y = TW.oz + t.z; G.mower.rot = t.rot; G.throttle = Math.max(0, t.v / TRUCK.speed);
   placeModel(TW.truckG, G.mower.x, G.mower.y, t.rot);
-  TW.lean = (TW.lean || 0) + (clamp(-turn * roll * 0.03, -0.03, 0.03) - (TW.lean || 0)) * (1 - Math.exp(-dt * 5));
+  // the body rolls in a bend, dips its nose under braking and squats when you pull away
+  const k5 = 1 - Math.exp(-dt * 5), side = t.v * t.v * Math.tan(t.steer || 0) / TRUCK.wheelbase;
+  TW.lean = (TW.lean || 0) + (clamp(-side * 0.00012, -0.035, 0.035) - (TW.lean || 0)) * k5;
+  TW.pitch = (TW.pitch || 0) + (clamp((t.v - v0) / Math.max(dt, 0.001) * 0.00009, -0.028, 0.018) - (TW.pitch || 0)) * (1 - Math.exp(-dt * 7));
+  TW.truckG.rotation.z = TW.pitch;
   TW.truckG.rotation.x = TW.lean;
   TW.truckG.position.y = Math.abs(t.v) > 10 ? Math.sin(performance.now() / 70) * (road ? 0 : 0.45) : 0;
   SFX.engine(TW.drove && !twCardOpen() && !TW.frame, Math.min(1, Math.abs(t.v) / TRUCK.speed), 0, false);
   TW.spin = (TW.spin || 0) + t.v * dt / 14;
-  TW.steer = (TW.steer || 0) + (turn * 0.45 - (TW.steer || 0)) * (1 - Math.exp(-dt * 9));
+  TW.steer = t.steer || 0;
   for (const wl of TW.wheels) { wl.spin.rotation.x = TW.spin; if (wl.front) wl.turnG.rotation.y = -TW.steer; }
-  twTow(dt);
+  twTow(false);
   twLife(dt);
   townSun(false);
   twFade(dt);
@@ -1077,16 +1127,17 @@ function townUpdate(dt) {
 }
 function townCamera(dt, snap) {
   const t = TW.truck, m = G.mower, up = UPRIGHT.mq.matches;
-  camYaw = snap ? t.rot : camYaw + wrapAngle(t.rot - camYaw) * (1 - Math.exp(-dt * 3.2));
-  const fx = Math.cos(camYaw), fz = Math.sin(camYaw), dist = up ? 500 : 400;       // back far enough to see the trailer
-  const pos = new THREE.Vector3(m.x - fx * dist, up ? 320 : 240, m.y - fz * dist), look = new THREE.Vector3(m.x + fx * 60, 20, m.y + fz * 60);
+  camYaw = snap ? t.rot : camYaw + wrapAngle(t.rot - camYaw) * (1 - Math.exp(-dt * 2.4));
+  TW.back = snap ? 0 : (TW.back || 0) + ((t.v < 0 ? 1 : 0) - (TW.back || 0)) * (1 - Math.exp(-dt * 2.5));   // backing up: rise and see the trailer
+  const fx = Math.cos(camYaw), fz = Math.sin(camYaw), dist = (up ? 500 : 400) + 60 * TW.back;       // back far enough to see the trailer
+  const pos = new THREE.Vector3(m.x - fx * dist, (up ? 320 : 240) + 110 * TW.back, m.y - fz * dist), look = new THREE.Vector3(m.x + fx * (60 - 140 * TW.back), 20, m.y + fz * (60 - 140 * TW.back));
   const k = snap ? 1 : 1 - Math.exp(-dt * 6);
   camPos.lerp(pos, k); camLook.lerp(look, k);
   camera.position.copy(camPos);
   G.shake = (G.shake || 0) * Math.exp(-dt * 7);
   if (G.shake > 0.01) camera.position.add(tmpV.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(G.shake * 7));
   camera.lookAt(camLook);
-  const fov = CAMERA.fov + (up ? 24 : 0) + 5 * (G.throttle || 0);
+  const fov = CAMERA.fov + (up ? 24 : 0) + 3 * (G.throttle || 0);
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 // the little map in the corner: the streets, a dot for every job, and you
