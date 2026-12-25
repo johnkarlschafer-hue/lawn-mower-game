@@ -152,6 +152,12 @@
     padding: 18px 28px 20px; text-align: center; color: #e8f5e0; border-radius: 18px;
     background: rgba(27, 42, 22, 0.95); border: 2px solid #8fd16a; box-shadow: 0 8px 30px rgba(0,0,0,.45);
     animation: popin 0.22s ease-out; }
+  /* the results card: the driving buttons step aside, and after the very first lawn you see your work for a moment first */
+  #touchUI { transition: opacity .25s; }
+  body:has(#results:not(.hidden)) #touchUI { opacity: 0; pointer-events: none; }
+  body:has(#results:not(.hidden)) #touchUI * { pointer-events: none; }
+  body.firstCut #results { animation: cardLate .3s .8s ease-out backwards; }
+  @keyframes cardLate { from { visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.85); } }
   @keyframes popin { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
   .card h1 { margin: 0; font-size: 26px; font-weight: 600; }
   .card p { margin: 10px 0; line-height: 1.55; font-size: 15px; }
@@ -5309,6 +5315,7 @@ function autumnNow(y = YARD) {
 }
 function loadYard(id) {
   YARD = typeof id === 'object' ? id : (YARDS.find(y => y.id === id) || YARDS[0]);   // (an object = a yard from the editor)
+  document.body.classList.remove('firstCut');
   AUTUMN = autumnNow();
   rainbowU.value = YARD.rainbow ? 1 : 0;
   snowU.value = YARD.snow ? 1 : 0;
@@ -6820,7 +6827,7 @@ function update(dt) {
 // the very first lawn: near the end the last bits cut themselves, in a quick wave that runs out from the mower, and the job is done
 function finishFirstLawn(dt) {
   const m = G.mower;
-  if (!G.wave) { G.wave = { r: 0, x: m.x, y: m.y, at: G.elapsed }; SFX.chime(3); }
+  if (!G.wave) { G.wave = { r: 0, x: m.x, y: m.y, at: G.elapsed }; SFX.chime(3); document.body.classList.add('firstCut'); }
   const w = G.wave;
   w.r += dt * 480;
   let left = 0, puffs = 0;
@@ -6971,13 +6978,14 @@ function checkMilestones() {
   while (G.milestone < marks.length && f >= marks[G.milestone]) {
     const k = G.milestone++;
     if (k < 3) { SFX.chime(k); pop(G.mower.x, G.mower.y, txt`${Math.round(marks[k] * 100)}% done!`, '#c6f0a8', 18); }
+    else if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) return;      // (the first lawn finishes itself)
     else { G.hunting = true; SFX.chime(3); pop(G.mower.x, G.mower.y, txt`Almost! Find the last bits →`, '#fff3a0', 18); }
   }
 }
 
 // Point the ground arrow at the nearest uncut grass (checked a few times a second)
 function updateFinder(dt) {
-  if (!G.hunting) { finder.visible = false; return; }
+  if (!G.hunting || G.wave) { finder.visible = false; return; }
   const m = G.mower;
   G.finderT -= dt;
   if (G.finderT <= 0) {
