@@ -117,6 +117,10 @@ def main():
                     path = os.path.join(dest, 'game', f)
                     css = open(path, encoding='utf-8').read()
                     if "url('../fonts/" in css: open(path, 'w', encoding='utf-8').write(css.replace("url('../fonts/", "url('../../../fonts/"))
+            if DEMO:                        # the same for fonts a game page fetches ahead of time
+                path = os.path.join(dest, 'index.html')
+                page = open(path, encoding='utf-8').read()
+                if 'href="fonts/' in page: open(path, 'w', encoding='utf-8').write(page.replace('href="fonts/', 'href="../../fonts/'))
             inject(os.path.join(dest, 'index.html'))
     total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs)
     print(f'Built {OUT} ({total / 1e6:.1f} MB). Try it: cd {os.path.relpath(OUT, ROOT)} && python3 -m http.server 8000')
