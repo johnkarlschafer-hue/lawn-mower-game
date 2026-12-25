@@ -208,7 +208,10 @@
     .card h1 { font-size: 20px; }
     .card p { font-size: 13px; line-height: 1.35; }
     .card .btns { flex-wrap: wrap; gap: 8px; }
-    #steerPad { transform: scale(0.82); transform-origin: left bottom; }
+    #pullBtn { white-space: nowrap; font-size: min(26px, 6.2vw); padding: 16px 22px; }
+    /* low and wide, so it doesn't cover the boy; it ends just before REV */
+    #steerPad { transform: scale(0.82); transform-origin: left bottom; height: 182px; width: clamp(122px, calc((100vw - 230px) / .82), 230px); }
+    #steerPad .hint { font-size: 14px; line-height: 1.05; }
     #gasBtn { width: 96px; height: 96px; font-size: 20px; }
     #revBtn { right: 124px; width: 64px; height: 64px; font-size: 13px; }
   }
@@ -286,7 +289,8 @@
     #hub .row .sub2 { font-size: 11px; }
     #hub .row img.pic { width: 72px; height: 45px; }
     #hub .top { font-size: 13px; }
-    #pullBtn { font-size: 20px; padding: 12px 24px; }
+    #pullBtn { font-size: 20px; padding: 12px 24px; white-space: nowrap; }
+    body.touch #pullBtn { left: calc(50% + 56px); }   /* between the steering pad and REV */
   }
 
   /* =====================================================================
@@ -642,7 +646,7 @@
     #hud #altBtn { font-size: 15px; line-height: 1; padding: 4px 7px; }
   }
   @media (max-width: 380px) { #hud #finishBtn { font-size: 11px; } #hud .fbar { width: 22px; } }
-  @media (max-width: 345px) { #hud #timer { display: none; } #hud .bar { width: 40px; } #hud .fuel { display: none; } #steerPad { transform: scale(.72) !important; } }
+  @media (max-width: 345px) { #hud #timer { display: none; } #hud .bar { width: 40px; } #hud .fuel { display: none; } #steerPad { transform: scale(.72) !important; } #steerPad::before, #steerPad::after { display: none; } }
 </style>
 <!-- Three.js is the 3D engine. This tells the browser where to download it from. -->
 <script>
@@ -916,6 +920,7 @@ const CAMERA = {
   fov: 55,
   turning: { dist: 205, height: 215, side: 34, ahead: 150, lag: 2.6 },
   fixed:   { dist: 215, height: 245, side: 0,  ahead: 95,  lag: 4 },
+  hillsUp: { height: 0.85, ahead: 1.35, back: 1.18 },   // ...the same on a phone held upright: further back, or the boy is half off the narrow screen
   hills:   { height: 0.65, ahead: 1.5 }     // on hilly yards: a lower camera that looks further ahead, so the slope shows against the horizon
 };
 
@@ -4825,7 +4830,7 @@ function spawnPet(force) {
   clearPets();
   if (YARD.pets) {                                     // a yard with several animals: they're always out
     for (const [kind, name] of YARD.pets) addPet(kind, name);
-    if (pets.length) setTimeout(() => pets.length && !G.finished && pop(pets[0].x, pets[0].y, txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
+    if (pets.length) setTimeout(() => pets.length && !G.finished && pop(pets[0].x, pets[0].y, YARD.snow ? txt`Rudolph is out in the snow — go around him!` : txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
     return;
   }
   const info = YARD.pet;
@@ -4836,7 +4841,7 @@ function spawnPet(force) {
 }
 // the pet walks or runs to a new spot (away from you, if it got startled)
 function petGo(pet, run) {
-  const to = petSpot(pet.R, run ? G.mower : null, run ? 260 : 0);
+  const to = run ? petSpot(pet.R, G.mower, 260) || petSpot(pet.R, G.mower, 150) || petSpot(pet.R, G.mower, 90) : petSpot(pet.R, null, 0);   // (small yards don't have a spot that far away)
   if (!to) return;
   pet.target = to; pet.state = run ? 'run' : 'walk';
 }
@@ -4846,6 +4851,25 @@ function petNotice(pet) {   // a bark or a meow, and off it goes
   if (pet.kind === 'dog') { SFX.bark(); pop(pet.x, pet.y, txt`Woof!`, '#ffffff', 18); }
   else { SFX.meow(); pop(pet.x, pet.y, txt`Meow!`, '#ffffff', 18); }
   petGo(pet, true);
+}
+// room for the animal at (x, y)? Moving away from the mower is always fine, and one that's boxed in between you
+// and a tree or a wall can squeeze through
+function petFits(p, x, y) {
+  const m = G.mower, R = p.R * (p.stuck > 0.6 ? 0.35 : 1), d = Math.hypot(x - m.x, y - m.y);
+  if (d < p.R + MOWER.bodyRadius && d < Math.hypot(p.x - m.x, p.y - m.y)) return false;
+  return !(x < R || y < R || x > YARD_W - R || y > YARD_H - R || obstacleHit(x, y, R));
+}
+// something in the way: take the clearest way round it for half a second (when running: the one that leads away from you)
+function petDodge(p) {
+  const m = G.mower, home = Math.atan2(p.target.y - p.y, p.target.x - p.x), away = Math.atan2(p.y - m.y, p.x - m.x);
+  let best = -1;
+  for (let i = 0; i < 16; i++) {
+    const a = home + i * Math.PI / 8;
+    let far = 0;
+    while (far < 60 && petFits(p, p.x + Math.cos(a) * (far + 6), p.y + Math.sin(a) * (far + 6))) far += 6;
+    const score = far + 14 * (1 + Math.cos(a - (p.state === 'run' ? away : home))) + Math.random() * 6;
+    if (far && score > best) { best = score; p.dodge = a; p.dodgeT = 0.25 + far / 120; }
+  }
 }
 function updatePet(dt) { for (const p of pets) updateOnePet(p, dt); }
 function updateOnePet(p, dt) {
@@ -4869,15 +4893,21 @@ function updateOnePet(p, dt) {
     const speed = p.state === 'run' ? 120 : 35;
     if (dist < 6) { p.state = 'rest'; p.timer = 7 + Math.random() * 12; }
     else {
-      const want = Math.atan2(dy, dx);
-      p.rot += wrapAngle(want - p.rot) * Math.min(1, dt * 6);
-      const nx = p.x + Math.cos(p.rot) * speed * dt, ny = p.y + Math.sin(p.rot) * speed * dt;
-      const hitMower = Math.hypot(nx - m.x, ny - m.y) < p.R + MOWER.bodyRadius;
+      p.dodgeT = (p.dodgeT || 0) - dt;
+      const off = wrapAngle((p.dodgeT > 0 ? p.dodge : Math.atan2(dy, dx)) - p.rot);
+      p.rot += off * Math.min(1, dt * (p.state === 'run' ? 12 : 6));
       // (obstacleHit counts the other animals too, so step aside from ourselves first)
       const self = pets.indexOf(p); pets.splice(self, 1);
-      const blocked = obstacleHit(nx, ny, p.R); pets.splice(self, 0, p);
-      if (blocked || nx < p.R || ny < p.R || nx > YARD_W - p.R || ny > YARD_H - p.R || hitMower) petGo(p, p.state === 'run');
-      else { p.x = nx; p.y = ny; moving = true; p.walk += speed * dt; }
+      const nx = p.x + Math.cos(p.rot) * speed * dt, ny = p.y + Math.sin(p.rot) * speed * dt;
+      if (petFits(p, nx, ny)) {
+        if (Math.abs(off) < 1.2) { p.x = nx; p.y = ny; moving = true; p.walk += speed * dt; }   // (a sharp turn: on the spot)
+        p.stuck = Math.max(0, (p.stuck || 0) - dt * 0.5);
+      } else {
+        p.stuck = (p.stuck || 0) + dt;
+        if (p.dodgeT <= 0) petDodge(p);
+        if (p.stuck > 3) { p.stuck = 1; petGo(p, p.state === 'run'); }                          // no luck: somewhere else then
+      }
+      pets.splice(self, 0, p);
     }
   }
   // animation: legs walk, tail wags (dog) or swishes (cat), lying down when resting
@@ -6781,7 +6811,7 @@ window.addEventListener('pagehide', pauseGame);
 const UPRIGHT = { mq: window.matchMedia(UPRIGHT_PHONE), told: false };
 function uprightTip() {
   if (UPRIGHT.told || !UPRIGHT.mq.matches || TITLE.on || G.inHub || G.finished) return;
-  if (!$('intro').classList.contains('hidden')) { setTimeout(uprightTip, 1500); return; }   // (not on top of the job card)
+  if (!$('intro').classList.contains('hidden') || PAUSE.on || $('notes').children.length) { setTimeout(uprightTip, 1500); return; }   // (not on top of a card or a note)
   UPRIGHT.told = true; track('played-upright');
   const m = $('rotateMsg'); m.classList.add('show');
   setTimeout(() => m.classList.remove('show'), 4500);
@@ -7372,8 +7402,8 @@ function updateCamera(dt, snap) {
     camYaw = snap ? targetYaw : camYaw + wrapAngle(targetYaw - camYaw) * (1 - Math.exp(-dt * cfg.lag));
     const fx = Math.cos(camYaw), fz = Math.sin(camYaw), rx = -fz, rz = fx;
     const z = G.trimming ? 0.8 : activeMower().cam;   // bigger machines: the camera sits a bit further back
-    const gh = hAt(m.x, m.y), hl = HG.on ? CAMERA.hills : { height: 1, ahead: 1 };
-    const px = m.x - fx * cfg.dist * z + rx * cfg.side, pz = m.y - fz * cfg.dist * z + rz * cfg.side;
+    const gh = hAt(m.x, m.y), hl = HG.on ? CAMERA[UPRIGHT.mq.matches ? 'hillsUp' : 'hills'] : { height: 1, ahead: 1 }, back = cfg.dist * z * (hl.back || 1);
+    const px = m.x - fx * back + rx * cfg.side, pz = m.y - fz * back + rz * cfg.side;
     const lx = m.x + fx * cfg.ahead * z * hl.ahead, lz = m.y + fz * cfg.ahead * z * hl.ahead;
     // on hills the camera looks at the ground ahead of you, so it tips up when you drive uphill and down when you go downhill
     pos = new THREE.Vector3(px, cfg.height * z * hl.height + Math.max(gh, hAt(px, pz)), pz);
@@ -7495,7 +7525,13 @@ function updateHud() {
 // Short shouts ("Bonk!", "+12") float up from the mower. Anything four words or longer goes on a
 // paper slip at the top instead, and stays up long enough to read (longer for longer messages).
 const NOTE_COL = { '#ffab7a': '#c0634a', '#ff8a6b': '#b3261e', '#fff3a0': '#d9a400', '#ffe9a3': '#d9a400', '#c6f0a8': '#4f8f3a', '#9be37a': '#4f8f3a' };
-function note(text, color) {
+function note(text, color, yard = YARD) {
+  if (yard !== YARD) return;                                     // (it waited, and you're on another job by now)
+  if (!$('intro').classList.contains('hidden') || PAUSE.on) {    // a card is up: wait until it's gone, instead of lying on top of it
+    clearTimeout(note.wait?.[text]);
+    (note.wait ||= {})[text] = setTimeout(() => note(text, color, yard), 300);
+    return;
+  }
   const box = $('notes');
   for (const el of box.children) if (el.textContent === text && !el.classList.contains('out')) { clearTimeout(el.t); el.t = setTimeout(() => noteOut(el), el.ms); return; }
   while (box.children.length >= 2) box.firstChild.remove();       // two at a time is plenty
@@ -7550,7 +7586,7 @@ function showIntro() {
       ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${k === 'bronze' ? txt`finish` : medalT[k] + 's'}</span>`).join('')}
     </div>`}
     ${RUN.lesson && G.ghostData ? txt`<p style="color:#2f6fae">The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
-    ${isPhone
+    ${!RUN.paid ? txt`<p>Long, straight stripes are quickest · chain them for a combo · don't overlap</p>` : isPhone
       ? txt`<p>Straight stripes earn tips · chain them for a combo · don't overlap · watch your gas </p>`
       : txt`<p>Long, straight stripes on uncut grass earn tips.<br>Do them in a row for a combo!<br>
          Don't drive over cut grass too long, and watch your gas </p>`}
@@ -7723,7 +7759,7 @@ function finish(reason) {
       : YARD.pay ? txt`Practice — a paid job would have earned ${money(total)}` : '',
     ...bizLines,
     ghostLine, comment, mowerHint(medal),
-    isBest ? txt`★ New personal best!` : (bestDone ? txt`Your best: ${best.time.toFixed(1)}s` : '')
+    isBest ? (done && txt`★ New personal best!`) : (bestDone ? txt`Your best: ${best.time.toFixed(1)}s` : '')
   ].filter(Boolean);
   const title = reason === 'gas' && medal === 'none' ? txt`Out of gas!` :
                 medal === 'none' ? (done ? txt`Too slow for a medal` : txt`Not finished`) : txt`${MEDAL_NAME[medal]} medal!`;
@@ -7731,7 +7767,7 @@ function finish(reason) {
   const scoreBox = `<div class="lawnScore"><span class="grade g${LS.grade}">${LS.grade}</span>
       <div><div class="big">${txt`Lawn score <b>${LS.score}</b>/100`}${LS.perfect ? `<span class="perfect">${txt`Perfect lawn`}</span>` : ''}</div>
       <div class="small">${txt`Cut ${LS.parts.cut}/60 · Straight lines ${LS.parts.lines}/20 · Little overlap ${LS.parts.overlap}/10 · Speed ${LS.parts.speed}/10`}</div>
-      <div class="small">${newBestScore ? txt`★ Your best score on this yard!` : txt`Your best score here: ${bestScore}`}</div></div></div>`;
+      <div class="small">${newBestScore ? (done ? txt`★ Your best score on this yard!` : '') : txt`Your best score here: ${bestScore}`}</div></div></div>`;
   const goal = RUN.paid && !RUN.lesson && !RUN.daily ? nextGoal() : null;
   if (first) {
     // the first results card: the medal, the money and the next lawn. The numbers start from the second yard.
