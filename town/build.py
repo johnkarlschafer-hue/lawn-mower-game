@@ -90,6 +90,36 @@ def world():
     shutil.copy(os.path.join(TOWN, 'town-es.js'), os.path.join(OUT, 'lang', 'town-es.js'))
 
 
+def old_css(value):
+    """'inset: a b c d' written out as top, right, bottom, left (iPhones before iOS 14.5 skip the short word)."""
+    parts, depth, word = [], 0, ''
+    for ch in value.strip():
+        depth += (ch == '(') - (ch == ')')
+        if ch.isspace() and depth == 0:
+            if word: parts.append(word)
+            word = ''
+        else: word += ch
+    if word: parts.append(word)
+    top = parts[0]; right = parts[1] if len(parts) > 1 else top
+    return 'top: %s; right: %s; bottom: %s; left: %s' % (top, right, parts[2] if len(parts) > 2 else top, parts[3] if len(parts) > 3 else right)
+
+
+def old_phones():
+    """Every page, style sheet and script of the package, made to work on older iPhones too."""
+    for d, dirs, files in os.walk(OUT):
+        dirs[:] = [x for x in dirs if x != 'vendor']
+        for f in files:
+            if not f.endswith(('.html', '.css', '.js')): continue
+            path = os.path.join(d, f)
+            text = open(path, encoding='utf-8').read()
+            new = re.sub(r'(?<![-\w.])inset\s*:\s*((?=[-0-9a-z(])[^;}"\'`]+)(?=[;}"\'`])', lambda m: old_css(m.group(1)), text)
+            def tall(m):                    # a height set only in dvh (iOS 15.4 on) gets a plain one in front
+                if 'max-height' in new[max(0, m.start() - 70):m.start()]: return m.group(0)
+                return 'max-height: calc(100vh - %s); %s' % (m.group(1), m.group(0))
+            new = re.sub(r'max-height: calc\(100dvh - (\d+px)\)', tall, new)
+            if new != text: open(path, 'w', encoding='utf-8').write(new)
+
+
 def inject(path):
     html = open(path, encoding='utf-8').read()
     if 'town.js' in html: return
@@ -135,6 +165,7 @@ def main():
                 page = open(path, encoding='utf-8').read()
                 if 'href="fonts/' in page: open(path, 'w', encoding='utf-8').write(page.replace('href="fonts/', 'href="../../fonts/'))
             inject(os.path.join(dest, 'index.html'))
+    old_phones()
     total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs)
     print(f'Built {OUT} ({total / 1e6:.1f} MB). Try it: cd {os.path.relpath(OUT, ROOT)} && python3 -m http.server 8000')
 
