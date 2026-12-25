@@ -161,7 +161,7 @@
   @media (pointer: coarse) { #results .btns.main { position: sticky; bottom: -14px; z-index: 1; margin: 8px -14px 0; padding: 8px 14px 10px; background: var(--paper); border-top: 1px dashed rgba(60,50,30,.35); box-shadow: 0 8px 0 var(--paper); }
     #results .btns.main button.big { font-size: 21px; padding: 9px 14px; } }
   @media (pointer: coarse) and (max-height: 500px) {
-    #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -40px 0; padding: 6px 12px 8px; }
+    #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -28px 0; padding: 6px 12px 8px; }
     #results .btns.main button, #results .btns.main button.big { font-size: 15px; padding: 6px 12px; margin: 0; }
   }
   body.firstCut #results { animation: cardLate .3s .8s ease-out backwards; }
@@ -619,6 +619,29 @@
   @media (max-width: 460px) { body:has(#toolBtn:not(.hidden)) #timer { display: none; } }
   /* very short screens (a phone on its side with the browser's bars showing): a smaller map, so it doesn't cover the steering pad */
   @media (max-height: 360px) { body.touch #miniWrap { width: 15vw; min-width: 96px; } }
+  /* thumbs need room: the small choice buttons (settings, yard editor) are at least 32px high on touch screens */
+  @media (pointer: coarse) {
+    #title .set button, #edPanel .set button, #edPanel .selbox button, #edPanel .tabs button { min-height: 32px; min-width: 32px; }
+    #edPanel .tools button { min-height: 34px; }
+    #edPanel button.sw { width: 30px; height: 30px; min-width: 0; min-height: 0; }
+    #title .myrow button { min-height: 32px; }
+  }
+  /* the yard editor on a phone held upright: the plan on top, the buttons under it (side by side, the plan was squeezed away to nothing) */
+  @media (orientation: portrait) and (max-width: 700px) {
+    #editor { flex-direction: column; }
+    #edPlanWrap { flex: none; height: 78vw; max-height: 55vh; }
+    #edSide { max-width: none; }
+  }
+  /* phones held upright, down to 320px wide: the paper never gets wider than the screen, and Finish stays on it */
+  @media (max-width: 420px) {
+    #title { min-width: 0; width: 94vw; max-width: 94vw; }
+    #hud { gap: 4px; }
+    #hud .bar { width: 50px; }
+    #hud button, #hud #finishBtn { padding: 4px 6px; letter-spacing: 0; }
+    #hud #altBtn { font-size: 15px; line-height: 1; padding: 4px 7px; }
+  }
+  @media (max-width: 380px) { #hud #finishBtn { font-size: 11px; } #hud .fbar { width: 22px; } }
+  @media (max-width: 345px) { #hud #timer { display: none; } #hud .bar { width: 40px; } #hud .fuel { display: none; } #steerPad { transform: scale(.72) !important; } }
 </style>
 <!-- Three.js is the 3D engine. This tells the browser where to download it from. -->
 <script>
@@ -777,7 +800,15 @@ const PLAYER = (() => { let g = null; try { g = localStorage.getItem('lmg3d_play
 function txt(strs, ...vals) {
   const key = typeof strs === 'string' ? strs : strs.join('{}');
   const tr = PLAYER.girl && DICT[key + '@f'] !== undefined ? DICT[key + '@f'] : DICT[key];
-  if (tr === undefined) { let i = 0; return key.replace(/\{\}/g, () => vals[i++] ?? ''); }
+  if (tr === undefined) {
+    // English: "The Kowalskis" + "'s lawn" reads "the Kowalskis' lawn"
+    let i = 0;
+    return key.replace(/([a-z]:? )?\{\}('s\b)?/g, (_, before = '', own = '') => {
+      let v = vals[i++] ?? '';
+      if (typeof v === 'string' && own && v.startsWith('The ')) v = (before ? 'the ' : 'The ') + v.slice(4);
+      return before + v + (own && /s$/.test(v) ? "'" : own);
+    });
+  }
   let i = 0;
   return tr.replace(/\{(\d*)\}/g, (_, n) => n === '' ? (vals[i++] ?? '') : (vals[+n] ?? ''));
 }
@@ -1753,7 +1784,7 @@ function swingBlocks(x, y, rot) {
   return swings.some(p => circleHitsRect(ox, oy, 4, { x: p.x + 4, y: p.y + 4, w: p.w - 8, h: p.h - 8 }));
 }
 function collides(x, y, rot, noKid) {
-  const R = MOWER.bodyRadius;
+  const R = MOWER.bodyRadius - (G.squeeze || 0);
   if (x - R < 0 || x + R > YARD_W || y - R < 0 || y + R > YARD_H) return true;
   for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < R + p.R) return true;    // don't run over the dog!
   return obstacleHit(x, y, R) || swingBlocks(x, y, rot) || (!noKid && kidHit(x, y, rot));
@@ -6379,6 +6410,7 @@ function tiltProblem(msg) {
 }
 clickBtn('levelBtn', () => { lockSideways(); levelSoon(txt`Level set`); });
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
+if (isPhone) document.querySelector('#pullBtn small').textContent = txt`tap fast`;
 // phones held upright get the "turn it sideways" note; tablets (wider than 700px) can be played either way
 const UPRIGHT_PHONE = '(orientation: portrait) and (pointer: coarse) and (max-width: 700px)';
 // ---- full screen: no browser bars around the game ----
@@ -6747,6 +6779,7 @@ function uprightTip() {
   setTimeout(() => m.classList.remove('show'), 4500);
 }
 
+const SQUEEZE = { near: 14, after: 1, slack: 4 };
 function update(dt) {
   if (G.finished || G.inHub) return;
   if (RUN.watch) return watchUpdate(dt);
@@ -6868,6 +6901,11 @@ function update(dt) {
     m.x = nx; m.y = ny;
   }
   const moved = Math.hypot(m.x - prevX, m.y - prevY);
+  // Some gaps (between a tree and the fence, say) are exactly as wide as a mower: you could slide in and never line up
+  // well enough to get out again. Pushing for a second without getting anywhere makes the mower a tiny bit slimmer until it's free.
+  if (G.squeeze) { const q = G.squeeze; G.squeeze = 0; if (collides(m.x, m.y, m.rot, true)) G.squeeze = q; }
+  if (!G.anchor || drive === 0 || Math.hypot(m.x - G.anchor.x, m.y - G.anchor.y) > SQUEEZE.near) G.anchor = { x: m.x, y: m.y, t: 0 };
+  else if ((G.anchor.t += dt) > SQUEEZE.after) G.squeeze = SQUEEZE.slack;
 
   let newlyCut = 0;
   if (G.started && !G.stalled) {
@@ -7800,7 +7838,7 @@ function buyThing(id) {
     const m = MOWERS.find(v => v.id === id);
     if (!m || m.hidden || c.money < m.price || c.owned.includes(id)) return false;
     c.money -= m.price; c.owned.push(m.id); c.mower = m.id; c.wearOf[m.id] = 0;
-    c.tank = Math.min(c.tank, m.tank);
+    fitTank();
   }
   saveCareer(); SFX.medal('gold'); track('bought-' + id);
   return true;
@@ -7948,7 +7986,11 @@ function helperWaiting(hd) {
   if (career.rep < hd.stars || (hd.summer || 1) > (career.summer || 1)) return false;
   return !hd.after || hd.after.helpers.every(id => yardsKnown(id) >= hd.after.yards);
 }
-const canSize = () => Math.max(BIZ.canSize, Math.round(currentMower().tank * 2.5));
+const canSize = () => Math.max(BIZ.canSize, ...career.owned.map(id => Math.round(mowerById(id).tank * 2.5)));   // the biggest can you own (going back to a small mower doesn't shrink it)
+function fitTank() {                                           // another mower with a smaller tank: the gas that doesn't fit goes back in the can
+  const over = career.tank - currentMower().tank;
+  if (over > 0) { career.tank -= over; career.gasCan = Math.max(career.gasCan, Math.min(canSize(), career.gasCan + over)); }
+}
 function getWear() { return career.wearOf[career.mower] || 0; }
 const grassDays = (y) => career.day - career.lastMowed[y.id];
 const payFactor = (days) => days <= BIZ.overdueDays ? 1 : Math.max(BIZ.minPayFactor, 1 - (days - BIZ.overdueDays) * BIZ.overduePenalty);
@@ -8051,7 +8093,7 @@ function testDriveCard(cut) {
     <p><b>${mw.name}</b></p>
     <p>${txt`You cut ${pct(cut)} of the test lawn in ${TEST_SECS} seconds.`}${before && cut <= before ? ' ' + txt`(Your best with it: ${pct(before)}.)` : ''}</p>
     <p>${cmp}</p>
-    <p class="small">${GOOD_FOR[mw.id] || mw.like} ${HILL_NOTE[mw.type] || ''}</p>
+    <p class="small">${GOOD_FOR[mw.id] || mw.like[0].toUpperCase() + mw.like.slice(1) + '.'} ${HILL_NOTE[mw.type] || ''}</p>
     <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${dollars(career.money)}`}</p>
     <div class="btns">
       ${owned || !afford ? '' : `<button id="tdBuy">${txt`Buy · $${mw.price}`}</button>`}
@@ -8069,7 +8111,7 @@ function testDriveCard(cut) {
     const c = career;
     if (c.money < mw.price || c.owned.includes(mw.id)) return;
     c.money -= mw.price; c.owned.push(mw.id); c.mower = mw.id; c.wearOf[mw.id] = 0;
-    c.tank = Math.min(c.tank, mw.tank);
+    fitTank();
     saveCareer(); SFX.medal('gold'); track('bought-after-test-' + mw.id);
     endTestDrive();
   });
@@ -8419,7 +8461,7 @@ function rollDay() {
   for (const hd of hired()) {
     const h = career.helpers[hd.id];
     h.today = 0;
-    if (h.plan === 'wage') { career.money -= HELP.wage; h.cost += HELP.wage; }
+    if (h.plan === 'wage') { const w = Math.min(HELP.wage, Math.max(0, career.money)); career.money -= w; h.cost += w; }   // (never into debt)
   }
   career.day++;
   career.slot = 0;
@@ -8599,7 +8641,7 @@ function showHub() {
   const wear = getWear();
   const cond = wear < 25 ? txt`<span class="good">Runs well</span>` : wear < 50 ? txt`A bit worn` : txt`<span class="warn">Needs a tune-up — it may stall!</span>`;
   const meter = (f) => `<span class="meter"><i style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></i></span>`;
-  const can = canSize(), fillL = can - c.gasCan, fillCost = Math.min(fillL * BIZ.gasPrice, c.money);
+  const can = canSize(), fillL = Math.max(0, can - c.gasCan), fillCost = Math.max(0, Math.min(fillL * BIZ.gasPrice, c.money));
   const bladeRow = c.owned.includes('walk30') && !(c.upg && c.upg.blade)
     ? `<div class="row"><div class="info"><div class="name">${txt`Sharp new blade`}</div><div class="sub2">${txt`For Dad's mower: it cuts cleaner, so you walk faster`}</div></div>
       <button data-goalbuy="blade" ${c.money >= BIZ.bladePrice ? '' : 'disabled'}>${txt`Buy · $${BIZ.bladePrice}`}</button></div>` : '';
@@ -8724,12 +8766,12 @@ function showHub() {
   on('[data-buy]', b => {
     const m = MOWERS.find(v => v.id === b.dataset.buy);
     c.money -= m.price; c.owned.push(m.id); c.mower = m.id; c.wearOf[m.id] = 0;
-    c.tank = Math.min(c.tank, m.tank);
+    fitTank();
     SFX.medal('gold'); showHub();
   });
   on('[data-goalbuy]', b => { if (buyThing(b.dataset.goalbuy)) showHub(); });
   on('[data-test]', b => startTestDrive(b.dataset.test));
-  on('[data-use]', b => { c.mower = b.dataset.use; c.tank = Math.min(c.tank, currentMower().tank); showHub(); });
+  on('[data-use]', b => { c.mower = b.dataset.use; fitTank(); showHub(); });
   // secret: tap the title 5 times to show or hide the practice tools
   $('hubTitle').addEventListener('click', () => {
     const now = performance.now();

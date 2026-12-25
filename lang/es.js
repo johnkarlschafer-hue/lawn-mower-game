@@ -513,6 +513,7 @@ window.GR_LANG.es = {
   "Share": "Compartir",
   "← My yards": "← Mis jardines",
   "PULL THE CORD": "¡TIRA DE LA CUERDA!",
+  "tap fast": "toca rápido",
   "tap fast · or press SPACE": "toca rápido · o pulsa ESPACIO",
   "Clean stripe building up": "Franja limpia en marcha",
   "Swap mower / trimmer (T)": "Cambiar cortacésped / desbrozadora (T)",
