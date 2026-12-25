@@ -2987,12 +2987,12 @@ scene.add(yardGroup);
 
 // Trees: a ring of mulch, a trunk with branches and a soft, lumpy leafy crown
 const barkTex = stripeTex(64, 128, '#7a5636', [['#5e4128', 18, 2], ['#8c6643', 10, 1.5]], true, seeded(4), [2, 3]);
-function leafBlob(s, seed, base) {
+function leafBlob(s, seed, base, lit = 0xd8f07a) {   // lit = the color its sunny side leans to
   let geo = new THREE.IcosahedronGeometry(s, 3);
   geo.deleteAttribute('normal'); geo.deleteAttribute('uv');
   geo = mergeVertices(geo);                       // join the corners so the shape shades smoothly
   const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), v = new THREE.Vector3();
-  const dark = new THREE.Color(base).multiplyScalar(0.45), light = new THREE.Color(base).lerp(new THREE.Color(0xd8f07a), 0.3);
+  const dark = new THREE.Color(base).multiplyScalar(0.45), light = new THREE.Color(base).lerp(new THREE.Color(lit), 0.3);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const big = noise3(v.x * 0.06 + seed, v.y * 0.06 + 3, v.z * 0.06);
@@ -3067,7 +3067,7 @@ function buildTree(x, z, r, rnd, mulch, parent = scene) {
   }
   const inner = new THREE.Color(base).multiplyScalar(0.42).getHex();
   const leaf = mat(0xffffff, { vertexColors: true, roughness: 0.9 });
-  for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner), leaf, cx, cy, cz, g);
+  for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner, base), leaf, cx, cy, cz, g);
   // ...and the leaf cards all over the outside of each clump, facing outward
   const tint = new THREE.Color(base).lerp(new THREE.Color(0xffffff), 0.35);
   const cardMat = addClouds(new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide,
