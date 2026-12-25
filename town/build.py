@@ -14,7 +14,7 @@ the 3D Leaf Me Alone, and a frame the 2D games open in. Grass Routes' index-3d.h
 The other games are read from folders next to this one (../pane-relief and so on), on the branch named in GAMES
 (no checkout needed: git archive reads the branch). Each game page gets two lines at the very top of <head>:
 window.__PORTAL = 'town' and town.js. The games' own code is not changed."""
-import io, os, re, shutil, subprocess, sys, tarfile
+import json, io, os, re, shutil, subprocess, sys, tarfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOWN = os.path.join(ROOT, 'town')
@@ -71,6 +71,11 @@ def world():
     html = swap(html, 'function pauseGame() {\n', "function pauseGame() {\n  if (document.body.classList.contains('inleaf')) return leafPause();\n", 'the pause card')
     html = swap(html, 'if (!G.started || G.finished || RUN.watch ||', 'if (!G.started || G.finished || RUN.leaf || RUN.watch ||', 'saving a run')   # (a leaf job is not a lawn to carry on with)
     html = swap(html, '<script src="lang/es.js"></script>', first + '<script src="lang/es.js"></script>\n<script src="lang/town-es.js"></script>', 'the language line')
+    # iPhones also call sleeping sound "interrupted", and only a finished tap may wake it
+    html = swap(html, "if (this.ctx.state === 'suspended') this.ctx.resume(); return; }",
+                "if (this.ctx.state !== 'running' && !document.body.classList.contains('paused')) this.ctx.resume().catch(() => {}); return; }", 'starting the sound')
+    html = swap(html, "window.addEventListener('pointerdown', () => SFX.init());",
+                "window.addEventListener('pointerdown', () => SFX.init());\nwindow.addEventListener('touchend', () => SFX.init(), { passive: true });", 'waking the sound')
     if not LEAF:                                    # the town shows whole dollars everywhere (the price of a litre of gas keeps its cents)
         html = html.replace("'$' + v.toFixed(2)", "'$' + Math.round(v)")
         html = html.replace("function dollars(v) { return v.toFixed(2).replace('.00', ''); }", 'function dollars(v) { return Math.round(v); }')
@@ -120,6 +125,24 @@ def old_phones():
             if new != text: open(path, 'w', encoding='utf-8').write(new)
 
 
+# iPhones before iOS 15.4 throw away a style rule that uses :has(), so the two that matter become plain classes set by a few lines of script
+HAS = {'body:has(#results:not(.hidden))': ('body.resultsup', 'results'), 'body:has(#toolBtn:not(.hidden))': ('body.toolup', 'toolBtn')}
+HAS_SCRIPT = """<script>(function () { var w = %s; function see() { for (var c in w) { var el = document.getElementById(w[c]); document.body.classList.toggle(c, !!el && !el.classList.contains('hidden')); } }
+document.addEventListener('DOMContentLoaded', function () { var m = new MutationObserver(see); for (var c in w) { var el = document.getElementById(w[c]); if (el) m.observe(el, { attributes: true, attributeFilter: ['class'] }); } see(); }); })();</script>"""
+
+
+def no_has():
+    path = os.path.join(OUT, 'index.html')
+    html = open(path, encoding='utf-8').read()
+    words = {}
+    for old, (new, el) in HAS.items():
+        if old in html:
+            html = html.replace(old, new)
+            words[new.split('.')[1]] = el
+    if words: html = html.replace('</head>', HAS_SCRIPT % json.dumps(words) + '\n</head>', 1)
+    open(path, 'w', encoding='utf-8').write(html)
+
+
 def inject(path):
     html = open(path, encoding='utf-8').read()
     if 'town.js' in html: return
@@ -166,6 +189,7 @@ def main():
                 if 'href="fonts/' in page: open(path, 'w', encoding='utf-8').write(page.replace('href="fonts/', 'href="../../fonts/'))
             inject(os.path.join(dest, 'index.html'))
     old_phones()
+    no_has()
     total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs)
     print(f'Built {OUT} ({total / 1e6:.1f} MB). Try it: cd {os.path.relpath(OUT, ROOT)} && python3 -m http.server 8000')
 
