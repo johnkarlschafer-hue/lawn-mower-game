@@ -786,7 +786,7 @@ const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path 
 function fillIcons(root = document) { root.querySelectorAll('i[data-ic]').forEach(i => { i.outerHTML = ic(i.dataset.ic); }); }
 fillIcons();
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoundedBoxGeometry as SlowRoundedBox } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -795,6 +795,14 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// boxes with rounded edges: a yard has a few hundred, many of them the same size. Working one out is slow, copying it is quick
+const boxes = new Map();
+function RoundedBoxGeometry(...size) {
+  const key = size.join();
+  if (!boxes.has(key)) { if (boxes.size > 600) boxes.clear(); boxes.set(key, new SlowRoundedBox(...size)); }
+  return new THREE.BufferGeometry().copy(boxes.get(key));
+}
 
 // =====================================================================
 //  SETTINGS — the same yard and rules as the 2D version
@@ -2995,7 +3003,7 @@ scene.add(yardGroup);
 const barkTex = stripeTex(64, 128, '#7a5636', [['#5e4128', 18, 2], ['#8c6643', 10, 1.5]], true, seeded(4), [2, 3]);
 function leafBlob(s, seed, base, lit = 0xd8f07a) {   // lit = the color its sunny side leans to
   if (!leafBlob.ball) {                           // (one plain ball, made once and copied: this runs a few hundred times a yard)
-    const ball = new THREE.IcosahedronGeometry(1, 3);
+    const ball = new THREE.IcosahedronGeometry(1, LEAF_COARSE ? 2 : 3);
     ball.deleteAttribute('normal'); ball.deleteAttribute('uv');
     leafBlob.ball = mergeVertices(ball);          // join the corners so the shape shades smoothly
   }
