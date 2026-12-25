@@ -152,6 +152,12 @@
     padding: 18px 28px 20px; text-align: center; color: #e8f5e0; border-radius: 18px;
     background: rgba(27, 42, 22, 0.95); border: 2px solid #8fd16a; box-shadow: 0 8px 30px rgba(0,0,0,.45);
     animation: popin 0.22s ease-out; }
+  /* the results card: the driving buttons step aside, and after the very first lawn you see your work for a moment first */
+  #touchUI { transition: opacity .25s; }
+  body:has(#results:not(.hidden)) #touchUI { opacity: 0; pointer-events: none; }
+  body:has(#results:not(.hidden)) #touchUI * { pointer-events: none; }
+  body.firstCut #results { animation: cardLate .3s .8s ease-out backwards; }
+  @keyframes cardLate { from { visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.85); } }
   @keyframes popin { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
   .card h1 { margin: 0; font-size: 26px; font-weight: 600; }
   .card p { margin: 10px 0; line-height: 1.55; font-size: 15px; }
@@ -2446,7 +2452,7 @@ function buildGrass(cells) {
   const rnd = seeded(77);
   // one tuft = 4 thin, curved, pointed blades
   const pos = [], col = [], idx = [];
-  const baseC = new THREE.Color(0x22461a), tipC = new THREE.Color(0x86ad55), c = new THREE.Color();   // dark roots, sunlit tips
+  const baseC = new THREE.Color(0x2a5420), tipC = new THREE.Color(0x96c05e), c = new THREE.Color();   // dark roots, sunlit tips
   for (let b = 0; b < 4; b++) {
     const a = rnd() * Math.PI * 2, ox = (rnd() - 0.5) * 2.4, oz = (rnd() - 0.5) * 2.4;
     const h = 5 + rnd() * 3, w = 0.8 + rnd() * 0.5, lean = 0.3 + rnd() * 0.5;
@@ -2987,12 +2993,12 @@ scene.add(yardGroup);
 
 // Trees: a ring of mulch, a trunk with branches and a soft, lumpy leafy crown
 const barkTex = stripeTex(64, 128, '#7a5636', [['#5e4128', 18, 2], ['#8c6643', 10, 1.5]], true, seeded(4), [2, 3]);
-function leafBlob(s, seed, base) {
+function leafBlob(s, seed, base, lit = 0xd8f07a) {   // lit = the color its sunny side leans to
   let geo = new THREE.IcosahedronGeometry(s, 3);
   geo.deleteAttribute('normal'); geo.deleteAttribute('uv');
   geo = mergeVertices(geo);                       // join the corners so the shape shades smoothly
   const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), v = new THREE.Vector3();
-  const dark = new THREE.Color(base).multiplyScalar(0.45), light = new THREE.Color(base).lerp(new THREE.Color(0xd8f07a), 0.3);
+  const dark = new THREE.Color(base).multiplyScalar(0.45), light = new THREE.Color(base).lerp(new THREE.Color(lit), 0.3);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const big = noise3(v.x * 0.06 + seed, v.y * 0.06 + 3, v.z * 0.06);
@@ -3067,7 +3073,7 @@ function buildTree(x, z, r, rnd, mulch, parent = scene) {
   }
   const inner = new THREE.Color(base).multiplyScalar(0.42).getHex();
   const leaf = mat(0xffffff, { vertexColors: true, roughness: 0.9 });
-  for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner), leaf, cx, cy, cz, g);
+  for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner, base), leaf, cx, cy, cz, g);
   // ...and the leaf cards all over the outside of each clump, facing outward
   const tint = new THREE.Color(base).lerp(new THREE.Color(0xffffff), 0.35);
   const cardMat = addClouds(new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide,
@@ -4820,6 +4826,17 @@ function emitClips(x, y, rot, count, power = 1) {
   }
   clips.instanceColor.needsUpdate = true;
 }
+// one single piece that hops up from a spot on the lawn
+function hopClip(x, y) {
+  const i = clipNext; clipNext = (clipNext + 1) % CLIP_N;
+  clipPos.set([x, 5, y], i * 3);
+  clipVel.set([(Math.random() - 0.5) * 50, 60 + Math.random() * 50, (Math.random() - 0.5) * 50], i * 3);
+  clipSpin.set([(Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24], i * 3);
+  clipRot.set([Math.random() * 6, Math.random() * 6, Math.random() * 6], i * 3);
+  clipMax[i] = clipLife[i] = 1 + Math.random() * 0.8;
+  clips.setColorAt(i, clipColors[i % clipColors.length]);
+  clips.instanceColor.needsUpdate = true;
+}
 function updateClips(dt) {
   for (let i = 0; i < CLIP_N; i++) {
     if (clipLife[i] <= 0) continue;
@@ -5298,6 +5315,7 @@ function autumnNow(y = YARD) {
 }
 function loadYard(id) {
   YARD = typeof id === 'object' ? id : (YARDS.find(y => y.id === id) || YARDS[0]);   // (an object = a yard from the editor)
+  document.body.classList.remove('firstCut');
   AUTUMN = autumnNow();
   rainbowU.value = YARD.rainbow ? 1 : 0;
   snowU.value = YARD.snow ? 1 : 0;
@@ -5352,6 +5370,7 @@ function loadYard(id) {
     * (1 + OBSTACLE_PACE * ((YARD.trees || []).length + (YARD.beds || []).length + (YARD.props || []).length));
   for (const k of ['gold', 'silver', 'bronze']) medalT[k] = Math.round(robotT * MEDALS[k] * (YARD.medalEase || 1));
   buildGrass(cellsTemplate);
+  warmWalls();
 }
 
 const G = { cells: new Uint8Array(COLS * ROWS), ghostShown: true, inHub: true, mower: { x: 0, y: 0, rot: 0 } };
@@ -6781,7 +6800,7 @@ function update(dt) {
   updateGhost();
   crewTick(dt);
   updateHud();
-  if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) { finishFirstLawn(); return; }
+  if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) { finishFirstLawn(dt); return; }
   // 95% cut: that's full pay, so say so clearly (players weren't sure when they could stop)
   if (!G.said95 && G.cutCount >= grassTotal * BIZ.fullPayCut && G.cutCount < grassTotal && !RUN.testDrive) {
     G.said95 = true;
@@ -6806,11 +6825,24 @@ function update(dt) {
   if (G.cutCount >= grassTotal && edgesLeft <= 0) finish();
 }
 
-// the very first lawn: near the end the last bits cut themselves, and the job is done
-function finishFirstLawn() {
-  for (let i = 0; i < G.cells.length; i++) if (G.cells[i] === 1) { G.cells[i] = 2; G.cutCount++; trimCell(i % COLS, Math.floor(i / COLS)); }
+// the very first lawn: near the end the last bits cut themselves, in a quick wave that runs out from the mower, and the job is done
+function finishFirstLawn(dt) {
+  const m = G.mower;
+  if (!G.wave) { G.wave = { r: 0, x: m.x, y: m.y, at: G.elapsed }; SFX.chime(3); document.body.classList.add('firstCut'); }
+  const w = G.wave;
+  w.r += dt * 480;
+  let left = 0, puffs = 0;
+  for (let i = 0; i < G.cells.length; i++) {
+    if (G.cells[i] !== 1) continue;
+    const col = i % COLS, row = Math.floor(i / COLS), x = (col + 0.5) * CELL, y = (row + 0.5) * CELL;
+    if (Math.hypot(x - w.x, y - w.y) > w.r) { left++; continue; }
+    G.cells[i] = 2; G.cutCount++; trimCell(col, row);
+    if (puffs++ < 12) hopClip(x, y);
+  }
   updateHud();
-  SFX.chime(3); flash('gold');
+  if (left) return;
+  G.elapsed = w.at;                       // (the wave doesn't count against your time)
+  flash('gold');
   finish('first');
 }
 // the "you can stop now" announcement: a banner across the top for 3 seconds, and the Finish button starts to glow
@@ -6947,13 +6979,14 @@ function checkMilestones() {
   while (G.milestone < marks.length && f >= marks[G.milestone]) {
     const k = G.milestone++;
     if (k < 3) { SFX.chime(k); pop(G.mower.x, G.mower.y, txt`${Math.round(marks[k] * 100)}% done!`, '#c6f0a8', 18); }
+    else if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) return;      // (the first lawn finishes itself)
     else { G.hunting = true; SFX.chime(3); pop(G.mower.x, G.mower.y, txt`Almost! Find the last bits →`, '#fff3a0', 18); }
   }
 }
 
 // Point the ground arrow at the nearest uncut grass (checked a few times a second)
 function updateFinder(dt) {
-  if (!G.hunting) { finder.visible = false; return; }
+  if (!G.hunting || G.wave) { finder.visible = false; return; }
   const m = G.mower;
   G.finderT -= dt;
   if (G.finderT <= 0) {
@@ -7196,6 +7229,16 @@ const FADE = { start: 2, to: 0.09 };
 let fadeTick = 0;
 const fadeRay = new THREE.Raycaster(), tmpV = new THREE.Vector3(), fadeP = new THREE.Vector3(), fadeHits = [];
 const FADE_SPOTS = [[0, 14], [18, 12], [-40, 25], [-40, 45], [-40, 66]];       // [ahead of the mower's middle, height]: mower, front of it, legs, chest, head
+// get the see-through walls' shaders ready while a yard loads: made at the moment a house first fades, they'd freeze the picture for a blink
+function warmWalls() {
+  if (!warmWalls.on) return;                              // (the very first yard is done by the start-up code at the bottom)
+  const walls = fadeables.flatMap(f => f.mats).filter(mt => !mt.transparent), old = renderer.getRenderTarget();
+  renderer.setRenderTarget(QUALITY[qLevel].post ? composer.readBuffer : null);
+  for (const mt of walls) mt.transparent = true;
+  try { renderer.compile(scene, camera); } catch (e) {}
+  for (const mt of walls) mt.transparent = false;
+  renderer.setRenderTarget(old);
+}
 function updateFading(dt) {
   const m = G.mower, cam = camera.position, gy = hAt(m.x, m.y), on = !G.finished && !G.inHub, fx = Math.cos(m.rot), fy = Math.sin(m.rot);
   const hiddenSpots = (f) => {
@@ -9705,9 +9748,14 @@ updateCamera(0, true);
   let started = false;
   const start = () => { if (started) return; started = true; portalLoaded(); if (FIRST_VISIT) newPlayerLoaded(); requestAnimationFrame(frame); };
   try {
+    // prepare them for the way this phone will really draw (High and Medium draw to a picture in memory first, which needs
+    // other shaders), and prepare the see-through walls too, so the game doesn't stutter the first time a house fades
+    warmWalls.on = true; warmWalls();
+    renderer.setRenderTarget(QUALITY[qLevel].post ? composer.readBuffer : null);
     if (renderer.compileAsync) { renderer.compileAsync(scene, camera).then(start, start); setTimeout(start, 6000); }
     else start();
   } catch (e) { start(); }
+  renderer.setRenderTarget(null);
 }
 window.__game = { G, keys, CAMERA, tilt, readTilt, ctrl, touch, setMode, finish, newRun, mowAt, update, updateCamera,
   get camMode() { return camMode; }, toggleCamera, get career() { return career; }, startJob, showHub, nextDay, loadYard, pullCord, MOWERS, YARDS, guide, toggleTool, birds, get pet() { return pets[0] || null; }, pets, get YARD() { return YARD; }, scareBirds, spawnPet, updatePet, updateBirds,

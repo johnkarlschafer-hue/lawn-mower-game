@@ -16,6 +16,9 @@ Choices made while working on the game, newest first, with the reason. Dates are
 - The light is still a warm late afternoon, only less orange, so concrete looks like concrete. Rainy days are brighter.
 - Gusts run through the long grass, water ripples (`waterMat`), and the street has an asphalt picture.
 - None of this touches driving, scoring, money or saves.
+- 25 December: see-through walls are prepared while a yard loads (`warmWalls`). Before, the first time a house faded the phone had to build about 9 new shaders mid-game.
+- 25 December, first lawn: at 90% the last bits cut themselves in a wave that runs out from the mower (`finishFirstLawn`), and the card waits 0.8 seconds so you see the lawn.
+  The driving buttons hide while a results card is open. Long grass is a little brighter and the trees lost their yellow patches.
 
 ### 2026-12-24: the handle stays down, and buildings fade only when they hide you (John)
 
