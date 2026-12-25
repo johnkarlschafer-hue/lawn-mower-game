@@ -4190,8 +4190,8 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     const guard = add(new THREE.CylinderGeometry(7, 7, 0.8, 24, 1, false, Math.PI * 0.5, Math.PI), red, -1, 6.5, 0);   // guard
     const spin = add(new THREE.CylinderGeometry(10, 10, 0.3, 24), ghost ? M() : new THREE.MeshBasicMaterial({ color: 0xe8ffd0, transparent: true, opacity: 0.35, depthWrite: false }), 0, 3, 0);
     g.userData.spinner = spin;
-    barC([0, 5, 0], [-24, 44, 3], 1.1, metal, mg, sh);                                       // shaft
-    add(new RoundedBoxGeometry(9, 8, 7, 2, 2), red, -27, 46, 3);                             // engine
+    barC([0, 5, 0], [-27, 41, 13.5], 1.1, metal, mg, sh);                                    // shaft, up past the right hip
+    add(new RoundedBoxGeometry(9, 8, 7, 2, 2), red, -30, 43, 14);                            // engine, beside the body
     barC([-15, 38, -7], [-14, 41, 9], 1.2, black, mg, sh);                                   // handle
     pose = { legs: 'walk', hip: [-28, 34], hands: [-14.5, 40, 7], lean: -0.05 };
   } else {
@@ -4474,7 +4474,7 @@ function disposeModel(obj) {
 let mowerMesh = buildMower(false, 'walk', scene, null, mowerById('walk30'));
 let ghostMesh = buildMower(true, 'walk', scene, null, mowerById('walk30'));
 ghostMesh.visible = false;
-const trimMesh = buildMower(false, 'trimmer');
+let trimMesh = buildMower(false, 'trimmer');
 trimMesh.visible = false;
 // a glowing ring on the lawn where you swap between mower and trimmer
 const swapRing = new THREE.Mesh(new THREE.RingGeometry(BIZ.swapZone - 6, BIZ.swapZone, 64),
@@ -5758,7 +5758,7 @@ function crewStart() {
   }
   const s = YARD.start, sx = s.x - Math.sin(s.angle) * 26, sy = s.y + Math.cos(s.angle) * 26;   // standing beside you
   G.crew = { x: sx, y: sy, rot: s.angle, path: null, walk: null, cut: 0, tidy: 0, mode: 'edges', done: false };
-  crewMesh = buildMower(false, 'trimmer', scene);
+  crewMesh = buildMower(false, 'trimmer', scene, HELPERS.find(h => h.id === RUN.crew));   // (their own hair, shirt and cap)
   placeModel(crewMesh, sx, sy, s.angle);
 }
 // Finding the way: the yard as a grid of 8-unit squares; a square is "walkable" if the helper (body about 6 wide)
@@ -9113,6 +9113,7 @@ function setPlayer(girl) {
   PLAYER.girl = girl;
   mowerPics = null;                                   // (the clipboard's mower photos show the worker too)
   mowerMesh.userData.mowerId = null; setMowerModel(currentMower());
+  disposeModel(trimMesh); trimMesh = buildMower(false, 'trimmer'); trimMesh.visible = false;   // (and the same person holds the trimmer)
 }
 // a brand-new player lands straight in Grandpa's yard: no menu, no questions
 function firstStraightIn() {
