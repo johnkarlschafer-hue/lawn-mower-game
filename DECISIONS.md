@@ -19,6 +19,7 @@ Choices made while working on the game, newest first, with the reason. Dates are
 - A helper who trims reaches the fence corners now (`CREW.reach` 12, it was 11: they always missed one). At Pine Lake they still can't get between the house and the flower bed; you can.
 - **The yard editor works upright** (the plan on top, the tools below), and touch buttons are at least 32 px.
 - The "Hold GO" hint and the "sideways" tip wait until the job card is gone.
+- A thumb still on GO from the last job no longer drives the next one or starts its clock (`letGo` in `newRun`).
 - How the iPhone checks were done: WebKitGTK (Safari's engine on Linux, `webkit2gtk-driver`), not a real iPhone.
 
 ### 2026-12-25: a faster start and a real neighborhood (John: "go at it hard")

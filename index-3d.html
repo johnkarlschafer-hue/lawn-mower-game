@@ -6737,7 +6737,7 @@ function frame(now) {
 const PAUSE = { on: false, drawn: 0 };
 // let go of every key, button and pad
 function letGo() {
-  keys.clear(); pointer.active = false;
+  keys.clear(); pointer.active = false; ctrl.sm = { turn: 0, drive: 0 };
   touch.id = null; touch.steer = 0; touch.gas = touch.rev = false;
   for (const id of ['gasBtn', 'revBtn']) $(id).classList.remove('on');
   $('knob').style.transform = '';
