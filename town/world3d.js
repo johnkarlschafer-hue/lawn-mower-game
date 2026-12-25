@@ -1595,6 +1595,7 @@ function leafCheer(T) {
   const n = 70, geo = new THREE.PlaneGeometry(1, 1), rnd = Math.random;
   const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: lfTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), n);
   m.frustumCulled = false; scene.add(m);
+  const yardSim = LF.sim;                    // (gone as soon as the next yard starts)
   const bits = Array.from({ length: n }, (_, i) => {
     m.setColorAt(i, new THREE.Color(LEAF_COLS[i % LEAF_COLS.length]));
     const a = rnd() * 6.283, v = 20 + rnd() * 80;
@@ -1603,7 +1604,7 @@ function leafCheer(T) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), size = new THREE.Vector3(), t0 = performance.now();
   const tick = () => {
     const t = (performance.now() - t0) / 1000;
-    if (t > 2.6 || LF.sim === null || TW.mode !== 'leaf') { scene.remove(m); geo.dispose(); m.material.dispose(); return; }
+    if (t > 2.6 || LF.sim !== yardSim || TW.mode !== 'leaf') { scene.remove(m); geo.dispose(); m.material.dispose(); return; }
     bits.forEach((b, i) => {
       const k = (1 - Math.exp(-1.6 * t)) / 1.6;                      // the air slows them, then they flutter down
       at.set(b.x + b.vx * k + Math.sin(t * 6 + b.spin) * 8 * t, Math.max(2, b.vy * k - 55 * t * t + 8), b.z + b.vz * k);
