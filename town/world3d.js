@@ -1172,7 +1172,7 @@ function twOpenSite(s) {
     ${info.rows.length ? `<table>${info.rows.map(([a, b]) => `<tr><td>${a}</td><td>${twEsc(b)}</td></tr>`).join('')}</table>` : ''}
     <div class="btns">${s.locked ? `<span style="font-family:var(--hand);font-size:19px;color:var(--pencil)">${txt`Coming when winter comes to town.`}</span>` : `<button class="big" data-go>${s.go} ▶</button>`}</div>`);
   const go = c.querySelector('[data-go]');
-  if (go) go.addEventListener('click', () => { twCloseCard(); if (s.id === 'grass') twGrass(); else twFrame(s); });
+  if (go) go.addEventListener('click', () => { twCloseCard(); if (s.id === 'grass') { TW.mowedAt = null; twGrass(); } else twFrame(s); });
 }
 // Grass Routes is this very page: leave the town and open its clipboard (or its first lawn, for a new player)
 function twGrass() {
@@ -1561,6 +1561,25 @@ function leafDraw() {
     _lm4.compose(_lv.set(s.x[i], y, s.y[i]), _lq, _ls.set(LF.size[i], 1, LF.size[i])); m.setMatrixAt(i, _lm4);
   }
   m.instanceMatrix.needsUpdate = true;
+}
+// the pause card on a leaf job (Grass Routes' own would restart a lawn, or open its clipboard)
+function leafPause() {
+  if (PAUSE.on || !LF.sim || twCardOpen()) return;
+  PAUSE.on = true; PAUSE.drawn = 0;
+  keys.clear(); pointer.active = false; touch.id = null; touch.steer = 0; touch.gas = touch.rev = false;
+  for (const id of ['gasBtn', 'revBtn']) $(id).classList.remove('on');
+  $('knob').style.transform = '';
+  if (SFX.ctx) SFX.ctx.suspend();
+  document.body.classList.add('paused');
+  const card = $('pauseCard'), sound = () => SFX.on ? ic('sound') + txt` Sound on` : ic('mute') + txt` Sound off`;
+  card.innerHTML = `<h1>${txt`Paused`}</h1><div class="btns"><button id="resumeBtn" class="big">▶ ${txt`Keep going`}</button>
+    <button id="pSoundBtn" class="quiet">${sound()}</button><button id="pRestartBtn" class="quiet">⟲ ${txt`Start yard over`}</button>
+    <button id="pTownBtn" class="quiet">${W3_ONLY ? txt`Customers` : txt`Back to town`}</button></div>`;
+  card.classList.remove('hidden');
+  clickBtn('resumeBtn', resumeGame);
+  clickBtn('pSoundBtn', () => { SFX.toggle(); if (SFX.ctx) SFX.ctx.suspend(); $('pSoundBtn').innerHTML = sound(); });
+  clickBtn('pRestartBtn', () => { const id = LF.def.id; resumeGame(); leafStart(id); });
+  clickBtn('pTownBtn', () => { resumeGame(); enterTown('leaf'); });
 }
 function leafHud() {
   const s = LF.sim, f = s.fraction / LEAF.doneAt, t = G.elapsed;

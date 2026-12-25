@@ -101,7 +101,10 @@
     "tap to stop the arrows": "toca para quitar las flechas",
     "Every sign in town is a game of its own. Your neighbors live on Orchard Road. Drive there in Dad's pickup, or go straight from the Jobs list.": "Cada cartel del pueblo es un juego aparte. Tus vecinos viven en Orchard Road. Ve con la camioneta de papá, o entra directo desde la lista de trabajos.",
     "The yellow ring ahead is Grass Routes. Drive into it.": "El aro amarillo de delante es Grass Routes. Entra en él.",
-    "The trailer is folding up. Pull forward to straighten it.": "El remolque se está doblando. Avanza para enderezarlo."
+    "The trailer is folding up. Pull forward to straighten it.": "El remolque se está doblando. Avanza para enderezarlo.",
+    "Keep going": "Seguir",
+    "Paused": "En pausa",
+    "Start yard over": "Empezar el jardín de nuevo"
   };
   for (var k in T) if (es[k] === undefined) es[k] = T[k];
 })();

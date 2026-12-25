@@ -115,6 +115,7 @@ function lotCard(s) {
   on('[data-leaf]', () => { twCloseCard(); leafStart(l.id); });
 }
 function lotMow(id) {
+  TW.mowedAt = 'at_' + id;
   if (!PLAYER.chosen) return twGrass();
   leaveTown(); SFX.init(); yardsChanged = true;
   G.inHub = true; document.body.classList.add('inhub');
@@ -242,7 +243,7 @@ if (!W3_ONLY) {
   chip.addEventListener('click', () => { TW.target = null; TW.path = null; chip.classList.remove('show'); SFX.tone(600, 0.05, 'sine', 0.06); });
   const honk = document.createElement('button'); honk.textContent = txt`Honk`;
   $('twBar').querySelector('.sp').insertAdjacentElement('afterend', honk);
-  honk.addEventListener('click', () => { honk.blur(); twHonk(); });
+  honk.addEventListener('pointerdown', () => twHonk());                  // (on the touch itself, so it sounds while your other thumb holds GO)
   window.addEventListener('keydown', (e) => { if (e.code === 'KeyH' && TW.mode === 'town' && !twCardOpen()) twHonk(); });
 
   const _enter = enterTown, _update = townUpdate, _mini = townMini, _jobs = twJobs, _open = twOpenSite;
@@ -285,7 +286,7 @@ if (!W3_ONLY) {
     const btns = !TW.mode && results.querySelector('.btns');
     if (!btns || btns.querySelector('[data-totown]')) return;
     const b = document.createElement('button'); b.dataset.totown = '1'; b.textContent = '← ' + txt`Town`;
-    b.addEventListener('click', (e) => { e.stopPropagation(); results.classList.add('hidden'); showHub(); enterTown('grass'); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); results.classList.add('hidden'); showHub(); enterTown(TW.mowedAt || 'grass'); });
     btns.appendChild(b);
   }).observe(results, { childList: true, subtree: true });
 }

@@ -63,6 +63,8 @@ def world():
     else:
         # a brand-new Grass Routes business starts with the town wallet's money, not its own $15
         first = "<script>window.__PORTAL = 'town';" + (' window.__COFFEE = false;' if PLAY else '') + "</script>\n"
+    html = swap(html, 'function pauseGame() {\n', "function pauseGame() {\n  if (document.body.classList.contains('inleaf')) return leafPause();\n", 'the pause card')
+    html = swap(html, 'if (!G.started || G.finished || RUN.watch ||', 'if (!G.started || G.finished || RUN.leaf || RUN.watch ||', 'saving a run')   # (a leaf job is not a lawn to carry on with)
     html = swap(html, '<script src="lang/es.js"></script>', first + '<script src="lang/es.js"></script>\n<script src="lang/town-es.js"></script>', 'the language line')
     if not LEAF:                                    # the town shows whole dollars everywhere (the price of a litre of gas keeps its cents)
         html = html.replace("'$' + v.toFixed(2)", "'$' + Math.round(v)")
