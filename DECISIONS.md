@@ -4,6 +4,49 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-25: a faster start and a real neighborhood (John: "go at it hard")
+
+- **Shaders are kept, not rebuilt** (`warmWalls`): three.js throws a shader away with the last thing that used it, so every new yard built about 20 of them again.
+  The wait before a job is about a third of what it was. Shaders for Low graphics are made in the background before a phone switches to it (`shadersFor`).
+- **Faster first start:** the engine's files are fetched all at once (`modulepreload`, below the import map) and it is the small version (`three.module.min.js`).
+  When you import another three.js file, add a `modulepreload` line for it too. `tools/portal_build.py` takes those lines out again.
+- **Fewer triangles on phones, about half** (`BOX`, `barC`, `leafBlob`'s `detail`): simpler pipes and branches in yards, and plain boxes for the neighbors' houses.
+- **Even steps** (`evenStep`): movement uses a smoothed frame time, and any difference is paid back, so clocks and medals stay honest.
+- **Houses have their own colors**, the neighbors' change per customer (`PAINT`), and four more stand across the street (`acrossHouses`). They follow the same fade rule.
+- **Title:** on a wide screen the menu stands on the left beside a half-mowed, striped lawn (`dressTitle`, `titleCamera`). Starting a job wipes those stripes.
+- **Lines of cut grass** are drawn as small blades instead of square dots. They lie in the same places as before.
+- Behind the clipboard the game draws 12 pictures a second, to keep the phone cooler.
+- Money is written the way people write it: $12, and $3.40 only when there are cents (`dollars`). The sums themselves did not change.
+- On phones the "Mow the next lawn" button on the results card stays in sight at the bottom while the numbers scroll (`#results .btns.main`). Before, a player had to scroll past everything to find it. The driving hint no longer pops up over that card.
+
+### 2026-12-24: smoother and prettier (John: "make things smoother and as pretty as possible")
+
+- **Pieces are glued together** once a yard or a mower is built (`batchStatic`, `glueModel`, `glueLeaves`; the idea comes from Snow Way Out).
+  About 300 to 430 drawing orders a frame instead of 1,800 to 3,500. It looks the same; `?batch=off` in the address switches it off to compare.
+  A piece that must move or change after it is built needs `userData.live = true`, and a new joint in `buildMower` must be listed in `glueModel`.
+- **The grass is planted in tiles** (`plantGrass`), so tiles off the screen are skipped, and far tiles show fewer tufts (`thinGrass`).
+- **On Auto, phones start sharper** (`SHARP`: 1.5, then 1.25, then 1) and give up sharpness before grass if they fall under 45 frames a second.
+- **The sky is our own** (`skyLook`, `SKY_LOOK`): blue with drifting clouds and hills on the horizon, one look each for sun, rain and snow. It replaced three.js's Sky,
+  which came out white. `low` in a look must stay the same as the fog color. The haze now matches on Low graphics too.
+- The light is still a warm late afternoon, only less orange, so concrete looks like concrete. Rainy days are brighter.
+- Gusts run through the long grass, water ripples (`waterMat`), and the street has an asphalt picture.
+- None of this touches driving, scoring, money or saves.
+- 25 December: see-through walls are prepared while a yard loads (`warmWalls`). Before, the first time a house faded the phone had to build about 9 new shaders mid-game.
+- 25 December, first lawn: at 90% the last bits cut themselves in a wave that runs out from the mower (`finishFirstLawn`), and the card waits 0.8 seconds so you see the lawn.
+  The driving buttons hide while a results card is open. Long grass is a little brighter and the trees lost their yellow patches.
+
+### 2026-12-24: the handle stays down, and buildings fade only when they hide you (John)
+
+- **The push-mower handle stays down when he walks in a line**, both hands on it, arms out. Before, it tipped nearly upright all
+  the way along every fence. It now tips up a little (`KIDSTEP.raiseMax`), and only while the mower is really turning. A grip that
+  pokes through a fence for a moment is better than an upright handle.
+- He stands a step further back, so his arms are out. Uphill he leans in and his elbows bend (`hillLean`, `elbowAt`).
+- **A building fades only when it stands between the camera and you.** Being close to it, or it filling the screen beside you, is no
+  reason any more (this replaces those two rules from 2026-12-23). `updateFading` tests the real walls and roof, not the box around them.
+- **Trees never fade.** They can hide you for a moment (about 4% of random views). John isn't sure they ever need to fade.
+- Checked with 4,800 random views over 12 yards: buildings faded for no reason in 1,458 before and 0 now, and a building left solid
+  hid the player in 0.
+
 ### 2026-12-23: nothing big may block the view (Game Studio thread)
 
 - John's daughter got a roof across most of her screen in the unicorn yard. The old rule faded a building only when it was exactly

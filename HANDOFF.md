@@ -60,7 +60,7 @@ more than 5 minutes on average, stop if two test rounds stay under 4. The reason
 ## 3. Known bugs and untuned things
 
 - **Camera inside a neighbor's house:** fixed on 23 December 2026, see `DECISIONS.md` (`updateFading`).
-- **Far haze on Low graphics** doesn't match the sky: three.js adds fog after tone mapping when it draws straight to the screen.
+- **Far haze on Low graphics:** fixed on 24 December 2026, see `DECISIONS.md`.
   Snow Way Out moves `fog_fragment` before `tonemapping_fragment` in `THREE.ShaderLib`. That fix is not in this game.
 - **A held touch button may carry over into the next job.** Snow Way Out had this. Here `touch` is cleared when you pause (`pauseGame`), not in `newRun`. Not tested on a phone.
 - Riders' noses and tails can clip fences (collision is one circle). Left alone on purpose, see `DECISIONS.md`.
@@ -80,22 +80,22 @@ There are no scenes: one loop calls `update(dt)`, and the screens are HTML cards
 
 | What | Where |
 |---|---|
-| Yards / jobs | `YARDS` (870), later customers are `YARDS.push(...)` below it; `YARD_CHANGES` (1187) for changes between summers; `loadYard` (5010) builds one |
-| Things in yards | `buildProps` (3416) and `FUN_BUILD` (3183) |
-| Vehicles | `MOWERS` (1315: price, deck, speed, turn, body, tank, burn, wear), `BRANDS`; the 3D models are in `buildMower` (3575) |
-| Trimmer, trailer | `TRIMMER` (1394), `toggleTool`, `setupTrailer` (4096), `swapMowers` |
-| Helpers | `HELPERS` (1366), `HELP`, `runHelperJob` (7635), `CREW` for help on your own jobs |
-| Money rules | `BIZ` (1397: pay, tips, gas, repairs, starting money, blade price) |
-| Career save | `newCareer` (7303), `loadCareer` (7325, also upgrades old saves), `saveCareer` (7357) |
-| Getting paid | `finish` (7029): pay, tips, stars, `career.money += total`, new customers through `checkUnlocks` (7314) |
-| Buying tools | `nextGoal` (7239) and `buyThing` (7275) on the results card; the clipboard shop inside `showHub` (7980); the Buy button after a test drive (`testDriveCard`, 7514) |
-| Days and summers | `SUMMER` (7809), `easyWeek`, `rollDay` (7898), `nextDay` |
-| Starting a job | `startJob` (7558), then `newRun` (5192) |
-| Driving and cutting | `update` (6288), `mowAt` (6683), `reachable` (5081: which grass counts) |
-| Kid and handle poses | `kidPose` (5497) |
-| Phone controls, controllers | `phoneInput` (5998), `padDrive` (5764) |
-| Title, first visit | `showTitle` (8323), `FIRST_VISIT` (9292), `firstStraightIn` (8505) |
-| Daily Yard, yard editor | `dailyDesign` (8716), `ED` (8561) |
+| Yards / jobs | `YARDS` (915), later customers are `YARDS.push(...)` below it; `YARD_CHANGES` (1232) for changes between summers; `loadYard` (5394) builds one |
+| Things in yards | `buildProps` (3787) and `FUN_BUILD` (3554) |
+| Vehicles | `MOWERS` (1375: price, deck, speed, turn, body, tank, burn, wear), `BRANDS`; the 3D models are in `buildMower` (3945) |
+| Trimmer, trailer | `TRIMMER` (1454), `toggleTool`, `setupTrailer` (4468), `swapMowers` |
+| Helpers | `HELPERS` (1426), `HELP`, `runHelperJob` (8142), `CREW` for help on your own jobs |
+| Money rules | `BIZ` (1457: pay, tips, gas, repairs, starting money, blade price) |
+| Career save | `newCareer` (7810), `loadCareer` (7832, also upgrades old saves), `saveCareer` (7864) |
+| Getting paid | `finish` (7535): pay, tips, stars, `career.money += total`, new customers through `checkUnlocks` (7821) |
+| Buying tools | `nextGoal` (7746) and `buyThing` (7782) on the results card; the clipboard shop inside `showHub` (8487); the Buy button after a test drive (`testDriveCard`, 8021) |
+| Days and summers | `SUMMER` (8316), `easyWeek`, `rollDay` (8405), `nextDay` |
+| Starting a job | `startJob` (8065), then `newRun` (5581) |
+| Driving and cutting | `update` (6741), `mowAt` (7158), `reachable` (5470: which grass counts) |
+| Kid and handle poses | `kidPose` (5896) |
+| Phone controls, controllers | `phoneInput` (6407), `padDrive` (6173) |
+| Title, first visit | `showTitle` (8831), `FIRST_VISIT` (9843), `firstStraightIn` (9013) |
+| Daily Yard, yard editor | `dailyDesign` (9267), `ED` (9094) |
 | Game sites | `window.__PORTAL` turns site-only parts off; `portalLoaded`, `portalTick` |
 
 `career.money` is changed in about ten places. For one shared wallet, search for `money +=`, `money -=` and `c.money =`.
@@ -116,7 +116,7 @@ If you later change a yard's layout, give it a `v` (or raise it), so old records
 
 There is no job system yet: every job is "cut the grass". Places to branch are `newRun` (set up), `update` (what the machine does),
 `G.cutCount / grassTotal` (progress) and `finish` (pay). The Winter Wonderland yard (`snow: true`) is a reskin of mowing, not real snow.
-`buildFallenLeaves` (2831) already draws leaves in one fast mesh, but only as decoration. For real snow and blowing, start from Snow Way Out and Leaf Me Alone.
+`buildFallenLeaves` (3172) already draws leaves in one fast mesh, but only as decoration. For real snow and blowing, start from Snow Way Out and Leaf Me Alone.
 
 ## 5. Saves: what must not change
 

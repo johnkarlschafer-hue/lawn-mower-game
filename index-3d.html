@@ -152,6 +152,20 @@
     padding: 18px 28px 20px; text-align: center; color: #e8f5e0; border-radius: 18px;
     background: rgba(27, 42, 22, 0.95); border: 2px solid #8fd16a; box-shadow: 0 8px 30px rgba(0,0,0,.45);
     animation: popin 0.22s ease-out; }
+  /* the results card: the driving buttons step aside, and after the very first lawn you see your work for a moment first */
+  #touchUI { transition: opacity .25s; }
+  body:has(#results:not(.hidden)) #touchUI { opacity: 0; pointer-events: none; }
+  body:has(#results:not(.hidden)) #touchUI * { pointer-events: none; }
+  body:has(#results:not(.hidden)) :is(#rotateMsg, #pops) { visibility: hidden; }
+  /* phones: the next-job button stays in sight at the bottom while the results scroll */
+  @media (pointer: coarse) { #results .btns.main { position: sticky; bottom: -14px; z-index: 1; margin: 8px -14px 0; padding: 8px 14px 10px; background: var(--paper); border-top: 1px dashed rgba(60,50,30,.35); box-shadow: 0 8px 0 var(--paper); }
+    #results .btns.main button.big { font-size: 21px; padding: 9px 14px; } }
+  @media (pointer: coarse) and (max-height: 500px) {
+    #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -40px 0; padding: 6px 12px 8px; }
+    #results .btns.main button, #results .btns.main button.big { font-size: 15px; padding: 6px 12px; margin: 0; }
+  }
+  body.firstCut #results { animation: cardLate .3s .8s ease-out backwards; }
+  @keyframes cardLate { from { visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.85); } }
   @keyframes popin { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
   .card h1 { margin: 0; font-size: 26px; font-weight: 600; }
   .card p { margin: 10px 0; line-height: 1.55; font-size: 15px; }
@@ -341,6 +355,7 @@
   #hub .row .sub2 { color: var(--pencil); font-size: 15px; }
   #hub .row button { font-size: 16px; padding: 3px 11px; }
   #hub .row img.pic { background: radial-gradient(ellipse at 50% 70%, rgba(255,255,255,0.7), rgba(255,255,255,0) 70%); }
+  @media (max-width: 500px) { #hub .row:has([data-practice]) .info { flex-basis: 100%; } }   /* the two buttons stay side by side */
   #hub button:disabled { background: #ece5d2; color: #a39c8c; border-color: #b9b19e; box-shadow: none; }
   #hub .warn, .card .warn { color: var(--red); } #hub .good, .card .good { color: var(--green); }
   #hub .note { background: rgba(255, 214, 102, 0.3); border-left: 4px solid #c9a227; border-radius: 3px; font-size: 16px; }
@@ -596,6 +611,12 @@
   #revBtn { right: calc(140px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
   body.touch #miniWrap { left: calc(8px + env(safe-area-inset-left)); }
   @media (max-height: 520px) { #revBtn { right: calc(120px + env(safe-area-inset-right)); } }
+  /* the title: on a wide screen the menu stands on the left, beside the lawn */
+  @keyframes popinLeft { from { transform: translate(0, -50%) scale(0.92); opacity: 0; } }
+  @media (min-aspect-ratio: 3/2) { #title { left: calc(22px + env(safe-area-inset-left)); transform: translate(0, -50%); animation-name: popinLeft; } }
+  #title .menu button[data-feedback] { grid-column: 1 / -1; justify-self: center; }
+  /* a narrow phone held upright: at the gate the trimmer button needs the clock's place for a moment */
+  @media (max-width: 460px) { body:has(#toolBtn:not(.hidden)) #timer { display: none; } }
   /* very short screens (a phone on its side with the browser's bars showing): a smaller map, so it doesn't cover the steering pad */
   @media (max-height: 360px) { body.touch #miniWrap { width: 15vw; min-width: 96px; } }
 </style>
@@ -661,10 +682,30 @@
 <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
 <script type="importmap">
   { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
   } }
 </script>
+<!-- start fetching all the engine's files right away. Otherwise the browser only finds out about them one after another.
+     (These must stay below the import map: older browsers ignore a map that comes after them.) -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/GTAOPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/GTAOShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/PoissonDenoiseShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/math/SimplexNoise.js">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -780,16 +821,26 @@ const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path 
 function fillIcons(root = document) { root.querySelectorAll('i[data-ic]').forEach(i => { i.outerHTML = ic(i.dataset.ic); }); }
 fillIcons();
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoundedBoxGeometry as SlowRoundedBox } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// boxes with rounded edges: a yard has a few hundred, many of them the same size. Working one out is slow, copying it is quick
+// (a box with finely rounded edges is 300 triangles: phones get simpler ones, and the houses you only see from afar plain ones)
+const boxes = new Map(), BOX = { plain: false, yard: false, phone: window.matchMedia('(pointer: coarse)').matches };
+function RoundedBoxGeometry(w, h, d, seg = 2, r = 0.1) {
+  if (BOX.phone && Math.max(w, h, d) < 400) seg = 1;
+  const plain = BOX.plain || (BOX.yard && Math.min(w, h, d) < 2.2 && w + h + d - Math.min(w, h, d) - Math.max(w, h, d) < 10);      // (nobody can see a rounded edge on a thin strip)
+  const key = [w, h, d, plain ? 0 : seg, r].join();
+  if (!boxes.has(key)) { if (boxes.size > 600) boxes.clear(); boxes.set(key, plain ? new THREE.BoxGeometry(w, h, d).toNonIndexed() : new SlowRoundedBox(w, h, d, seg, r)); }
+  return new THREE.BufferGeometry().copy(boxes.get(key));
+}
 
 // =====================================================================
 //  SETTINGS — the same yard and rules as the 2D version
@@ -875,7 +926,7 @@ const YARDS = [
   { id: 'grandpa', name: txt`Grandpa`, pay: 15, stars: 0, w: 480, h: 340,
     story: txt`Dad gave you his old push mower. Your first customer is Grandpa: his little front lawn. Show him what you can do!`,
     house:    { x: 30, y: 20, w: 180, h: 110 },
-    look:     { wall: 0xe9dcc4, roof: '#7a5a48', garage: 75, door: 150, chimney: [140, 30],
+    look:     { wall: 0xe3cfa4, roof: '#7a5a48', garage: 75, door: 150, chimney: [140, 30],
                 windows: [[30, 's'], [40, 'n'], [120, 'n'], [35, 'e'], [75, 'e'], [35, 'w'], [75, 'w']] },
     driveway: { x: 75, y: 130, w: 60, h: 178 },
     fence: 'chain',
@@ -886,7 +937,7 @@ const YARDS = [
     story: txt`Mrs. Peterson next door saw you mowing Grandpa's lawn. "Could you do mine every few days, dear?" Time to start a business!`,
     house:    { x: 30,  y: 20,  w: 220, h: 150 },
     // Mrs. Peterson's house is the oldest on the street: faded paint, a mossy roof, a chain-link fence
-    look:     { wall: 0xf3e6c9, roof: '#c4603a', garage: 100, door: 185, chimney: [158, 34], old: true,
+    look:     { wall: 0xf2dc9a, roof: '#c4603a', garage: 100, door: 185, chimney: [158, 34], old: true,
                 windows: [[30, 's'], [40, 'n'], [110, 'n'], [180, 'n'], [45, 'e'], [105, 'e'], [45, 'w'], [105, 'w']] },
     driveway: { x: 95,  y: 170, w: 70,  h: 278 },
     fence: 'chain',
@@ -896,7 +947,7 @@ const YARDS = [
   { id: 'alvarez', name: txt`Mr. Alvarez`, pay: 30, stars: 1, pet: { kind: 'dog', name: 'Bruno' },
     story: txt`Mr. Alvarez saw your stripes from across the street. "Can you do mine too? Watch out for my roses."`,
     house:    { x: 380, y: 20,  w: 230, h: 140 },
-    look:     { wall: 0xdfe9d4, roof: '#4f6b8a', garage: 125, door: 200, chimney: [60, 30],
+    look:     { wall: 0xb4cda2, roof: '#4f6b8a', garage: 125, door: 200, chimney: [60, 30],
                 windows: [[40, 's'], [40, 'n'], [115, 'n'], [190, 'n'], [40, 'e'], [100, 'e'], [40, 'w'], [100, 'w']] },
     driveway: { x: 470, y: 160, w: 70,  h: 288 },
     beds:     [ { x: 36, y: 30, w: 46, h: 150 } ], roses: true,
@@ -915,7 +966,7 @@ const YARDS = [
     story: txt`Coach Daniels has a big lot, lots of trees and not much patience. "Make it look like a ball field, kid." He pays well, though.`,
     house:    { x: 30,  y: 20,  w: 180, h: 120 },
     // a roomy house with a two-car garage, a basketball hoop and a covered front porch
-    look:     { wall: 0xcfe0ee, roof: '#8a3b32', garages: [[62, 110]], door: 152, chimney: [40, 30], hoop: 62,
+    look:     { wall: 0xa3c3dc, roof: '#8a3b32', garages: [[62, 110]], door: 152, chimney: [40, 30], hoop: 62,
                 porch: [122, 180, 20], doorColor: 0x7a2a22,
                 windows: [[45, 'n'], [135, 'n'], [40, 'e'], [90, 'e'], [40, 'w'], [90, 'w']] },
     driveway: { x: 55,  y: 140, w: 70,  h: 420 },
@@ -929,7 +980,7 @@ const YARDS = [
   { id: 'brennan', name: txt`The Brennans`, pay: 70, stars: 8, pet: { kind: 'cat', name: 'Pepper' }, w: 800, h: 560, ref: 'walk36', medalEase: 1.2,
     story: txt`The Brennans live up on Ridge Road, and their lawn slopes all the way down to the street. Pushing uphill is slow, hard work — try mowing across the slope instead of up and down it.`,
     house:    { x: 40,  y: 20,  w: 220, h: 130 },
-    look:     { wall: 0xe9dcc8, roof: '#3f5a6b', garage: 70, door: 165, chimney: [180, 30],
+    look:     { wall: 0xe0b592, roof: '#3f5a6b', garage: 70, door: 165, chimney: [180, 30],
                 windows: [[40, 's'], [60, 'n'], [150, 'n'], [40, 'e'], [90, 'e'], [40, 'w'], [90, 'w']] },
     driveway: { x: 75,  y: 150, w: 70,  h: 410 },
     beds:     [ { x: 560, y: 36, w: 140, h: 40 } ],
@@ -942,7 +993,7 @@ const YARDS = [
     house:    { x: 330, y: 20,  w: 300, h: 160 },
     // the fanciest house on the street: two storeys, a three-car garage, tall columns at the front door,
     // a white picket fence and lanterns at the gate
-    look:     { wall: 0xf1e7d0, roof: '#3f5a3c', storeys: 2, garages: [[80, 58], [146, 58], [212, 58]], door: 272, chimney: [60, 40],
+    look:     { wall: 0xf0dfae, roof: '#3f5a3c', storeys: 2, garages: [[80, 58], [146, 58], [212, 58]], door: 272, chimney: [60, 40],
                 porch: [244, 300, 24], columns: true, lanterns: true, doorColor: 0x1f3d2b,
                 windows: [[60, 'n'], [150, 'n'], [240, 'n'], [50, 'e'], [110, 'e'], [50, 'w'], [110, 'w']],
                 windows2: [[80, 's'], [146, 's'], [212, 's'], [272, 's']] },
@@ -976,7 +1027,7 @@ const YARDS = [
     slope:    [80, 60, 0, 0],
     hills:    [ { x: 220, y: 400, r: 150, h: 22 } ],
     house:    { x: 380, y: 30,  w: 360, h: 180 },
-    look:     { wall: 0xe9e4d8, roof: '#4a4f5c', door: 180, wallH: 125,
+    look:     { wall: 0xf1efe8, roof: '#4a4f5c', door: 180, wallH: 125,
                 windows: [[60, 's'], [120, 's'], [240, 's'], [300, 's'], [60, 'n'], [180, 'n'], [300, 'n'], [60, 'e'], [120, 'e'], [60, 'w'], [120, 'w']] },
     driveway: { x: 520, y: 210, w: 160, h: 510 },
     beds:     [ { x: 395, y: 222, w: 110, h: 30 }, { x: 695, y: 222, w: 40, h: 30 } ],
@@ -1002,7 +1053,7 @@ const YARDS = [
     story: txt`Mr. Ashford owns the big house on the hill: a fountain, hedges you could get lost in, and a lawn the size of a park. "Only the best crew in town will do."`,
     house:    { x: 380, y: 20,  w: 520, h: 200 },
     // a mansion: two storeys, tall columns, three-car garage, wrought-iron fence with stone gate posts
-    look:     { wall: 0xefe6d6, roof: '#2f3440', storeys: 2, garages: [[60, 58], [126, 58], [192, 58]], door: 400, chimney: [470, 50],
+    look:     { wall: 0xefe3cc, roof: '#2f3440', storeys: 2, garages: [[60, 58], [126, 58], [192, 58]], door: 400, chimney: [470, 50],
                 porch: [340, 460, 26], columns: true, lanterns: true, doorColor: 0x2a2a2a, roofH: 90,
                 windows: [[60, 'n'], [180, 'n'], [300, 'n'], [420, 'n'], [60, 'e'], [140, 'e'], [60, 'w'], [140, 'w'], [280, 's']],
                 windows2: [[60, 's'], [126, 's'], [192, 's'], [280, 's'], [400, 's'], [490, 's']] },
@@ -1024,7 +1075,7 @@ const YARDS = [
   { id: 'okafor', name: txt`The Okafors`, pay: 150, stars: 14, summer: 2, pet: { kind: 'dog', name: 'Kofi' }, w: 1040, h: 680, ref: 'standon48', medalEase: 1.1,
     story: txt`The Okafors just moved into the big house on Ridge Road. Their lawn rolls down the hill in waves, with a basketball court at the top. "We heard you're the one to call."`,
     house:    { x: 60,  y: 30,  w: 280, h: 160 },
-    look:     { wall: 0xd9c9b0, roof: '#4b3a33', storeys: 2, garages: [[70, 58], [136, 58]], door: 220, chimney: [240, 40], doorColor: 0x2c4a3e,
+    look:     { wall: 0xc3b28f, roof: '#4b3a33', storeys: 2, garages: [[70, 58], [136, 58]], door: 220, chimney: [240, 40], doorColor: 0x2c4a3e,
                 windows: [[40, 'n'], [200, 'n'], [40, 'e'], [110, 'e'], [40, 'w'], [110, 'w']],
                 windows2: [[70, 's'], [136, 's'], [220, 's']] },
     driveway: { x: 105, y: 190, w: 120, h: 490 },
@@ -1038,7 +1089,7 @@ const YARDS = [
   { id: 'hillcrest', name: txt`Hillcrest Park`, pay: 200, stars: 20, summer: 2, w: 1280, h: 800, ref: 'zt54', medalEase: 1.05,
     story: txt`The town needs someone to look after Hillcrest Park: gentle hills, big old trees, benches and a playground. A huge job, so bring your fastest mower and your helpers.`,
     house:    { x: 40,  y: 30,  w: 180, h: 110 },
-    look:     { wall: 0xcfc6b2, roof: '#5a3d2f', door: 90, wallH: 70, windows: [[40, 's'], [140, 's'], [50, 'e'], [50, 'w']] },
+    look:     { wall: 0xb7c4ae, roof: '#5a3d2f', door: 90, wallH: 70, windows: [[40, 's'], [140, 's'], [50, 'e'], [50, 'w']] },
     driveway: { x: 95,  y: 140, w: 70,  h: 660 },
     beds:     [ { x: 600, y: 60, w: 160, h: 40 } ],
     trees:    [ { x: 330, y: 140, r: 30 }, { x: 760, y: 220, r: 26 }, { x: 1150, y: 120, r: 32 }, { x: 420, y: 640, r: 28 },
@@ -1068,7 +1119,7 @@ const YARDS = [
   { id: 'grandview', name: txt`Grandview Estate`, pay: 320, stars: 30, summer: 3, pet: { kind: 'dog', name: 'Duke' }, w: 1440, h: 900, ref: 'zt61', medalEase: 1.05,
     story: txt`The Grandview Estate sits on top of the hill with a view of the whole town. The owners want "the best crew in town" — and they've heard that's yours.`,
     house:    { x: 540, y: 30,  w: 360, h: 170 },
-    look:     { wall: 0xefe7d8, roof: '#3a3f47', storeys: 2, garages: [[70, 58], [136, 58], [202, 58]], door: 290, chimney: [320, 40],
+    look:     { wall: 0xdfe3e4, roof: '#3a3f47', storeys: 2, garages: [[70, 58], [136, 58], [202, 58]], door: 290, chimney: [320, 40],
                 porch: [262, 318, 22], lanterns: true, doorColor: 0x2c3e5a, shutter: 0x34495e,
                 windows: [[60, 'n'], [180, 'n'], [300, 'n'], [50, 'e'], [120, 'e'], [50, 'w'], [120, 'w']],
                 windows2: [[70, 's'], [136, 's'], [202, 's'], [290, 's']] },
@@ -1093,7 +1144,7 @@ YARDS.push(
   { id: 'nakamura', name: txt`Mrs. Nakamura`, pay: 42, stars: 4, seed: 41, pet: { kind: 'cat', name: 'Mochi' },
     story: txt`Mrs. Nakamura keeps a koi pond in her front garden. "Mind the water, please. Those fish are older than you are."`,
     house:    { x: 400, y: 20,  w: 210, h: 130 },
-    look:     { wall: 0xe8e2d2, roof: '#3d4a45', garage: 60, door: 150, chimney: [175, 30], doorColor: 0x8a2f2a,
+    look:     { wall: 0x9fbfb6, roof: '#3d4a45', garage: 60, door: 150, chimney: [175, 30], doorColor: 0x8a2f2a,
                 windows: [[120, 's'], [50, 'n'], [150, 'n'], [40, 'e'], [90, 'e'], [40, 'w'], [90, 'w']] },
     driveway: { x: 430, y: 150, w: 60,  h: 298 },
     beds:     [ { x: 300, y: 30, w: 60, h: 40 } ],
@@ -1104,7 +1155,7 @@ YARDS.push(
   { id: 'garcia', name: txt`The Garcias`, pay: 76, stars: 9, seed: 42, pet: { kind: 'dog', name: 'Paco' }, w: 800, h: 560, ref: 'walk36',
     story: txt`The Garcias have four kids and a backyard to match: a trampoline, a sandbox, swings and a picnic table. "If you can find the grass, you can mow it!"`,
     house:    { x: 540, y: 20,  w: 230, h: 140 },
-    look:     { wall: 0xf0d9b5, roof: '#a04a32', garage: 165, door: 60, chimney: [40, 30], doorColor: 0x2f6f6a, shutter: 0x2f6f6a,
+    look:     { wall: 0xf2c98c, roof: '#a04a32', garage: 165, door: 60, chimney: [40, 30], doorColor: 0x2f6f6a, shutter: 0x2f6f6a,
                 windows: [[110, 's'], [50, 'n'], [120, 'n'], [190, 'n'], [45, 'e'], [100, 'e'], [45, 'w'], [100, 'w']] },
     driveway: { x: 670, y: 160, w: 70,  h: 400 },
     beds:     [ { x: 496, y: 50, w: 40, h: 100 } ],
@@ -1827,6 +1878,12 @@ function makeCutLawn(S, seed, base, sheen, grains, clips) {
 // =====================================================================
 //  3D SETUP: renderer, scene, camera, lights
 // =====================================================================
+// three.js mixes in the haze after the film color curve when it draws straight to the screen (Low graphics), so far land
+// wouldn't match the sky there. Swap the two steps around.
+for (const k of ['basic', 'lambert', 'phong', 'standard', 'physical', 'points', 'sprite']) {
+  const L = THREE.ShaderLib[k], fog = '#include <fog_fragment>', tone = '#include <tonemapping_fragment>';
+  if (L && L.fragmentShader.includes(fog)) L.fragmentShader = L.fragmentShader.replace(fog, '').replace(tone, fog + '\n\t' + tone);
+}
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view'), antialias: true });
 // if the phone runs out of graphics memory, next time start on the lightest graphics setting
 renderer.domElement.addEventListener('webglcontextlost', () => {
@@ -1846,27 +1903,92 @@ const scene = new THREE.Scene();
 // late afternoon ("golden hour"): the sun is low in the south-west, so the light is warm and the shadows are long.
 // From there, the shadows fall away from you and to the side, not across the driveway.
 const SUN_DIR = new THREE.Vector3(-700, 420, 500).normalize();
-const sky = new Sky();
-sky.scale.setScalar(4500);
-sky.material.uniforms.turbidity.value = 4.6;          // how hazy the air is (a warm summer-evening haze)
-sky.material.uniforms.rayleigh.value = 1.8;           // how blue the sky is
-sky.material.uniforms.mieCoefficient.value = 0.006;   // the glow around the sun
-sky.material.uniforms.mieDirectionalG.value = 0.86;
-sky.material.uniforms.sunPosition.value.copy(SUN_DIR);
-scene.add(sky);
-{
-  const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), s2 = new Sky();
-  s2.scale.setScalar(1000);
-  for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) s2.material.uniforms[k].value = sky.material.uniforms[k].value;
-  s2.material.uniforms.sunPosition.value.copy(SUN_DIR);
-  envScene.add(s2);
-  // a hint of green bouncing up from the lawn
-  const bounce = new THREE.Mesh(new THREE.CircleGeometry(900, 32), new THREE.MeshBasicMaterial({ color: 0x3a5a2a, side: THREE.DoubleSide }));
-  bounce.rotation.x = -Math.PI / 2; bounce.position.y = -10; envScene.add(bounce);
-  scene.environment = pm.fromScene(envScene, 0.02).texture;
-  pm.dispose();
+// A big dome: blue overhead, pale and warm toward the horizon, a soft glow round the sun, and drifting summer clouds.
+// skyLook() paints it for the weather. "low" (the color at the horizon) must be the same as the fog, so the land melts into it.
+// It also lights the whole scene and is what shiny things reflect (scene.environment).
+function fluffTex() {                                   // soft cloud noise that repeats without a seam
+  const N = 256, data = new Uint8Array(N * N * 4), rnd = seeded(41), out = new Float32Array(N * N);
+  let amp = 0.5, sum = 0;
+  for (let cells = 4; cells <= 64; cells *= 2, amp *= 0.52) {
+    const g = Float32Array.from({ length: cells * cells }, () => rnd()), k = cells / N; sum += amp;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = x * k, fy = y * k, x0 = Math.floor(fx), y0 = Math.floor(fy); let u = fx - x0, v = fy - y0;
+      u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+      const x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
+      out[y * N + x] += amp * ((g[y0 * cells + x0] * (1 - u) + g[y0 * cells + x1] * u) * (1 - v) + (g[y1 * cells + x0] * (1 - u) + g[y1 * cells + x1] * u) * v);
+    }
+  }
+  for (let i = 0; i < N * N; i++) { data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = out[i] / sum * 255; data[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
 }
-scene.fog = new THREE.Fog(0xc9dce8, 900, 2600);
+const SKY_LOOK = {
+  sun:  { top: 0x2f78c8, mid: 0x8fbfe6, low: 0xf1dfc6, glow: 0xffd9a0, glowAmt: 0.6, cloud: 0xfffaf0, shade: 0xaebdd2, clouds: 0.5 },
+  rain: { top: 0x76838f, mid: 0x8b97a2, low: 0x9aa6b0, glow: 0x9aa6b0, glowAmt: 0, cloud: 0xa9b3bc, shade: 0x5f6b77, clouds: 0.95 },
+  snow: { top: 0x4a86c8, mid: 0xa9c6e4, low: 0xdfe7f1, glow: 0xffe6c4, glowAmt: 0.5, cloud: 0xffffff, shade: 0xb4c3d8, clouds: 0.5 },
+};
+const fluffU = { value: fluffTex() };                    // (also the wind in the grass and the ripples on water)
+const sky = new THREE.Mesh(new THREE.SphereGeometry(4300, 32, 20), new THREE.ShaderMaterial({
+  uniforms: { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, cloud: { value: new THREE.Color() },
+    shade: { value: new THREE.Color() }, glowAmt: { value: 0 }, clouds: { value: 0 }, sunDir: { value: SUN_DIR }, noise: fluffU, time: { value: 0 } },
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec3 vD; uniform vec3 top, mid, low, glow, cloud, shade, sunDir; uniform float glowAmt, clouds, time; uniform sampler2D noise;
+    float fluff(vec2 p) { return texture2D(noise, p).r * 0.7 + texture2D(noise, p * 3.3 + 0.37).r * 0.3; }
+    void main() {
+      vec3 d = normalize(vD); float h = max(d.y, 0.0);
+      vec3 c = mix(low, mid, smoothstep(0.0, 0.16, h)); c = mix(c, top, smoothstep(0.08, 0.7, h));
+      float s = max(dot(d, sunDir), 0.0);
+      c = mix(c, glow, glowAmt * (0.4 * pow(s, 6.0) + 0.6 * pow(s, 80.0)));
+      vec2 p = d.xz / (h + 0.12) * 0.1 + time * vec2(0.0007, 0.0004);          // the clouds lie on a flat layer high up
+      float n = fluff(p), edge = 0.66 - clouds * 0.3;
+      float k = smoothstep(edge, edge + 0.13, n) * smoothstep(0.015, 0.13, h);
+      float lit = clamp(0.62 + (n - fluff(p + sunDir.xz * 0.035)) * 3.2, 0.0, 1.0);   // the side toward the sun is bright
+      c = mix(c, mix(shade, cloud, lit), k * 0.92);
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }));
+sky.frustumCulled = false; sky.renderOrder = -3; sky.userData.noAO = true; sky.position.set(320, 0, 224);
+scene.add(sky);
+// Far hills and woods along the horizon, pale in the haze, instead of the land just ending. One wide picture on a ring
+// around everything: a single piece to draw. It belongs to the sky, so it moves along with it.
+const farHills = (() => {
+  const W = 2048, H = 256, c = canvas2d(W, H), x = c.getContext('2d'), rnd = seeded(61);
+  const ridge = (base, amp, waves) => { const ph = waves.map(() => rnd() * 7); return (px) => base + amp * waves.reduce((t, k, i) => t + Math.sin(px / W * Math.PI * 2 * k + ph[i]) / (i + 1), 0); };
+  const layer = (col, top) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, H); for (let px = 0; px <= W; px += 4) x.lineTo(px, H - top(px)); x.lineTo(W, H); x.fill(); };
+  layer('#b4c6cd', ridge(150, 28, [2, 5, 9, 17]));             // the far hills
+  layer('#9db79f', ridge(112, 20, [3, 7, 13, 22]));            // nearer, greener ones
+  const woods = ridge(74, 8, [4, 9, 15]);
+  layer('#77986f', woods);                                     // the woods at their foot, with round treetops
+  for (let px = 0; px < W; px += 5 + rnd() * 7) { const R = 5 + rnd() * 7; x.fillStyle = rnd.pick(['#77986f', '#7fa176', '#708f69']); x.beginPath(); x.arc(px, H - woods(px) + 2, R, 0, 7); x.fill(); }
+  const g = x.createLinearGradient(0, H - 46, 0, H - 6); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+  x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(0, H - 58, W, 58);   // their feet disappear in the haze over the land
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(3300, 3300, 620, 48, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
+  m.position.y = 620 / 2 - 150; m.renderOrder = -2; m.userData.noAO = true;
+  sky.add(m);
+  return m;
+})();
+const skyEnv = {};
+function skyLook(name) {
+  const L = SKY_LOOK[name], u = sky.material.uniforms;
+  for (const k of ['top', 'mid', 'low', 'glow', 'cloud', 'shade']) u[k].value.set(L[k]);
+  u.glowAmt.value = L.glowAmt; u.clouds.value = L.clouds;
+  farHills.material.color.set(name === 'rain' ? 0x9fa9b0 : name === 'snow' ? 0xe6ecf6 : 0xffffff);
+  if (!skyEnv[name]) {
+    const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), dome = new THREE.Mesh(sky.geometry, sky.material);
+    // the ground bounces some light back up: green from the lawn, white from the snow
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(4000, 32), new THREE.MeshBasicMaterial({ color: name === 'snow' ? 0xb9c4d6 : 0x4a6a34 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -40; es.add(dome, ground);
+    skyEnv[name] = pm.fromScene(es, 0.02, 1, 9000).texture;
+    pm.dispose(); ground.geometry.dispose(); ground.material.dispose();
+  }
+  scene.environment = skyEnv[name];
+}
+skyLook('sun');
+scene.fog = new THREE.Fog(SKY_LOOK.sun.low, 900, 2600);
 const ENV = 0.3;    // how strong that all-around sky light is
 
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 1, 6000);
@@ -1990,6 +2112,24 @@ const texFrom = (c, repeat) => {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return t;
 };
+// water: little ripples that drift across it and catch the sun
+const waterMat = (color, extra = {}) => {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.07, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: ENV * 2.4, ...extra });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.rippleTex = fluffU;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D rippleTex;
+        float ripple(vec2 p) { return texture2D(rippleTex, p * 0.011 + cloudTime * vec2(0.02, 0.013)).r + texture2D(rippleTex, p * 0.019 - cloudTime * vec2(0.017, 0.026)).r; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        float rp = ripple(vCloudXZ);
+        vec3 rn = vec3(rp - ripple(vCloudXZ + vec2(1.2, 0.0)), 0.0, rp - ripple(vCloudXZ + vec2(0.0, 1.2)));
+        normal = normalize(normal + (viewMatrix * vec4(rn * 1.6, 0.0)).xyz);
+        diffuseColor.rgb *= 0.8 + 0.45 * smoothstep(0.8, 1.25, rp);            // lighter where the ripples bunch up
+        diffuseColor.rgb += 0.35 * smoothstep(0.035, 0.0, abs(rp - 1.02));      // thin bright lines, like sun on a pool floor`);
+  };
+  return addClouds(m);
+};
 function addMesh(geo, material, x, y, z, parent = scene, shadows = true) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
@@ -1998,10 +2138,10 @@ function addMesh(geo, material, x, y, z, parent = scene, shadows = true) {
   return m;
 }
 // a round bar from point a to point b (handles, arms…)
-function bar(a, b, r, material, parent) {
+function bar(a, b, r, material, parent, sides = 8) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
   const len = A.distanceTo(B);
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), material);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, sides), material);
   m.position.copy(A).add(B).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
   m.castShadow = true;
@@ -2013,7 +2153,7 @@ function bar(a, b, r, material, parent) {
 function barC(a, b, r, material, parent, shadows = true) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
   const len = Math.max(0.01, A.distanceTo(B) - 0 * r);
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 14), material);
+  const m = new THREE.Mesh(BOX.yard ? new THREE.CapsuleGeometry(r, len, 2, 7) : new THREE.CapsuleGeometry(r, len, 4, 14), material);   // (yards on a phone: simpler pipes)
   m.position.copy(A).add(B).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
   m.castShadow = shadows;
@@ -2115,6 +2255,12 @@ groundMat.onBeforeCompile = (sh) => {
     .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
       uniform sampler2D cutLight; uniform sampler2D cutDark; uniform sampler2D mask;
       uniform sampler2D hillShade; uniform float ghostOn; uniform vec2 shadowOff; uniform vec2 yardSize; uniform vec2 tileRep; uniform float rainbow; uniform float snow;
+      // three random numbers for a square of the lawn (kept small with mod(), because phone graphics chips overflow on big numbers and draw black)
+      vec3 clipHash(vec2 c) {
+        c = mod(c, 256.0);
+        float a = mod(dot(c, vec2(12.9898, 78.233)), 6.2831853), b = mod(dot(c, vec2(39.3468, 11.135)), 6.2831853);
+        return fract(vec3(sin(a), sin(b), sin(a + b * 1.7)) * vec3(437.585, 246.346, 353.21));
+      }
       // rainbow bands running diagonally across the yard (pastel, so the stripes still show)
       vec3 rainbowAt(vec2 p) {
         vec3 c = 0.55 + 0.45 * cos(6.2831853 * (fract(dot(p, vec2(0.0022, 0.0013))) + vec3(0.0, 0.33, 0.67)));
@@ -2139,15 +2285,25 @@ groundMat.onBeforeCompile = (sh) => {
       cutCol *= 1.0 - 0.38 * shade;
       vec3 g = mix(unc.rgb, cutCol, cut);
       g = mix(g, vec3(0.29, 0.66, 1.0), mk.b * 0.33 * ghostOn);
-      // clippings: little scattered bits of fresh-cut grass. More clippings = more bits.
-      // (kept small with mod(), because phone graphics chips overflow on big numbers and draw black)
-      vec2 cc = mod(floor(vMapUv * yardSize * 1.3), 256.0);       // tiny cells, about 0.8 units each
-      float h1 = fract(sin(mod(dot(cc, vec2(12.9898, 78.233)), 6.2831853)) * 43758.5453);
-      float h2 = fract(sin(mod(dot(cc, vec2(39.3468, 11.135)), 6.2831853)) * 24634.6345);
-      float pile = clamp(mk.a / 0.4, 0.0, 1.0);
-      float bits = step(1.0 - pile * 0.8, h1);
-      vec3 clipCol = mix(vec3(0.24, 0.40, 0.07), vec3(0.40, 0.44, 0.12), h2);   // fresh green to a bit straw-like
-      if (rainbow > 0.5) clipCol = rainbowAt(vMapUv * yardSize + h2 * 300.0);
+      // clippings: short cut blades lying every which way, two layers of them. More clippings = more blades.
+      float pile = clamp(mk.a / 0.4, 0.0, 1.0), bits = 0.0, h2 = 0.5;
+      vec2 yp = vMapUv * yardSize;
+      float px = max(length(fwidth(yp)), 0.02);                  // how much lawn one screen dot covers
+      if (pile > 0.01) {
+        for (int k = 0; k < 2; k++) {
+          vec2 q = yp * 0.42 + float(k) * 0.5, id = floor(q);     // one blade in every square of about 2.4 units
+          vec3 h = clipHash(id + float(k) * 61.0);
+          vec2 d = (fract(q) - 0.5 - (h.xy - 0.5) * 0.4) / 0.42;
+          float a = h.z * 6.2831853; vec2 dir = vec2(cos(a), sin(a));
+          float along = clamp(dot(d, dir), -0.95, 0.95), away = length(d - dir * along), wide = 0.34;
+          float here = step(1.0 - pile * 0.95, fract(h.z * 7.31 + h.x));
+          float blade = here * (1.0 - smoothstep(wide - px * 0.5, wide + px * 0.5, away)) * min(1.0, 2.0 * wide / px);
+          if (blade > bits) { bits = blade; h2 = h.y; }
+        }
+        bits = mix(bits, pile * 0.6, smoothstep(1.2, 3.0, px));   // far away the blades blur into one soft line
+      }
+      vec3 clipCol = mix(vec3(0.29, 0.44, 0.08), vec3(0.48, 0.53, 0.16), h2);   // fresh green to a bit straw-like
+      if (rainbow > 0.5) clipCol = rainbowAt(yp + h2 * 300.0);
       if (snow > 0.5) clipCol = mix(vec3(0.86, 0.89, 0.95), vec3(0.97, 0.98, 1.0), h2);   // lumps of plowed snow
       g = mix(g, g * vec3(0.8, 0.86, 0.66), pile * 0.6);                  // a soft darker band under the pile
       g = mix(g, clipCol, bits);
@@ -2322,14 +2478,43 @@ function stampMask(x, y, light, ghost) {
 // ---------------------------------------------------------------------
 const timeU = { value: 0 };
 const grassLen = { value: 1 };   // 1 = normal; bigger when the customer waited too long and the grass is long
-let grassMesh = null, tuftCount = 0, outerGrass = null, outerCount = 0;
+// The lawn is planted in square tiles, so the graphics card can skip the ones behind the camera or off the screen.
+// grassMesh (your yard) and outerGrass (outside the fence) are groups of tiles.
+let grassMesh = null, outerGrass = null;
+const GRASS_TILE = 150;
+function plantGrass(tufts, geo, gm) {                  // tufts: [x, z, matrix, r, g, b], already shuffled
+  const group = new THREE.Group(), tiles = new Map(), col = new THREE.Color();
+  for (const t of tufts) {
+    const key = Math.floor(t[0] / GRASS_TILE) + ',' + Math.floor(t[1] / GRASS_TILE);
+    if (!tiles.has(key)) tiles.set(key, []);
+    tiles.get(key).push(t);
+  }
+  for (const list of tiles.values()) {
+    const m = new THREE.InstancedMesh(geo, gm, list.length);
+    list.forEach((t, i) => { m.setMatrixAt(i, t[2]); m.setColorAt(i, col.setRGB(t[3], t[4], t[5], THREE.LinearSRGBColorSpace)); });
+    m.computeBoundingSphere(); m.boundingSphere.radius += 4;
+    m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.tufts = list.length;
+    group.add(m);
+  }
+  scene.add(group);
+  return group;
+}
+function pullGrass(group) { scene.remove(group); for (const m of group.children) m.dispose(); }
+// how many tufts each tile shows: fewer on lower graphics, and gradually fewer far away, where you can't tell
+function thinGrass() {
+  const q = QUALITY[qLevel].grass, cam = camera.position;
+  for (const group of [grassMesh, outerGrass]) if (group) for (const m of group.children) {
+    const d = m.boundingSphere.center.distanceTo(cam);
+    m.count = Math.ceil(m.userData.tufts * q * clamp(1.25 - d / 1100, 0.35, 1));
+  }
+}
 function buildGrass(cells) {
-  if (grassMesh) { scene.remove(grassMesh); grassMesh.geometry.dispose(); grassMesh.material.dispose(); grassMesh.dispose(); }
-  if (outerGrass) { scene.remove(outerGrass); outerGrass.dispose(); outerGrass = null; }
+  if (grassMesh) { const old = grassMesh.children[0]; if (old) { old.geometry.dispose(); old.material.dispose(); } pullGrass(grassMesh); }
+  if (outerGrass) { pullGrass(outerGrass); outerGrass = null; }
   const rnd = seeded(77);
   // one tuft = 4 thin, curved, pointed blades
   const pos = [], col = [], idx = [];
-  const baseC = new THREE.Color(0x22461a), tipC = new THREE.Color(0x86ad55), c = new THREE.Color();   // dark roots, sunlit tips
+  const baseC = new THREE.Color(0x2a5420), tipC = new THREE.Color(0x96c05e), c = new THREE.Color();   // dark roots, sunlit tips
   for (let b = 0; b < 4; b++) {
     const a = rnd() * Math.PI * 2, ox = (rnd() - 0.5) * 2.4, oz = (rnd() - 0.5) * 2.4;
     const h = 5 + rnd() * 3, w = 0.8 + rnd() * 0.5, lean = 0.3 + rnd() * 0.5;
@@ -2361,9 +2546,10 @@ function buildGrass(cells) {
     sh.uniforms.rainbow = rainbowU;
     sh.uniforms.snow = snowU;
     sh.uniforms.hillShade = hillShadeU;
+    sh.uniforms.windTex = fluffU;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D grassMask; uniform sampler2D hillShade; uniform vec2 yardSize; uniform float time; uniform float grassLen; uniform float snow; varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill;`)
+        uniform sampler2D grassMask; uniform sampler2D hillShade; uniform vec2 yardSize; uniform float time; uniform float grassLen; uniform float snow; varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; uniform sampler2D windTex; varying float vGust;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 tuftW = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec4 mk = texture2D(grassMask, vec2(tuftW.x / yardSize.x, 1.0 - tuftW.z / yardSize.y));
@@ -2376,10 +2562,14 @@ function buildGrass(cells) {
         transformed.y *= mix(grassLen * (snow > 0.5 ? 0.45 : 1.0), 0.13, vCut);   // mowed: short stubble (snow: low, lumpy drifts)
         float sway = sin(time * 1.7 + tuftW.x * 0.045 + tuftW.z * 0.06) + 0.5 * sin(time * 3.1 + tuftW.z * 0.11);
         transformed.x += sway * 0.6 * hgt * hgt * (1.0 - vCut) * (1.0 - snow);   // a gentle breeze (snow doesn't sway)
+        // now and then a gust runs across the long grass: it bends over and shows its lighter side
+        float gust = texture2D(windTex, tuftW.xz * 0.0011 - time * vec2(0.034, 0.012)).r;
+        vGust = smoothstep(0.46, 0.7, gust) * (1.0 - vCut) * (1.0 - snow);
+        transformed.x += vGust * 2.6 * hgt * hgt; transformed.y *= 1.0 - vGust * 0.14;
       `);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; uniform float rainbow; uniform float snow;`)
+        varying float vCut; varying float vLight; varying vec2 vXZ; varying float vHill; varying float vGust; uniform float rainbow; uniform float snow;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 stripe = mix(vec3(0.06, 0.2, 0.04), vec3(0.24, 0.4, 0.15), smoothstep(0.35, 0.65, vLight));
         if (rainbow > 0.5) {
@@ -2388,7 +2578,7 @@ function buildGrass(cells) {
         }
         if (snow > 0.5) diffuseColor.rgb = mix(vec3(0.9, 0.93, 0.98), stripe * vec3(0.8, 0.92, 0.84), vCut);
         else diffuseColor.rgb = mix(diffuseColor.rgb, stripe, vCut * (rainbow > 0.5 ? 0.95 : 0.7));
-        diffuseColor.rgb *= vHill;`)
+        diffuseColor.rgb *= vHill * (1.0 + 0.5 * vGust);`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // light blades like the ground`);
   };
@@ -2412,22 +2602,16 @@ function buildGrass(cells) {
     }
   }
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-  tuftCount = spots.length;
   addClouds(gm);   // the cloud shadows dim the grass blades too
-  grassMesh = new THREE.InstancedMesh(geo, gm, tuftCount);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const tint = new THREE.Color();
-  spots.forEach(([x, z], i) => {
+  const tufts = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  spots.forEach(([x, z]) => {
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
     const s = 0.8 + rnd() * 0.45;
     m4.compose(v.set(x, hAt(x, z), z), q, sc.set(s, s * (0.85 + rnd() * 0.3), s));
-    grassMesh.setMatrixAt(i, m4);
     const k = 0.8 + rnd() * 0.4;   // some tufts a little lighter or darker
-    grassMesh.setColorAt(i, tint.setRGB(k * (0.92 + rnd() * 0.16), k, k * (0.9 + rnd() * 0.2), THREE.LinearSRGBColorSpace));
+    tufts.push([x, z, m4.clone(), k * (0.92 + rnd() * 0.16), k, k * (0.9 + rnd() * 0.2)]);
   });
-  grassMesh.frustumCulled = false;
-  grassMesh.receiveShadow = true;
-  scene.add(grassMesh);
+  grassMesh = plantGrass(tufts, geo, gm);
 
   // ---- the neighbors' lawns: real grass blades in a wide band all round the outside of the fence too
   //      (same blades, a little duller). Thick near the fence, thinning out further away, where the
@@ -2444,25 +2628,163 @@ function buildGrass(cells) {
     outer.push([px, pz, 1 + Math.min(1, d / B) * 0.6]);                               // further out: fewer, bigger tufts
   }
   for (let i = outer.length - 1; i > 0; i--) { const j = Math.floor(orng() * (i + 1)); [outer[i], outer[j]] = [outer[j], outer[i]]; }
-  outerCount = outer.length;
-  outerGrass = new THREE.InstancedMesh(geo, gm, Math.max(1, outerCount));
-  outer.forEach(([x, z, big], i) => {
+  const outerTufts = [];
+  outer.forEach(([x, z, big]) => {
     q.setFromAxisAngle(up, orng() * Math.PI * 2);
     const s = (0.8 + orng() * 0.45) * big;
     m4.compose(v.set(x, hAt(x, z), z), q, sc.set(s, s * (0.85 + orng() * 0.3), s));
-    outerGrass.setMatrixAt(i, m4);
     const k = 0.72 + orng() * 0.32;
-    outerGrass.setColorAt(i, tint.setRGB(k * 0.9, k * 0.92, k * 0.82, THREE.LinearSRGBColorSpace));
+    outerTufts.push([x, z, m4.clone(), k * 0.9, k * 0.92, k * 0.82]);
   });
-  outerGrass.frustumCulled = false;
-  outerGrass.receiveShadow = true;
-  scene.add(outerGrass);
+  outerGrass = plantGrass(outerTufts, geo, gm);
 }
 
 // =====================================================================
 //  SCENERY
 // =====================================================================
-const fadeables = [];   // things that turn see-through when they block your view: { group, mats, box }, see updateFading
+// ---- one big mesh instead of a thousand little ones ----
+// A yard is built from one to two thousand small pieces (every fence post, branch, flower and shutter is its own mesh),
+// and the mower and the worker from a hundred more. The graphics chip is asked to draw each one separately, twice a
+// frame (the picture, then the shadows), and phones are slow at that. So once something is built, all its pieces with
+// the same kind of surface are glued into one mesh, with each piece's color stored in its corners. It looks the same.
+//   batchStatic(groups)  the yard and the neighborhood. None of it moves.
+//   glueModel(model)     the mower and the worker, joint by joint, so the legs, arms and handle still move.
+// Left alone: anything see-through, and anything with userData.live = true (set that on a piece that must move or change).
+// Things that fade (see updateFading) are only glued to pieces of the same thing. Add ?batch=off to the address to compare.
+// (The same idea as in Snow Way Out.)
+const BATCH = { on: !/[?&]batch=off/.test(location.search), before: 0, after: 0 };
+const canGlue = (o) => {
+  const m = o.material, g = o.geometry;
+  return o.isMesh && !o.isInstancedMesh && o.visible && !o.children.length && m && !Array.isArray(m) && !m.transparent && !(m.alphaTest > 0) && m.opacity === 1 && !!g.attributes.position && !!g.attributes.normal;
+};
+// a surface whose color can move into the corners: no pictures on it except the main one
+const plainMat = (m) => (m.type === 'MeshStandardMaterial' || m.type === 'MeshPhysicalMaterial')
+  && !(m.normalMap || m.alphaMap || m.emissiveMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.bumpMap || m.transmission);
+// two materials with the same kind differ only in color
+const matKind = (m) => [m.type, m.map ? m.map.uuid : '', m.roughness, m.metalness, m.clearcoat, m.clearcoatRoughness, m.side, m.envMapIntensity, m.flatShading, m.emissive.getHex(), m.emissiveIntensity,
+  m.polygonOffset, m.depthWrite, m.customProgramCacheKey()].join();
+// a copy that keeps the shader changes (three.js leaves those out)
+const cloneMat = (m) => Object.assign(m.clone(), { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey });
+// lots: [{ into, bake, list }], every list has pieces of one kind. Makes one mesh of each list and puts it in the group "into".
+// bake = the colors move into the corners, on a white copy of the material (so other things with that material keep theirs).
+function glueLots(lots) {
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3(), m4 = new THREE.Matrix4(), inv = new THREE.Matrix4(), white = new THREE.Color(1, 1, 1);
+  const whites = new Map();
+  for (const { into, bake, list } of lots) {
+    if (list.length < 2) continue;
+    const first = list[0]; let M = first.material;
+    if (bake) {
+      const kind = matKind(M) + (into.userData.fades ? into.uuid : '');         // (things that fade each need their own)
+      if (!whites.has(kind)) { const w = cloneMat(M); w.color.setRGB(1, 1, 1); w.vertexColors = true; whites.set(kind, w); }
+      M = whites.get(kind);
+    }
+    let nv = 0, ni = 0;
+    for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = M.map ? new Float32Array(nv * 2) : null, col = M.vertexColors ? new Float32Array(nv * 3) : null;
+    const ix = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let at = 0, ai = 0;
+    into.updateWorldMatrix(true, false); inv.copy(into.matrixWorld).invert();
+    for (const o of list) {
+      const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, n = P.count;
+      const c = bake ? o.material.color : white, C = o.material.vertexColors && g.attributes.color;
+      m4.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m4);
+      for (let i = 0, k = at * 3; i < n; i++, k += 3) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m4); pos[k] = v.x; pos[k + 1] = v.y; pos[k + 2] = v.z;
+        v.fromBufferAttribute(N, i).applyNormalMatrix(nm); nor[k] = v.x; nor[k + 1] = v.y; nor[k + 2] = v.z;
+        if (col) { col[k] = c.r * (C ? C.getX(i) : 1); col[k + 1] = c.g * (C ? C.getY(i) : 1); col[k + 2] = c.b * (C ? C.getZ(i) : 1); }
+        if (uv && U) { uv[(at + i) * 2] = U.getX(i); uv[(at + i) * 2 + 1] = U.getY(i); }
+      }
+      const a0 = ai, len = g.index ? g.index.count : n;
+      for (let i = 0; i < len; i++) ix[ai++] = at + (g.index ? g.index.getX(i) : i);
+      if (m4.determinant() < 0) for (let i = a0; i < ai; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; }   // (a mirrored piece: its faces must still point outward)
+      at += n;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(ix, 1));
+    for (const o of list) { o.geometry.dispose(); o.parent.remove(o); }
+    const mesh = new THREE.Mesh(geo, M);
+    mesh.castShadow = first.castShadow && !lots.noShadow?.has(first); mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
+    if (first.userData.noAO) mesh.userData.noAO = true;
+    into.add(mesh); mesh.updateMatrixWorld(true);
+    BATCH.before += list.length; BATCH.after++;
+  }
+}
+function batchStatic(groups) {
+  BATCH.before = BATCH.after = 0;
+  if (!BATCH.on) return;
+  const fading = new Map(); fadeables.forEach((f, i) => { for (const m of f.mats) fading.set(m, i); });
+  const ok = (o) => { if (!canGlue(o) || o === XMAS.star) return false; for (let a = o; a; a = a.parent) if (a.userData.live || !a.visible) return false; return true; };
+  for (const f of fadeables) f.group.userData.fades = true;
+  for (const grp of groups) grp.updateMatrixWorld(true);
+  // pieces whose shadow can't land anywhere we look are glued apart, so the shadow picture skips them
+  sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.updateMatrices(sun);
+  const lit = sun.shadow.getFrustum(), ball = new THREE.Sphere(), lots = new Map(), noShadow = new Set();
+  groups.forEach((grp, gi) => grp.traverse(o => {
+    if (!ok(o)) return;
+    const m = o.material, g = o.geometry, bake = plainMat(m), fade = fading.get(m);
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+    // four quarters around the middle of the yard, so the parts behind the camera can still be skipped
+    const where = ball.radius > 1200 ? 'long' : (ball.center.x > YARD_W / 2 ? 'E' : 'W') + (ball.center.z > YARD_H / 2 ? 'S' : 'N');
+    const cast = o.castShadow && lit.intersectsSphere(ball); if (!cast) noShadow.add(o);
+    const key = [gi, fade ?? where, bake ? matKind(m) : m.uuid, cast, o.receiveShadow, !!o.userData.noAO, o.renderOrder].join('|');
+    if (!lots.has(key)) lots.set(key, { into: fade === undefined ? grp : fadeables[fade].group, bake, list: [] });
+    lots.get(key).list.push(o);
+  }));
+  glueLots(Object.assign([...lots.values()], { noShadow }));
+  glueLeaves(groups, lit);
+  for (const f of fadeables) f.mats = fadeable(f.group).mats;                    // (the glued pieces have materials of their own)
+}
+// the leaves of all the trees in one part of the neighborhood become one set of leaf cards, each with its own tree's color
+function glueLeaves(groups, lit) {
+  const lots = new Map(), ball = new THREE.Sphere(), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  groups.forEach((grp, gi) => grp.traverse(o => {
+    if (!o.userData.leaves) return;
+    o.updateWorldMatrix(true, false); o.computeBoundingSphere(); ball.copy(o.boundingSphere).applyMatrix4(o.matrixWorld);
+    const key = gi + (ball.center.x > YARD_W / 2 ? 'E' : 'W') + (ball.center.z > YARD_H / 2 ? 'S' : 'N') + lit.intersectsSphere(ball);
+    if (!lots.has(key)) lots.set(key, { grp, cast: lit.intersectsSphere(ball), list: [] });
+    lots.get(key).list.push(o);
+  }));
+  for (const { grp, cast, list } of lots.values()) {
+    const first = list[0], M = cloneMat(first.material); M.color.setRGB(1, 1, 1);
+    const all = new THREE.InstancedMesh(first.geometry, M, list.reduce((n, o) => n + o.count, 0));
+    let k = 0;
+    for (const o of list) {
+      for (let i = 0; i < o.count; i++, k++) {
+        o.getMatrixAt(i, m4); all.setMatrixAt(k, m4.premultiply(o.matrixWorld));
+        o.getColorAt(i, col); all.setColorAt(k, col.multiply(o.material.color));
+      }
+      o.parent.remove(o); o.dispose();
+    }
+    all.castShadow = cast; all.receiveShadow = true; all.userData.noAO = true;
+    all.computeBoundingSphere(); grp.add(all);                     // (the groups themselves never move)
+  }
+}
+function glueModel(g) {
+  if (!BATCH.on) return;
+  const ud = g.userData, K = ud.kid, H = ud.handle, before = BATCH.before, after = BATCH.after;
+  const joints = new Set([g, ud.mower, ud.worker, ...ud.legs, ...ud.knees]);
+  if (ud.spinner) joints.add(ud.spinner);
+  if (H) { joints.add(H.P); joints.add(H.Q); }
+  if (K) { for (const j of [K.upper, K.fixed, K.dyn]) joints.add(j); for (const a of K.arms) for (const j of [a.b1, a.b2, a.jE, a.hand]) joints.add(j); }
+  const own = new Set(ud.paint);                              // (the mower's paint is changed later, see styleMower)
+  const lots = new Map();
+  g.updateMatrixWorld(true);
+  g.traverse(o => {
+    if (joints.has(o) || !canGlue(o)) return;
+    let j = o.parent; while (!joints.has(j)) { if (j.userData.live || !j.visible) return; j = j.parent; }
+    const m = o.material, bake = plainMat(m) && !own.has(m);
+    const key = [j.uuid, bake ? matKind(m) : m.uuid, o.castShadow, o.receiveShadow, !!o.userData.noAO, o.renderOrder].join('|');
+    if (!lots.has(key)) lots.set(key, { into: j, bake, list: [] });
+    lots.get(key).list.push(o);
+  });
+  glueLots([...lots.values()]);
+  BATCH.before = before; BATCH.after = after;
+}
+const fadeables = [];   // buildings that turn see-through when they stand between you and the camera: { group, mats, box }, see updateFading (never trees)
 // everything in a group fades together (or a white window frame would hang in the air when the house is gone)
 function fadeable(group) {
   const mats = new Set();
@@ -2733,12 +3055,16 @@ scene.add(yardGroup);
 
 // Trees: a ring of mulch, a trunk with branches and a soft, lumpy leafy crown
 const barkTex = stripeTex(64, 128, '#7a5636', [['#5e4128', 18, 2], ['#8c6643', 10, 1.5]], true, seeded(4), [2, 3]);
-function leafBlob(s, seed, base) {
-  let geo = new THREE.IcosahedronGeometry(s, 3);
-  geo.deleteAttribute('normal'); geo.deleteAttribute('uv');
-  geo = mergeVertices(geo);                       // join the corners so the shape shades smoothly
+function leafBlob(s, seed, base, lit = 0xd8f07a, detail = LEAF_COARSE ? 2 : 3) {   // lit = the color its sunny side leans to
+  const balls = leafBlob.balls ||= [];
+  if (!balls[detail]) {                           // (one plain ball, made once and copied: this runs a few hundred times a yard)
+    const ball = new THREE.IcosahedronGeometry(1, detail);
+    ball.deleteAttribute('normal'); ball.deleteAttribute('uv');
+    balls[detail] = mergeVertices(ball);          // join the corners so the shape shades smoothly
+  }
+  const geo = balls[detail].clone().scale(s, s, s);
   const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), v = new THREE.Vector3();
-  const dark = new THREE.Color(base).multiplyScalar(0.45), light = new THREE.Color(base).lerp(new THREE.Color(0xd8f07a), 0.3);
+  const dark = new THREE.Color(base).multiplyScalar(0.45), light = new THREE.Color(base).lerp(new THREE.Color(lit), 0.3);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const big = noise3(v.x * 0.06 + seed, v.y * 0.06 + 3, v.z * 0.06);
@@ -2776,7 +3102,7 @@ const leafTex = (() => {
 })();
 const leafCardGeo = new THREE.PlaneGeometry(1, 1);
 
-function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
+function buildTree(x, z, r, rnd, mulch, parent = scene) {
   const g = new THREE.Group();
   if (mulch) {
     const m = addMesh(new THREE.CylinderGeometry(r, r + 1.5, 2.4, 40), mat(0x4e341d, { roughness: 1 }), x, 1.2, z, g);
@@ -2800,7 +3126,8 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   }
   // branches from the trunk out into the clumps (you see them through the gaps in the leaves)
   for (const [cx, cy, cz, cs] of clumps.slice(1)) {
-    barC([x, trunkH * 0.68, z], [x + (cx - x) * 0.8, cy - cs * 0.35, z + (cz - z) * 0.8], 1.1 + r * 0.03, bark, g);
+    const b = bar([x, trunkH * 0.68, z], [x + (cx - x) * 0.8, cy - cs * 0.35, z + (cz - z) * 0.8], 1.1 + r * 0.03, bark, g, 5);
+    b.receiveShadow = true;
   }
   // inside each clump: a darker leafy blob, so you can't see straight through the tree
   let base = rnd.pick([0x3f8a2e, 0x4a9334, 0x377d28, 0x45902f]);
@@ -2813,12 +3140,11 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   }
   const inner = new THREE.Color(base).multiplyScalar(0.42).getHex();
   const leaf = mat(0xffffff, { vertexColors: true, roughness: 0.9 });
-  for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner), leaf, cx, cy, cz, g);
+  for (const [cx, cy, cz, cs] of clumps) addMesh(leafBlob(cs * 0.62, rnd() * 100, inner, base, mulch ? undefined : LEAF_COARSE ? 1 : 2), leaf, cx, cy, cz, g);
   // ...and the leaf cards all over the outside of each clump, facing outward
   const tint = new THREE.Color(base).lerp(new THREE.Color(0xffffff), 0.35);
   const cardMat = addClouds(new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide,
     color: tint, roughness: 0.8, envMapIntensity: ENV }));
-  cardMat.userData.leafCard = true;
   const per = LEAF_COARSE ? 30 : 55, total = clumps.reduce((t, c) => t + Math.round(per * (c[3] / (r * 0.6)) ** 2), 0);
   const cards = new THREE.InstancedMesh(leafCardGeo, cardMat, total);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dir = new THREE.Vector3();
@@ -2841,11 +3167,11 @@ function buildTree(x, z, r, rnd, mulch, fade, parent = scene) {
   }
   cards.count = i;
   cards.castShadow = true; cards.receiveShadow = true;
+  cards.userData.leaves = true;            // (glued to the other trees' leaves, see glueLeaves)
   cards.userData.noAO = true;              // (the contact shading can't see the see-through parts of the cards)
   g.add(cards);
   g.userData.tree = [x, z];
   parent.add(g);
-  if (fade) fadeables.push(fadeable(g));
   treeSpots.push({ x, z, r, top: trunkH + r * 1.6, inYard: !!mulch });   // birds can perch up here
 }
 const treeSpots = [];
@@ -2909,6 +3235,8 @@ function mulchLeaves(i) {
 // for each yard, because yards come in different sizes.
 const hoodGroup = new THREE.Group();
 scene.add(hoodGroup);
+// the houses across the street: where they stand (x, y = the corner nearest the street and furthest left)
+const acrossHouses = (W, H) => [{ x: -330, w: 220 }, { x: W * 0.3 - 95, w: 190 }, { x: W * 0.8 - 85, w: 170 }, { x: W + 130, w: 230 }].map(q => ({ ...q, y: H + 262, h: 140 }));
 function buildHood() {
   const W = YARD_W, H = YARD_H, P = hoodGroup;
   // trees outside the fence: spread along the sides and the back, wherever the yard ends
@@ -2922,9 +3250,10 @@ function buildHood() {
     const a = k / 18 * Math.PI * 2 + rnd() * 0.2, d = 1.05 + rnd() * 0.35;
     const x = W / 2 + Math.cos(a) * (W / 2 + 420) * d, z = H / 2 + Math.sin(a) * (H / 2 + 380) * d;
     if (z > H && z < H + 170) continue;   // not on the street
+    if (acrossHouses(W, H).some(q => x > q.x - 50 && x < q.x + q.w + 50 && z > q.y - 90 && z < q.y + q.h + 50)) continue;
     spots.push([x, z, 34 + rnd() * 18]);
   }
-  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, true, P);   // (winter: snowy pines)
+  for (const [x, z, r] of spots) YARD.snow ? buildPine(x, z, r * 0.9, P, false, false) : buildTree(x, z, r, rnd, false, P);   // (winter: snowy pines)
   const flat = (w, d, color, x, y, z) => {
     const p = new THREE.PlaneGeometry(w, d); p.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(p, mat(color)); m.position.set(x, y, z); m.receiveShadow = true; P.add(m); return m;
@@ -2936,21 +3265,47 @@ function buildHood() {
     for (let i = 0; i < 1400; i++) { ctx.fillStyle = rnd.pick(['#c0bcb2', '#d8d4ca', '#b8b4aa']); ctx.fillRect(rnd() * 128, rnd() * 128, 1.2, 1.2); }
     ctx.fillStyle = 'rgba(80,76,70,0.55)'; ctx.fillRect(0, 0, 2, 128);
     const t = texFrom(c, [6000 / 34, 1]);
-    addMesh(new RoundedBoxGeometry(6000, 2, 34, 2, 0.8), mat(0xffffff, { map: t, roughness: 0.9 }), W / 2, -0.5, H + 21, P, false).receiveShadow = true;   // (a little lower than the driveway, so they don't flicker where they cross)
+    const slabs = mat(0xffffff, { map: t, roughness: 0.9 });
+    addMesh(new RoundedBoxGeometry(6000, 2, 34, 2, 0.8), slabs, W / 2, -0.5, H + 173, P, false).receiveShadow = true;      // the far side of the street
+    addMesh(new RoundedBoxGeometry(6000, 2, 34, 2, 0.8), slabs, W / 2, -0.5, H + 21, P, false).receiveShadow = true;   // (a little lower than the driveway, so they don't flicker where they cross)
   }
   addMesh(new RoundedBoxGeometry(6000, 5, 6, 2, 2), mat(0xb5b1a7, { roughness: 0.9 }), W / 2, 1.5, H + 40, P, false).receiveShadow = true;   // curb
-  flat(6000, 110, 0x4a4d52, W / 2, 0.2, H + 97);       // street
+  addMesh(new RoundedBoxGeometry(6000, 5, 6, 2, 2), mat(0xb5b1a7, { roughness: 0.9 }), W / 2, 1.5, H + 154, P, false).receiveShadow = true;
+  // the street: old asphalt with little stones, a few sealed cracks, and paler tracks where the cars drive
+  {
+    const c = canvas2d(512, 128), ctx = c.getContext('2d'), rnd = seeded(23);
+    ctx.fillStyle = '#5a5c60'; ctx.fillRect(0, 0, 512, 128);
+    for (const y of [16, 44, 84, 112]) { const g = ctx.createLinearGradient(0, y - 11, 0, y + 11); g.addColorStop(0, 'rgba(150,150,150,0)'); g.addColorStop(0.5, 'rgba(150,150,150,0.22)'); g.addColorStop(1, 'rgba(150,150,150,0)'); ctx.fillStyle = g; ctx.fillRect(0, y - 11, 512, 22); }
+    for (let i = 0; i < 9000; i++) { ctx.fillStyle = rnd.pick(['rgba(30,30,34,0.5)', 'rgba(120,120,122,0.5)', 'rgba(165,162,155,0.35)']); ctx.fillRect(rnd() * 512, rnd() * 128, 1.2, 1.2); }
+    ctx.strokeStyle = 'rgba(32,32,36,0.75)'; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) { let x = 40 + rnd() * 430, y = rnd() * 40; ctx.beginPath(); ctx.moveTo(x, y); for (let k = 0; k < 7; k++) ctx.lineTo(x += (rnd() - 0.5) * 26, y += 5 + rnd() * 9); ctx.stroke(); }
+    const m = flat(6000, 110, 0xffffff, W / 2, 0.2, H + 97); m.material.map = texFrom(c, [6000 / 440, 1]); m.material.roughness = 0.95;
+  }
   for (let x = -2600; x < 3200 + W; x += 60) flat(30, 3, 0xf2d05c, x, 0.35, H + 97);   // center line
   // the neighbors' houses fade too: the camera swings out over the fence, and could end up behind their roof or even inside it
-  fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: 0xd9e7f2, roof: '#5f6f86', windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
-  fadeables.push(buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: 0xf6d9c2, roof: '#7a5240', windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] }));
+  // the houses next door: another pair of colors for each customer
+  const PAINT = [[0xaecbe2, '#5f6f86'], [0xf0bf98, '#7a5240'], [0xf3e2ae, '#6b4a3a'], [0xbdd2ab, '#4d5a4a'], [0xf3efe6, '#8a3b32'], [0xd9b3a6, '#4a4550']];
+  const pk = (YARD.seed ?? 3) + (YARD.id || '').length, [wallW, roofW] = PAINT[pk % 6], [wallE, roofE] = PAINT[(pk + 1 + (pk >> 1) % 5) % 6];
+  BOX.plain = true;
+  fadeables.push(buildHouse({ x: -330, y: 40, w: 230, h: 160 }, { parent: P, wall: wallW, roof: roofW, windows: [[60, 's'], [170, 's'], [60, 'e'], [120, 'e']] }));
+  fadeables.push(buildHouse({ x: W + 150, y: 60, w: 210, h: 150 }, { parent: P, wall: wallE, roof: roofE, windows: [[50, 's'], [150, 's'], [50, 'w'], [110, 'w']] }));
+  // across the street: four more houses that look back at yours, each with its driveway
+  acrossHouses(W, H).forEach((q, i) => {
+    const [wall, roof] = PAINT[(pk + 2 + i * (pk % 2 ? 1 : 5)) % 6], g0 = i % 2 ? 50 : q.w - 50, d0 = i % 2 ? q.w - 45 : 45;
+    const f = buildHouse(q, { parent: P, wall, roof, garage: g0, door: d0, windows: [[q.w / 2 + (i % 2 ? 8 : -8), 's']], doorColor: [0x8a2f2a, 0x2f5d8a, 0x3f5a3c, 0x5a3a24][(pk + i) % 4] });
+    f.group.rotation.y = Math.PI; f.group.position.set(2 * q.x + q.w, 0, 2 * q.y + q.h);      // (built facing you, then turned round)
+    f.group.updateMatrixWorld(true); f.box.setFromObject(f.group);
+    fadeables.push(f);
+    flat(62, q.y - H - 190, 0xbdb8ad, q.x + q.w - g0, 0.4, (q.y + H + 190) / 2);
+  });
+  BOX.plain = false;
   // the sun's shadows have to cover the whole yard
   const k = Math.max(W / 640, H / 448);
   sun.position.set(W / 2, 0, H / 2).addScaledVector(SUN_DIR, 1000 * k);
   sun.target.position.set(W / 2, 0, H / 2);
   Object.assign(sun.shadow.camera, { left: -560 * k, right: 560 * k, top: 560 * k, bottom: -560 * k, near: 100, far: 2200 * k });
   sun.shadow.camera.updateProjectionMatrix();
-  scene.fog.near = 900 * k; scene.fog.far = 2600 * k;
+  scene.fog.near = 900 * k; scene.fog.far = 6000 * k;
 }
 
 // Flower beds: stone edging, mulch, little plants with flowers
@@ -3008,7 +3363,7 @@ function buildDriveway() {
   ctx.fillStyle = 'rgba(110,107,101,0.25)'; ctx.beginPath(); ctx.ellipse(d.w / 2 + 4, 46, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
   // a slab of concrete with softly rounded edges, sitting a little above the soil
   const geo = HG.on ? new THREE.BoxGeometry(d.w, 3, len, 1, 1, Math.ceil(len / 12)) : new RoundedBoxGeometry(d.w, 3, len, 2, 1.2);
-  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: texFrom(c), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const m = new THREE.Mesh(geo, mat(0xffffff, { map: texFrom(c), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   m.position.set(d.x + d.w / 2, -0.6, d.y + len / 2);
   m.receiveShadow = true;
   yardGroup.add(m);
@@ -3271,7 +3626,7 @@ const FUN_BUILD = {
   },
   // a treehouse: a big tree, a platform on stilts, a little hut with a red roof, a rope ladder
   treehouse(p, P, cx, cz) {
-    buildTree(cx + 18, cz - 22, 30, seeded(p.x * 7 + p.y), false, true, P);
+    buildTree(cx + 18, cz - 22, 30, seeded(p.x * 7 + p.y), false, P);
     const g = funGroup(p, P, cx, cz, 112, 112), wood = woodM(), plank = mat(0xb68a5a, { roughness: 0.85 }), roofM = mat(0x9a3b2c, { roughness: 0.8 });
     for (const x of [-34, 34]) for (const z of [-34, 34]) barC([x, 0, z], [x, 46, z], 2.2, wood, g, true);   // stilts
     addMesh(new RoundedBoxGeometry(84, 4, 84, 1, 1), plank, 0, 46, 0, g);                                    // platform
@@ -3332,7 +3687,7 @@ const FUN_BUILD = {
   // a garden pond: still water ringed with flat stones, lily pads, reeds at one end and a duck
   pond(p, P, cx, cz) {
     const g = funGroup(p, P, cx, cz, 160, 112), rnd = seeded(p.x * 3 + p.y);
-    const water = new THREE.MeshPhysicalMaterial({ color: 0x3f8fb8, roughness: 0.06, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: ENV * 2.2, emissive: 0x0a2f40 });
+    const water = waterMat(0x3f8fb8, { emissive: 0x0a2f40 });
     addMesh(new THREE.CylinderGeometry(1, 1, 2, 40), mat(0x5a4a36, { roughness: 1 }), 0, 0.6, 0, g, false).scale.set(74, 1, 50);   // the muddy bank
     const w = addMesh(new THREE.CircleGeometry(1, 40), water, 0, 1.9, 0, g, false); w.rotation.x = -Math.PI / 2; w.scale.set(68, 44, 1); w.receiveShadow = true;
     const stones = [mat(0x9a9a94, { roughness: 0.9 }), mat(0xb4ada0, { roughness: 0.9 }), mat(0x7f827e, { roughness: 0.9 })];
@@ -3463,8 +3818,7 @@ function buildProps() {
       addMesh(new RoundedBoxGeometry(p.w, 3, p.h, 2, 1.2), patio, cx, 1.5, cz, P);
       const m = 16, pw = p.w * 0.62, ph = p.h - m * 2, px = p.x + m + pw / 2;
       addMesh(new RoundedBoxGeometry(pw + 8, 4, ph + 8, 2, 1.6), coping, px, 2.2, cz, P);
-      const water = new THREE.MeshPhysicalMaterial({ color: 0x3fa6d8, roughness: 0.05, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03,
-        envMapIntensity: ENV * 2.4, emissive: 0x0b3a52 });
+      const water = waterMat(0x3fa6d8, { emissive: 0x0b3a52 });
       const wg = new THREE.PlaneGeometry(pw, ph); wg.rotateX(-Math.PI / 2);
       addMesh(wg, water, px, 4.35, cz, P, false).receiveShadow = true;
       const chromeM = mat(0xd9dde2, { roughness: 0.2, metalness: 0.9 });
@@ -3494,7 +3848,7 @@ function buildProps() {
       addMesh(new RoundedBoxGeometry(p.w, 34, p.h, 4, Math.min(8, p.h / 2 - 1)), hm, cx, 17, cz, P);
     } else if (p.kind === 'fountain') {
       // a round stone fountain: a wide basin of water, a column, a little bowl spilling over at the top
-      const stone = mat(0xd4cec0, { roughness: 0.8 }), water = new THREE.MeshPhysicalMaterial({ color: 0x5fb3d9, roughness: 0.05, clearcoat: 1, envMapIntensity: ENV * 2.4, emissive: 0x0b3a52 });
+      const stone = mat(0xd4cec0, { roughness: 0.8 }), water = waterMat(0x5fb3d9, { emissive: 0x0b3a52 });
       const R = Math.min(p.w, p.h) / 2;
       addMesh(new THREE.CylinderGeometry(R, R + 2, 12, 40, 1, true), stone, cx, 6, cz, P);
       addMesh(new THREE.TorusGeometry(R, 2.6, 8, 40), stone, cx, 12, cz, P).rotation.x = Math.PI / 2;
@@ -3536,7 +3890,7 @@ let outerLawnMat = null;
   const geo = new THREE.PlaneGeometry(6000, 6000); geo.rotateX(-Math.PI / 2);
   // the neighbors' lawns: the same grass picture as the yard, repeated (and slightly duller, so your yard stands out)
   const t = uncutTex.clone(); t.repeat.set(6000 / TILE_W, 6000 / TILE_H); t.needsUpdate = true;
-  const g = new THREE.Mesh(geo, addClouds(new THREE.MeshStandardMaterial({ map: t, color: 0xc4ccb8, roughness: 1, envMapIntensity: ENV })));
+  const g = new THREE.Mesh(geo, addClouds(new THREE.MeshStandardMaterial({ map: t, color: 0xdde4cc, roughness: 1, envMapIntensity: ENV })));
   g.position.set(320, -0.3, 224);
   g.receiveShadow = true;
   scene.add(g);
@@ -3698,7 +4052,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     handleGroup(h0, [-28, 17], [-54, 43], 18);
     flatDecal(logo, 22, 4.8, 12, 8.3, -R - 0.06, 0, Math.PI, 0);                          // deck, left side
     flatDecal(logo, 18, 4, -1, 8.3, R + 0.06);                                            // deck, right side (in front of the chute)
-    pose = { legs: 'walk', hip: [-67, 34], hands: [-54.5, 43, 13], lean: -0.12 };
+    pose = { legs: 'walk', hip: [-72.5, 34], hands: [-54.5, 43, 13], lean: -0.12 };   // (far enough back to walk with his arms out)
   } else if (type === 'walk') {
   // ---- the walk-behind mower: smooth curved deck, engine with cooling fins, bent tube handle ----
   var red = PAINT(0xd8342a), darkRed = PAINT(0x9e281e, { roughness: 0.5 });
@@ -3744,7 +4098,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   barC([-27, 30, 11.2], [-24, 32, 13], 0.5, black, mg, sh);                                  // pull-cord handle
   add(new THREE.CapsuleGeometry(0.8, 2.6, 4, 8), black, -24, 32.5, 13.6).rotation.z = Math.PI / 2;
   handleGroup(h0, [-11, 8], [-34, 44], 12.5);
-    pose = { legs: 'walk', hip: [-47, 34], hands: [-34.5, 44, 9], lean: -0.12 };
+    pose = { legs: 'walk', hip: [-52.5, 34], hands: [-34.5, 44, 9], lean: -0.12 };   // (far enough back to walk with his arms out)
   } else if (type === 'tractor') {
     // ---- riding lawn tractor: steering wheel, hood in front, seat over the back wheels ----
     var red = PAINT(0x2f7d32), darkRed = PAINT(0x1f5a22, { roughness: 0.5 });
@@ -4025,7 +4379,8 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   const armsFrom = wg.children.length;
   for (const s of [-1, 1]) {
     const S = [hx + 2, hy + 22, s * 8.6];                                                                       // shoulder
-    const E = [(S[0] + ax) / 2 - 1.5, (S[1] + ay) / 2 - 4.5, (S[2] + s * az) / 2 + s * 1.6];                 // elbow, a bit down and out
+    const E = type === 'walk' && pose.legs === 'walk' ? elbowAt(S[0], S[1], S[2], ax, ay, s * az, s)              // elbow: behind a mower the arms are nearly straight…
+      : [(S[0] + ax) / 2 - 1.5, (S[1] + ay) / 2 - 4.5, (S[2] + s * az) / 2 + s * 1.6];                          // …otherwise a bit down and out
     const mid = S.map((v, i) => v + (E[i] - v) * 0.45);
     limb(S, mid, 3.0, 2.8, shirt);                                                                              // sleeve
     limb(mid, E, 2.3, 2.05, armSkin);                                                                           // upper arm
@@ -4061,7 +4416,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
       return { s, b1, b2, jE, hand };
     });
     g.userData.kid = { hx, hy, upper, fixed, dyn, arms, hand: [ax - hx, ay - hy, az],
-      reach: Math.hypot(ax - hx - 2, ay - hy - 22, az - 8.6) * 1.45 };
+      reach: 23 };
   }
   g.userData.legs = legs;
   g.userData.knees = knees;
@@ -4070,6 +4425,7 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
   g.userData.worker = wg;
   if (ghost) g.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
   parent.add(g);
+  if (!ghost) glueModel(g);
   return g;
 }
 function disposeModel(obj) {
@@ -4435,14 +4791,14 @@ function spawnPet(force) {
   clearPets();
   if (YARD.pets) {                                     // a yard with several animals: they're always out
     for (const [kind, name] of YARD.pets) addPet(kind, name);
-    if (pets.length) setTimeout(() => pets.length && pop(pets[0].x, pets[0].y, txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
+    if (pets.length) setTimeout(() => pets.length && !G.finished && pop(pets[0].x, pets[0].y, txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
     return;
   }
   const info = YARD.pet;
   const kind = force || (info && Math.random() < PETS.chance ? info.kind : null);
   if (!kind) return;
   const p = addPet(kind, force ? (kind === 'dog' ? 'Buddy' : 'Whiskers') : info.name);
-  if (p) setTimeout(() => pets.includes(p) && pop(p.x, p.y, txt`${p.name} the ${kind} is out on the lawn — mow around!`, '#ffe9a3', 18), 600);
+  if (p) setTimeout(() => pets.includes(p) && !G.finished && pop(p.x, p.y, txt`${p.name} the ${kind} is out on the lawn — mow around!`, '#ffe9a3', 18), 600);
 }
 // the pet walks or runs to a new spot (away from you, if it got startled)
 function petGo(pet, run) {
@@ -4555,6 +4911,17 @@ function emitClips(x, y, rot, count, power = 1) {
     clipMax[i] = clipLife[i] = 1.2 + Math.random() * 1.2;
     clips.setColorAt(i, YARD.snow ? snowClipColor : clipColors[Math.floor(Math.random() * clipColors.length)]);   // (winter: snow flies off the plow)
   }
+  clips.instanceColor.needsUpdate = true;
+}
+// one single piece that hops up from a spot on the lawn
+function hopClip(x, y) {
+  const i = clipNext; clipNext = (clipNext + 1) % CLIP_N;
+  clipPos.set([x, 5, y], i * 3);
+  clipVel.set([(Math.random() - 0.5) * 50, 60 + Math.random() * 50, (Math.random() - 0.5) * 50], i * 3);
+  clipSpin.set([(Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24], i * 3);
+  clipRot.set([Math.random() * 6, Math.random() * 6, Math.random() * 6], i * 3);
+  clipMax[i] = clipLife[i] = 1 + Math.random() * 0.8;
+  clips.setColorAt(i, clipColors[i % clipColors.length]);
   clips.instanceColor.needsUpdate = true;
 }
 function updateClips(dt) {
@@ -4769,7 +5136,6 @@ function buildPine(x, z, r, parent, deco = false, inYard = true) {
     star.position.set(x, top + 6, z); g.add(star); XMAS.star = star;
   }
   parent.add(g);
-  if (!deco) fadeables.push(fadeable(g));      // (the Christmas tree shares its light bulbs with the house)
   treeSpots.push({ x, z, r, top: top + 2, inYard });
   return g;
 }
@@ -4863,13 +5229,14 @@ function setWeather(w) {
   const wet = w === 'rain';
   rain.visible = wet;
   snowFall.visible = w === 'snow';
-  scene.fog.near = 900; scene.fog.far = 2600;
+  skyLook(wet ? 'rain' : w === 'snow' ? 'snow' : 'sun');
+  scene.fog.near = 900; scene.fog.far = 6000;
   if (w === 'snow') {
     // a crisp winter afternoon: cool white light, a soft blue-white haze
     sun.intensity = 2.3; sun.color.set(0xfff0dc);
     hemi.color.set(0xe2ecff); hemi.intensity = 0.5;
     renderer.toneMappingExposure = 0.86;
-    scene.fog.color.set(0xdfe7f1); scene.fog.near = 700; scene.fog.far = 2300;
+    scene.fog.color.set(SKY_LOOK.snow.low); scene.fog.near = 700; scene.fog.far = 2300;
     grade.uniforms.warmth.value = -0.02;
     grade.uniforms.saturation.value = 1.06;
     grade.uniforms.contrast.value = 1.05;
@@ -4878,11 +5245,11 @@ function setWeather(w) {
   }
   // sunny days: warm golden late-afternoon light and haze. Rainy days: flat and grey.
   sun.intensity = wet ? 0.9 : 3.4;
-  sun.color.set(wet ? 0xdfe6ee : 0xffc489);
-  hemi.color.set(wet ? 0xdcecff : 0xffdcbc); hemi.intensity = wet ? 0.24 : 0.3;
-  renderer.toneMappingExposure = wet ? 0.7 : 0.95;
-  scene.fog.color.set(wet ? 0x9aa6b0 : 0xf3d6b4);
-  grade.uniforms.warmth.value = wet ? 0 : 0.075;
+  sun.color.set(wet ? 0xdfe6ee : 0xffd6a3);
+  hemi.color.set(wet ? 0xdcecff : 0xf2ecff); hemi.intensity = wet ? 0.95 : 0.62;
+  renderer.toneMappingExposure = wet ? 1.0 : 1.04;
+  scene.fog.color.set(SKY_LOOK[wet ? 'rain' : 'sun'].low);
+  grade.uniforms.warmth.value = wet ? 0 : 0.035;
   grade.uniforms.saturation.value = wet ? 1.0 : 1.04;
   grade.uniforms.contrast.value = wet ? 1.04 : 1.05;
   grade.uniforms.vignette.value = wet ? 0.32 : 0.4;
@@ -5035,6 +5402,7 @@ function autumnNow(y = YARD) {
 }
 function loadYard(id) {
   YARD = typeof id === 'object' ? id : (YARDS.find(y => y.id === id) || YARDS[0]);   // (an object = a yard from the editor)
+  document.body.classList.remove('firstCut');
   AUTUMN = autumnNow();
   rainbowU.value = YARD.rainbow ? 1 : 0;
   snowU.value = YARD.snow ? 1 : 0;
@@ -5046,8 +5414,10 @@ function loadYard(id) {
   COLS = YARD_W / CELL; ROWS = YARD_H / CELL;
   cellsTemplate = new Uint8Array(COLS * ROWS);
   G.cells = new Uint8Array(COLS * ROWS);
+  sky.position.set(YARD_W / 2, 0, YARD_H / 2);
   buildHeights(); buildHillShade(); makeMask(); sizeGround(); sizeMini();
   // 1. clear out the old house, trees, beds, driveway, fence and neighborhood
+  // (their shaders stay: see warmWalls)
   for (const grp of [yardGroup, hoodGroup]) {
     grp.traverse(o => {
       if (o.geometry) o.geometry.dispose();
@@ -5059,16 +5429,19 @@ function loadYard(id) {
   fadeables.length = 0;
   treeSpots.length = 0;
   // 2. build the new ones
+  BOX.yard = BOX.phone;
   XMAS.bulbs = YARD.snow ? BULB_COLORS.map(c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false })) : [];
   XMAS.star = null;
   fadeables.push(buildHouse(YARD.house, { ...YARD.look, parent: yardGroup }));
   if (YARD.snow) decorateHouse(YARD.house, YARD.look, yardGroup);
   const rnd = seeded(YARD.seed ?? 3);   // (each customer's own number, so their trees look the same every visit; yards from the editor share one)
-  for (const t of YARD.trees) t.kind ? buildWinterThing(t, yardGroup) : buildTree(t.x, t.y, t.r, rnd, true, true, yardGroup);
+  for (const t of YARD.trees) t.kind ? buildWinterThing(t, yardGroup) : buildTree(t.x, t.y, t.r, rnd, true, yardGroup);
   buildBeds(); buildDriveway(); buildFence(); buildProps(); buildHood(); drawMiniStatic();
   buildFallenLeaves();
   if (HG.on) drapeScenery();
   buildHillLand();
+  BOX.yard = false;
+  batchStatic([yardGroup, hoodGroup]);
   spawnBirds();
   // 3. work out which cells are grass, and the medal times
   cellsTemplate.fill(0); grassTotal = 0;
@@ -5087,8 +5460,7 @@ function loadYard(id) {
     * (1 + OBSTACLE_PACE * ((YARD.trees || []).length + (YARD.beds || []).length + (YARD.props || []).length));
   for (const k of ['gold', 'silver', 'bronze']) medalT[k] = Math.round(robotT * MEDALS[k] * (YARD.medalEase || 1));
   buildGrass(cellsTemplate);
-  grassMesh.count = Math.floor(tuftCount * QUALITY[qLevel].grass);   // (QUALITY is set up further down)
-  if (outerGrass) outerGrass.count = Math.floor(outerCount * QUALITY[qLevel].grass);
+  warmWalls();
 }
 
 const G = { cells: new Uint8Array(COLS * ROWS), ghostShown: true, inHub: true, mower: { x: 0, y: 0, rot: 0 } };
@@ -5495,17 +5867,25 @@ function stepLegs(mesh, moved) {
 // At the end of a stripe you drive nose-first up to the fence and spin the mower round on the spot. The kid can't
 // swing out through the fence with the handle, so he does what you do with a real push mower: he stays where he is
 // (or steps to the side), leans in with one hand on the handle while the mower turns under it, tips the handle up
-// if it would hit the fence, and falls in behind it again as it pulls away.
+// a little if it would hit the fence, and falls in behind it again as it pulls away.
+// Walking in a line the handle always stays down and he holds it with both hands, arms out (John, 2026-12-24).
+// Going uphill he leans in and his elbows bend, because he has to push harder.
 // Only how it looks: the mower itself always turns freely.
 //   d = where he stands, as an angle round the mower: 0 = right behind the handle, about ±1.6 = beside the deck,
 //   ±PI = in front of it. He only moves through spots that are clear, so he doesn't walk through a fence, a wall,
 //   a tree or a flower bed: if the way back behind the handle is blocked, he waits beside the mower until there's room.
-const KIDSTEP = { room: 18, maxD: 1.9, rate: 4.5, sideGap: 14, lean: 0.45, raiseMax: 1.05, raiseUp: 9, raiseDown: 2.5 };
+const KIDSTEP = { room: 18, maxD: 1.9, rate: 4.5, sideGap: 14, lean: 0.45, raiseMax: 0.4, raiseUp: 5, raiseDown: 2.5, turnFrom: 1, turnFull: 2, hillLean: 0.3 };
 const _bv = new THREE.Vector3(), _by = new THREE.Vector3(0, 1, 0);
 function setBone(b, ax, ay, az, bx, by, bz) {
   _bv.set(bx - ax, by - ay, bz - az);
   const len = Math.max(0.01, _bv.length());
   b.position.set(ax, ay, az); b.quaternion.setFromUnitVectors(_by, _bv.divideScalar(len)); b.scale.set(1, len, 1);
+}
+// where the elbow goes, for an arm from a shoulder to a hand: nearly straight when the hand is far away, and bending
+// down and out (side = -1 or 1) when it's close, because the arm keeps its length
+function elbowAt(sx, sy, sz, hx, hy, hz, side) {
+  const arm = 10.4, half = Math.hypot(hx - sx, hy - sy, hz - sz) / 2, out = Math.sqrt(Math.max(1, arm * arm - half * half));   // (arm = half its length)
+  return [(sx + hx) / 2 - out * 0.3, (sy + hy) / 2 - out * 0.88, (sz + hz) / 2 + side * out * 0.36];
 }
 // how far a spot on the ground is into something the handle can't go through (0 = clear). It passes over flower
 // beds, pools, ponds, sandboxes and courts, but not fences, walls, tree trunks, sheds, cars…
@@ -5528,7 +5908,7 @@ function kidPose(mesh, dt) {
   const mw = activeMower(), m = G.mower, H = ud.handle;
   const bx = mw.shape !== 'walkpro' ? -34 * (mw.deck / 20 - 1) : 0;        // (styleMower moves the worker back for a wider deck)
   const back = -(K.hx + bx), sideR = MOWER.bodyRadius + KIDSTEP.sideGap;   // how far behind the mower he walks; how far out he stands beside it
-  const st = K.st || (K.st = { d: 0, rot: m.rot, mx: m.x, my: m.y, walk: 0, x: null, y: null, raise: 0 });
+  const st = K.st || (K.st = { d: 0, rot: m.rot, mx: m.x, my: m.y, walk: 0, x: null, y: null, raise: 0, turn: 0, push: 0 });
   const beta = m.rot + Math.PI;                                             // "behind the mower", as a direction in the yard
   // the further round from "behind" he stands, the closer in
   const radius = (d) => { const u = Math.min(1, Math.abs(d)); return back - (back - sideR) * u * u * (3 - 2 * u); };
@@ -5536,13 +5916,21 @@ function kidPose(mesh, dt) {
   // is the way round the mower from d, going dir (+1 or -1) for len, clear all the way?
   const clearWay = (d, dir, len) => { for (let t = 0.05; t < len; t += 0.05) if (!ok(wrapAngle(d + dir * t))) return false; return true; };
   const ok = (d) => {
-    const x = spotX(d), y = spotY(d), g = KIDSTEP.room;                    // (room for his feet and elbows, not just his middle)
+    const x = spotX(d), y = spotY(d);
+    // room for his feet and elbows, not just his middle. Right behind the handle he only needs as much as the mower
+    // itself: where that has just been, he can walk too (or he'd step aside all the way along a fence)
+    const g = Math.abs(d) < 0.3 ? Math.min(KIDSTEP.room, MOWER.bodyRadius - 2) : KIDSTEP.room;
     if (x < g || x > YARD_W - g || y < g || y > YARD_H - g || obstacleHit(x, y, g)) return false;
     for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < 6 + p.R) return false;   // don't step on the dog either
     return true;
   };
   // 1. the mower turns under his hands: he stays where he is in the yard (a new go, or a jump: start again behind it)
   const dr = wrapAngle(m.rot - st.rot), jumped = Math.abs(dr) > 1 || Math.hypot(m.x - st.mx, m.y - st.my) > 40;
+  // how fast the mower is turning (rad/s), dying away over a moment
+  st.turn = jumped || !(dt > 0) ? 0 : Math.max(Math.abs(dr) / dt, st.turn - 8 * dt);
+  // uphill: how hard he has to push, 0 … 1
+  const climb = HG.on ? slopeAt(m.x, m.y, Math.cos(m.rot), Math.sin(m.rot), 16) * Math.sign(G.throttle || 0) : 0;
+  st.push += (clamp((climb - 0.04) / 0.2, 0, 1) - st.push) * (jumped ? 1 : 1 - Math.exp(-dt * 5));
   st.rot = m.rot; st.mx = m.x; st.my = m.y;
   let d = jumped ? 0 : wrapAngle(st.d - dr);
   const step = KIDSTEP.rate * dt;
@@ -5574,8 +5962,8 @@ function kidPose(mesh, dt) {
   const u = clamp((Math.abs(d) - 0.06) / 0.4, 0, 1), e = u * u * (3 - 2 * u);   // 0 = both hands on the handle … 1 = fully stepped aside
   const R = radius(d), Px = -R * Math.cos(d), Pz = -R * Math.sin(d);       // where he stands, in the mower's own directions
 
-  // the handle tips up (round its foot) if it would poke through something; it comes down again once there's room.
-  // Right up against a fence it can go a little past upright, over the engine, so the grip ends clear the fence too.
+  // while the mower spins, the handle tips up a little (round its foot) if it would poke through something. Never in
+  // a straight line, and never anywhere near upright: that looked horrible (John), worse than a grip in a fence.
   let raise = 0;
   if (H) {
     const k = H.k, ax = H.pivot[0] * k, ay = H.pivot[1], vx = (H.grip[0] - H.pivot[0]) * k, vy = H.grip[1] - H.pivot[1];
@@ -5590,22 +5978,21 @@ function kidPose(mesh, dt) {
       }
       return n;
     };
-    // how far up it has to go, now and a moment from now turning either way (so it starts lifting a little early).
-    // If it can't get clear (say it's driving right along a fence), only as far as tipping it up actually helps.
+    // how far up it has to go. If it can't get clear, only as far as tipping it up actually helps
     const need = (rot) => {
       let best = 0, least = blocked(0, rot);
       for (let a = 0.05; least > 0 && a <= KIDSTEP.raiseMax + 1e-6; a += 0.05) { const n = blocked(a, rot); if (n < least - 0.5) { least = n; best = a; } }
       return best;
     };
-    const now = need(m.rot), soon = Math.max(now, need(m.rot + 0.2), need(m.rot - 0.2));
-    st.raise = st.raise < soon ? Math.min(soon, st.raise + KIDSTEP.raiseUp * dt) : Math.max(soon, st.raise - KIDSTEP.raiseDown * dt);
-    st.raise = Math.max(st.raise, now);
+    const spin = clamp((st.turn - KIDSTEP.turnFrom) / (KIDSTEP.turnFull - KIDSTEP.turnFrom), 0, 1);
+    const to = spin > 0 ? Math.min(need(m.rot), KIDSTEP.raiseMax * spin) : 0;
+    st.raise = st.raise < to ? Math.min(to, st.raise + KIDSTEP.raiseUp * dt) : Math.max(to, st.raise - KIDSTEP.raiseDown * dt);
     raise = st.raise;
     H.P.rotation.z = -raise;
     H.P.position.y = H.pivot[1] + ud.mower.position.y;                       // (it shakes with the engine like the rest)
   }
   // a tipped-up handle is held with one hand from the side, even if there was room to stay behind it
-  const eh = Math.max(e, clamp(raise / 0.25, 0, 1));
+  const eh = Math.max(e, clamp(raise / 0.25, 0, 1)), push = st.push * (1 - eh);
   // where the free hand reaches: halfway up the handle tube on his side (wherever the handle is)
   let Tx = -(MOWER.bodyRadius + 8), Ty = 26, Tz = 0;
   if (H) {
@@ -5617,14 +6004,17 @@ function kidPose(mesh, dt) {
   const psi = eh * Math.atan2(Pz - Tz * 0.5, Tx - Px), cs = Math.cos(psi), sn = Math.sin(psi);
   w.rotation.y = psi;
   w.position.x = Px - K.hx * cs; w.position.z = Pz + K.hx * sn;
-  const lean = KIDSTEP.lean * eh;
+  const lean = KIDSTEP.lean * eh + KIDSTEP.hillLean * push;
   K.upper.rotation.z = -lean;
-  K.fixed.visible = eh === 0; K.dyn.visible = eh > 0;
-  if (eh > 0) {
+  const moves = eh > 0 || push > 0.01;
+  K.fixed.visible = !moves; K.dyn.visible = moves;
+  if (moves) {
     // the hand's target, seen from his own leaning body
     const dx = Tx - w.position.x, dz = Tz - w.position.z;
     const vx = dx * cs - dz * sn - K.hx, vy = Ty - K.hy, vz = dx * sn + dz * cs;
     const cl = Math.cos(lean), sl = Math.sin(lean), tx = vx * cl - vy * sl, ty = vx * sl + vy * cl, tz = vz;
+    // …and where the grip is when he leans into a hill with both hands on it
+    const gx = K.hand[0] * cl - K.hand[1] * sl, gy = K.hand[0] * sl + K.hand[1] * cl;
     const near = tz > 0 ? 1 : -1;                                            // the arm on the mower's side reaches
     for (const a of K.arms) {
       const sx = 2, sy = 22, sz = a.s * 8.6;                                 // shoulder
@@ -5633,9 +6023,8 @@ function kidPose(mesh, dt) {
         const lx = tx - sx, ly = ty - sy, lz = tz - sz, L = Math.max(0.01, Math.hypot(lx, ly, lz)), k = Math.min(1, K.reach / L);
         hx2 = sx + lx * k; hy2 = sy + ly * k; hz2 = sz + lz * k;
       } else { hx2 = sx + 2.5; hy2 = sy - 19; hz2 = sz + a.s * 2.5; }        // …the other hangs by his side
-      const Hx = K.hand[0] + (hx2 - K.hand[0]) * eh, Hy = K.hand[1] + (hy2 - K.hand[1]) * eh, Hz = a.s * K.hand[2] + (hz2 - a.s * K.hand[2]) * eh;
-      const bend = 1 - 0.7 * eh;
-      const Ex = (sx + Hx) / 2 - 1.5 * bend, Ey = (sy + Hy) / 2 - 4.5 * bend, Ez = (sz + Hz) / 2 + a.s * 1.6 * bend;
+      const Hx = gx + (hx2 - gx) * eh, Hy = gy + (hy2 - gy) * eh, Hz = a.s * K.hand[2] + (hz2 - a.s * K.hand[2]) * eh;
+      const [Ex, Ey, Ez] = elbowAt(sx, sy, sz, Hx, Hy, Hz, a.s);
       setBone(a.b1, sx, sy, sz, Ex, Ey, Ez); setBone(a.b2, Ex, Ey, Ez, Hx, Hy, Hz);
       a.jE.position.set(Ex, Ey, Ez); a.hand.position.set(Hx, Hy, Hz);
     }
@@ -6065,7 +6454,7 @@ function setMode(mode) {
   if (isTouch) lockSideways();
   else if (!tilt.on) startTilt();
   const hint = { auto: txt`Nudge forward to go · back to stop`, tilt: txt`Tilt away from you to go!`, touch: txt`Hold GO · drag the pad to steer` }[mode];
-  setTimeout(() => pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20), 400);
+  setTimeout(() => { if (!G.finished) pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20); }, 400);
 }
 clickBtn('ctrlBtn', () => setMode(ctrl.mode === 'auto' ? 'tilt' : ctrl.mode === 'tilt' ? 'touch' : 'auto'));
 
@@ -6113,39 +6502,69 @@ const QUALITY = [
   { name: txt`Medium`, pr: 1,    grass: 0.6, post: true, bloom: false },
   { name: txt`Low`,    pr: 0.75, grass: 0.3, post: false, bloom: false }
 ];
+// On Auto, a phone starts out sharper than its level says and only loses that if it can't keep up (see checkSpeed):
+// a slightly softer picture is less of a loss than fewer blades of grass.
+let sharp = 0;                          // which of these it is on now
+const SHARP = window.matchMedia('(pointer: coarse)').matches ? [1.5, 1.25, 1] : [1];
+const sharpOf = () => Math.min(window.devicePixelRatio || 1, Math.max(QUALITY[qLevel].pr, qAuto && qLevel < 2 ? SHARP[sharp] : qAuto && qLevel === 2 && SHARP.length > 1 ? 1 : 0));
 let qLevel = 0, qAuto = true;
 try { const q = localStorage.getItem('lmg3d_quality'); if (q !== null) { qLevel = +q; qAuto = false; } } catch (e) {}
 // "Auto" on phones and tablets: start on Medium (no glow effect, normal sharpness), and on Low for phones with
 // few processor cores or little memory. It still drops a level by itself if the game runs slowly.
-if (qAuto && window.matchMedia('(pointer: coarse)').matches) {
+function autoLevel() {
+  if (!window.matchMedia('(pointer: coarse)').matches) return 0;
   const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
-  qLevel = cores <= 4 || mem <= 3 ? 2 : 1;
+  return cores <= 4 || mem <= 3 ? 2 : 1;
 }
+if (qAuto) qLevel = autoLevel();
 function applyQuality() {
   const q = QUALITY[qLevel];
   try { perfMark('quality-' + qLevel); } catch (e) {}
-  renderer.setPixelRatio(q.pr);
+  renderer.setPixelRatio(sharpOf());
   resize();
-  if (grassMesh) grassMesh.count = Math.floor(tuftCount * q.grass);
-  if (outerGrass) outerGrass.count = Math.floor(outerCount * q.grass);
   bloom.enabled = q.bloom;
   gtao.enabled = !!q.ao;
 }
 applyQuality();
 const fpsMeter = { t: 0, frames: 0 };
 function checkSpeed(dt) {
-  if (!qAuto || qLevel >= QUALITY.length - 1) return;
+  if (!qAuto || qLevel >= QUALITY.length - 1 || fpsMeter.busy) return;
   if (dt > 0.5) { fpsMeter.t = 0; fpsMeter.frames = 0; return; }   // the game was paused or in the background, not slow
   fpsMeter.t += dt; fpsMeter.frames++;
   if (fpsMeter.t < 3) return;
   const fps = fpsMeter.frames / fpsMeter.t;
   fpsMeter.t = 0; fpsMeter.frames = 0;
-  if (fps < 40) {
+  if (fps < 45 && qLevel < 2 && sharp < SHARP.length - 1) {
     perfMark('graphics-lowered');
-    qLevel++;
-    applyQuality();
-    pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
+    sharp = fps < 28 ? SHARP.length - 1 : sharp + 1;                 // (far too slow: don't take it one small step at a time)
+    applyQuality(); return;
   }
+  if (fps < 40) {
+    fpsMeter.busy = true;
+    shadersFor(qLevel + 1, () => {
+      fpsMeter.busy = false; fpsMeter.t = 0; fpsMeter.frames = 0;
+      if (!qAuto || qLevel >= QUALITY.length - 1) return;              // (picked by hand in the meantime)
+      perfMark('graphics-lowered');
+      qLevel++;
+      applyQuality();
+      if (!isPhone) pop(G.mower.x, G.mower.y, txt`Graphics: ${QUALITY[qLevel].name} (Q to change)`, '#e8f5e0');
+    });
+  }
+}
+// Low draws straight to the screen, which needs other shaders than Medium and High. Get them ready in the background
+// before switching: made all at once, they'd freeze the picture for a second in the middle of a job.
+function shadersFor(level, done) {
+  if (QUALITY[level].post === QUALITY[qLevel].post) return done();
+  const old = renderer.getRenderTarget(), until = performance.now() + 5000;
+  try {
+    renderer.setRenderTarget(QUALITY[level].post ? composer.readBuffer : null);
+    renderer.compile(scene, camera);
+  } catch (e) {}
+  renderer.setRenderTarget(old);
+  const wait = () => {
+    if (performance.now() < until && renderer.info.programs.some(p => !p.isReady())) setTimeout(wait, 60); else done();
+  };
+  wait();
 }
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'KeyQ' || e.repeat) return;
@@ -6227,6 +6646,18 @@ function portalTick() {
   try { on ? window.CrazyGames.SDK.game.gameplayStart() : window.CrazyGames.SDK.game.gameplayStop(); } catch (e) {}
 }
 
+// Phones rarely show every picture for the same time: a 16 ms one can follow a 33 ms one, and moving by exactly those
+// steps looks jerky. This evens the steps out, and pays any difference back bit by bit, so the clock stays honest.
+const STEP = { even: 1 / 60, owed: 0 };
+function evenStep(gap) {
+  const raw = Math.min(0.05, gap);
+  if (gap > 0.2) { STEP.even = 1 / 60; STEP.owed = 0; return raw; }        // (the game was away for a moment: start afresh)
+  STEP.even += (raw - STEP.even) * 0.2;
+  STEP.owed += raw - STEP.even;
+  const back = clamp(STEP.owed * 0.1, -STEP.even * 0.25, STEP.even * 0.25);
+  STEP.owed -= back;
+  return STEP.even + back;
+}
 function frame(now) {
   portalTick();
   pollPad(Math.min(0.1, (now - (frame.padT || now)) / 1000)); frame.padT = now;
@@ -6237,10 +6668,11 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  const dt = Math.min(0.05, (now - lastT) / 1000);
-  const gap = (now - lastT) / 1000, t0 = performance.now();
+  // the clipboard covers nearly the whole screen: 12 pictures a second behind it is plenty, and the phone stays cooler
+  if (G.inHub && !TITLE.on && now - lastT < 80) { frame.prev = now; requestAnimationFrame(frame); return; }
+  const gap = (now - lastT) / 1000, dt = evenStep(gap), t0 = performance.now();
   lastT = now;
-  timeU.value = now / 1000;
+  timeU.value = sky.material.uniforms.time.value = now / 1000;
   checkSpeed((now - (frame.prev || now)) / 1000); frame.prev = now;
   update(dt);
   updateBirds(dt);
@@ -6252,7 +6684,8 @@ function frame(now) {
   updateRain(dt);
   updateWinter(dt);
   updateCamera(dt, false);
-  if (TITLE.on) titleCamera(dt);
+  if (TITLE.on) titleCamera(dt); else plainView();
+  thinGrass();
   updateFading(dt);
   updateTiltDbg();
   drawMini();
@@ -6494,7 +6927,7 @@ function update(dt) {
   updateGhost();
   crewTick(dt);
   updateHud();
-  if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) { finishFirstLawn(); return; }
+  if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) { finishFirstLawn(dt); return; }
   // 95% cut: that's full pay, so say so clearly (players weren't sure when they could stop)
   if (!G.said95 && G.cutCount >= grassTotal * BIZ.fullPayCut && G.cutCount < grassTotal && !RUN.testDrive) {
     G.said95 = true;
@@ -6519,11 +6952,24 @@ function update(dt) {
   if (G.cutCount >= grassTotal && edgesLeft <= 0) finish();
 }
 
-// the very first lawn: near the end the last bits cut themselves, and the job is done
-function finishFirstLawn() {
-  for (let i = 0; i < G.cells.length; i++) if (G.cells[i] === 1) { G.cells[i] = 2; G.cutCount++; trimCell(i % COLS, Math.floor(i / COLS)); }
+// the very first lawn: near the end the last bits cut themselves, in a quick wave that runs out from the mower, and the job is done
+function finishFirstLawn(dt) {
+  const m = G.mower;
+  if (!G.wave) { G.wave = { r: 0, x: m.x, y: m.y, at: G.elapsed }; SFX.chime(3); document.body.classList.add('firstCut'); }
+  const w = G.wave;
+  w.r += dt * 480;
+  let left = 0, puffs = 0;
+  for (let i = 0; i < G.cells.length; i++) {
+    if (G.cells[i] !== 1) continue;
+    const col = i % COLS, row = Math.floor(i / COLS), x = (col + 0.5) * CELL, y = (row + 0.5) * CELL;
+    if (Math.hypot(x - w.x, y - w.y) > w.r) { left++; continue; }
+    G.cells[i] = 2; G.cutCount++; trimCell(col, row);
+    if (puffs++ < 12) hopClip(x, y);
+  }
   updateHud();
-  SFX.chime(3); flash('gold');
+  if (left) return;
+  G.elapsed = w.at;                       // (the wave doesn't count against your time)
+  flash('gold');
   finish('first');
 }
 // the "you can stop now" announcement: a banner across the top for 3 seconds, and the Finish button starts to glow
@@ -6660,13 +7106,14 @@ function checkMilestones() {
   while (G.milestone < marks.length && f >= marks[G.milestone]) {
     const k = G.milestone++;
     if (k < 3) { SFX.chime(k); pop(G.mower.x, G.mower.y, txt`${Math.round(marks[k] * 100)}% done!`, '#c6f0a8', 18); }
+    else if (YARD.first && G.cutCount >= grassTotal * FIRST_DONE) return;      // (the first lawn finishes itself)
     else { G.hunting = true; SFX.chime(3); pop(G.mower.x, G.mower.y, txt`Almost! Find the last bits →`, '#fff3a0', 18); }
   }
 }
 
 // Point the ground arrow at the nearest uncut grass (checked a few times a second)
 function updateFinder(dt) {
-  if (!G.hunting) { finder.visible = false; return; }
+  if (!G.hunting || G.wave) { finder.visible = false; return; }
   const m = G.mower;
   G.finderT -= dt;
   if (G.finderT <= 0) {
@@ -6900,43 +7347,48 @@ function updateCamera(dt, snap) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
-// Make a house or a tree see-through when it's in the way. Three reasons to fade something:
-//   1. the camera is inside it, or nearly
-//   2. it hides you (or the ground right beside you)
-//   3. it stands closer than you do and covers a good part of the screen, like a big roof beside you
-// Something further away than you never fades, so the house you're driving towards stays solid.
-const FADE = { near: 24, cover: 0.14, keep: 0.07, cols: 9, rows: 6, to: 0.12 };   // cover = share of the screen that starts a fade; it ends below keep (so nothing flickers)
-const fadeRay = new THREE.Ray(), tmpV = new THREE.Vector3(), fadeBox = new THREE.Box3(), fadeP = new THREE.Vector3();
-const fadeDirs = Array.from({ length: FADE.cols * FADE.rows }, () => new THREE.Vector3());
-const FADE_SPOTS = [[0, 35], [0, 8], [0, 62], [-30, 12], [30, 12]];       // spots on and beside you: [sideways, height]
+// Make a building see-through, but only when it really stands between the camera and you (John, 2026-12-24: being close
+// to a house, or a house filling the screen beside you, is no reason). Trees never fade.
+// It looks along straight lines from the camera to a few spots on you and your mower, and tests the real walls and
+// roof, not the box around them. Two hidden spots start a fade and it lasts until none is hidden, so nothing flickers
+// and a thin post passing by does nothing.
+const FADE = { start: 2, to: 0.09 };
+let fadeTick = 0;
+const fadeRay = new THREE.Raycaster(), tmpV = new THREE.Vector3(), fadeP = new THREE.Vector3(), fadeHits = [];
+const FADE_SPOTS = [[0, 14], [18, 12], [-40, 25], [-40, 45], [-40, 66]];       // [ahead of the mower's middle, height]: mower, front of it, legs, chest, head
+// get the see-through walls' shaders ready while a yard loads: made at the moment a house first fades, they'd freeze the picture for a blink
+function warmWalls() {
+  if (!warmWalls.on) return;                              // (the very first yard is done by the start-up code at the bottom)
+  const walls = fadeables.flatMap(f => f.mats).filter(mt => !mt.transparent), old = renderer.getRenderTarget();
+  renderer.setRenderTarget(QUALITY[qLevel].post ? composer.readBuffer : null);
+  for (const mt of walls) mt.transparent = true;
+  try { renderer.compile(scene, camera); } catch (e) {}
+  for (const mt of walls) mt.transparent = false;
+  try { renderer.compile(scene, camera); } catch (e) {}   // (and solid)
+  // keep every shader we ever made. three.js throws one away when the last thing that used it goes, so each new yard
+  // had to build the same ones all over again: the longest part of the wait before a job
+  for (const p of renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; }
+  renderer.setRenderTarget(old);
+}
 function updateFading(dt) {
-  const m = G.mower, cam = camera.position, gy = hAt(m.x, m.y);
-  fadeP.set(m.x, gy + 30, m.y);
-  const dist = cam.distanceTo(fadeP);
-  // sideways, as the camera sees it
-  const flat = Math.hypot(m.x - cam.x, m.y - cam.z) || 1, sx = -(m.y - cam.z) / flat, sz = (m.x - cam.x) / flat;
-  camera.updateMatrixWorld();
-  let n = 0;
-  for (let i = 0; i < FADE.cols; i++) for (let j = 0; j < FADE.rows; j++)
-    fadeDirs[n++].set((i + 0.5) / FADE.cols * 2 - 1, (j + 0.5) / FADE.rows * 2 - 1, 0.5).unproject(camera).sub(cam).normalize();
-  fadeRay.origin.copy(cam);
-  const hides = (box) => {
-    for (const [side, up] of FADE_SPOTS) {
-      fadeP.set(m.x + sx * side, gy + up, m.y + sz * side);
+  const m = G.mower, cam = camera.position, gy = hAt(m.x, m.y), on = !G.finished && !G.inHub, fx = Math.cos(m.rot), fy = Math.sin(m.rot);
+  const hiddenSpots = (f) => {
+    let n = 0;
+    for (const mt of f.mats) { mt.userData.side = mt.side; mt.side = THREE.DoubleSide; }   // (walls count from the inside too: on a hill the camera can end up in a house)
+    for (const [ahead, up] of FADE_SPOTS) {
+      fadeP.set(m.x + fx * ahead, gy + up, m.y + fy * ahead);
       const d = fadeP.distanceTo(cam);
-      fadeRay.direction.copy(fadeP).sub(cam).normalize();
-      if (fadeRay.intersectBox(box, tmpV) && tmpV.distanceTo(cam) < d - 10) return true;
+      fadeRay.set(cam, fadeP.sub(cam).normalize()); fadeRay.far = d - 4; fadeRay.camera = camera;
+      if (!f.box.containsPoint(cam) && !(fadeRay.ray.intersectBox(f.box, tmpV) && tmpV.distanceTo(cam) < fadeRay.far)) continue;
+      fadeHits.length = 0;
+      if (fadeRay.intersectObject(f.group, true, fadeHits).length) n++;
     }
-    return false;
+    for (const mt of f.mats) mt.side = mt.userData.side;
+    return n;
   };
-  const covers = (box) => {
-    let c = 0;
-    for (const d of fadeDirs) { fadeRay.direction.copy(d); if (fadeRay.intersectBox(box, tmpV) && tmpV.distanceTo(cam) < dist * 0.9) c++; }
-    return c / fadeDirs.length;
-  };
-  for (const f of fadeables) {
-    f.hit = !G.finished && !G.inHub && f.box.distanceToPoint(cam) < dist
-      && (fadeBox.copy(f.box).expandByScalar(FADE.near).containsPoint(cam) || hides(f.box) || covers(f.box) > (f.hit ? FADE.keep : FADE.cover));
+  fadeTick++;
+  fadeables.forEach((f, i) => {
+    if (!on) f.hit = false; else if ((fadeTick + i) % 4 === 0) f.hit = hiddenSpots(f) >= (f.hit ? 1 : FADE.start);   // (take turns: looking at one building every frame is plenty)
     const want = f.hit ? FADE.to : 1;
     f.cur = f.cur === undefined ? 1 : f.cur + (want - f.cur) * (1 - Math.exp(-dt * 8));
     const see = f.cur < 0.98;
@@ -6944,9 +7396,8 @@ function updateFading(dt) {
       if (mt.transparent !== see) { mt.transparent = see; mt.needsUpdate = true; perfMark('see-through'); }
       mt.opacity = see ? f.cur : 1;
       mt.depthWrite = !see;
-      if (mt.userData.leafCard) mt.alphaTest = see ? 0.5 * f.cur : 0.5;   // or the faded leaves would disappear completely
     }
-  }
+  });
 }
 
 // =====================================================================
@@ -7004,6 +7455,9 @@ function note(text, color) {
   el.t = setTimeout(() => noteOut(el), el.ms);
 }
 function noteOut(el) { el.classList.add('out'); setTimeout(() => el.remove(), 400); }
+// money as people write it: 12 for twelve dollars, 3.40 with cents
+function dollars(v) { return v.toFixed(2).replace('.00', ''); }
+
 function pop(x, y, text, color = '#ffffff', size = 19) {
   if (String(text).trim().split(/\s+/).length >= 4) return note(text, color);
   const v = new THREE.Vector3(x, 95, y).project(camera);
@@ -7035,7 +7489,7 @@ function showIntro() {
   el.innerHTML = txt`
     <h1>${YARD.name}</h1>
     <p class="small" style="margin:4px 0 0">${RUN.paid
-      ? txt`Day ${career.day} · paid job · up to $${jobPay(YARD).toFixed(2)}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
+      ? txt`Day ${career.day} · paid job · up to $${dollars(jobPay(YARD))}${RUN.tall ? txt` · <span style="color:#ffab7a">long grass — slower going!</span>` : ''}`
       : RUN.daily ? txt`Same yard and mower for everyone today` : RUN.testDrive ? txt`Test drive · free` : RUN.secret ? (YARD.snow ? txt`A secret yard · clear the snow, Santa!` : txt`A secret yard · rainbow grass`) : RUN.testHills ? txt`Hills test yard · try going up, down and across` : txt`Practice run · no pay · free gas`} · ${currentMower().name}</p>
     ${RUN.testDrive ? `<p style="margin:8px 0 0">${txt`You have ${TEST_SECS} seconds. Cut as much grass as you can, then compare it with your own mower.`}</p>`
     : `<p class="small sub" style="color:#c9dcbf;margin:6px 0 0">${txt`Finish the lawn fast for a medal:`}</p>
@@ -7176,7 +7630,7 @@ function finish(reason) {
       const fee = h.plan === 'share' ? Math.round(total * CREW.share * part * 100) / 100 : 0;
       career.money -= fee; h.cost += fee; career.wk.earned -= fee; career.sum.earned -= fee;
       if (!did) bizLines.push(txt`${hd.name} didn't get to trim anything this time, so there's no charge.`);
-      else bizLines.push(fee ? txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (you paid them $${fee.toFixed(2)}).`
+      else bizLines.push(fee ? txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (you paid them $${dollars(fee)}).`
                         : txt`${hd.name} trimmed ${G.crew ? G.crew.cut : 0} edge spots for you (part of their daily wage).`);
       if (G.crew && G.crew.tidy) bizLines.push(txt`…and tidied ${G.crew.tidy} awkward spots by the fence, beds and trees, for free.`);
     }
@@ -7200,7 +7654,7 @@ function finish(reason) {
   }
 
   const pct = (v) => (v * 100).toFixed(1) + '%';
-  const money = (v) => '$' + v.toFixed(2);
+  const money = (v) => '$' + dollars(v);
   const lines = [
     txt`Time: ${t.toFixed(1)}s &nbsp;·&nbsp; Cut: ${pct(cut)} &nbsp;·&nbsp; Skipped: ${pct(1 - cut)}`,
     txt`Clean stripes: ${G.cleanStripes} &nbsp;·&nbsp; Best combo: ×${G.bestCombo}`,
@@ -7241,15 +7695,15 @@ function finish(reason) {
     <div class="head"><span class="medal big ${medal}"></span><h1 class="${medal}">${title}</h1></div>
     ${scoreBox}
     <p>${lines.join('<br>')}</p>${news}${(goal ? goal.html : '') + (RUN.paid && !RUN.lesson ? visitBox() : '')}
-    <div class="btns">${RUN.daily
+    <div class="btns main">${RUN.daily
       ? txt`<button id="shareDaily">${ic('share')} Share my result</button><button id="againBtn">Mow again</button><button id="titleBtn2" class="quiet">← Title</button>`
       : RUN.paid && goal && goal.next
       ? nextJobBtns(goal)
       : RUN.paid
       ? txt`<button id="hubBtn2">${ic('board')} Back to the clipboard</button>`
       : YARD.custom ? txt`<button id="againBtn">Mow again</button><button id="editBtn2">${ic('pencil')} Edit this yard</button><button id="shareBtn2">${ic('link')} Share</button>`
-      : txt`<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}
-      <button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">${ic('chat')} Feedback</button></div>`;
+      : txt`<button id="againBtn">Mow again</button><button id="hubBtn2" class="quiet">${ic('board')} Clipboard</button>`}</div>
+    <div class="btns"><button id="routeBtn" class="quiet">See route</button><button id="fbBtn" class="quiet">${ic('chat')} Feedback</button></div>`;
   if (first && !PLAYER.chosen) {
     // boy or girl? Asked here, after the first lawn (it used to be a question before you could play). No reload needed.
     setPlayer(PLAYER.girl);
@@ -7598,7 +8052,7 @@ function testDriveCard(cut) {
     <p>${txt`You cut ${pct(cut)} of the test lawn in ${TEST_SECS} seconds.`}${before && cut <= before ? ' ' + txt`(Your best with it: ${pct(before)}.)` : ''}</p>
     <p>${cmp}</p>
     <p class="small">${GOOD_FOR[mw.id] || mw.like} ${HILL_NOTE[mw.type] || ''}</p>
-    <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${career.money.toFixed(2)}`}</p>
+    <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${dollars(career.money)}`}</p>
     <div class="btns">
       ${owned || !afford ? '' : `<button id="tdBuy">${txt`Buy · $${mw.price}`}</button>`}
       <button id="tdAgain">${txt`Try again`}</button>
@@ -7790,7 +8244,7 @@ function runHelperJob(hid, yid) {
   }
   h.poor = h.poor || {};
   if (poor) h.poor[yid] = { got: pay + tip, max: maxPay, gas: ranOut }; else delete h.poor[yid];
-  if (poor) (career.notes = career.notes || []).push(txt`<span class="warn"><b>${hd.name} had a bad day at ${y.name}'s:</b> only $${(pay + tip).toFixed(2)} of a possible $${maxPay.toFixed(2)}.</span> ${ranOut ? txt`Fill up your gas can first.` : txt`Teach ${hd.name} that yard again.`}`);
+  if (poor) (career.notes = career.notes || []).push(txt`<span class="warn"><b>${hd.name} had a bad day at ${y.name}'s:</b> only $${dollars((pay + tip))} of a possible $${dollars(maxPay)}.</span> ${ranOut ? txt`Fill up your gas can first.` : txt`Teach ${hd.name} that yard again.`}`);
   saveCareer();
   lastHelperRun = { hid, yid, path: path.map(([x, y]) => [Math.round(x), Math.round(y)]), mower: mw.id,
     report: { hd, y, cut, pay, tip, share, plan: h.plan, notes, repChange, err, jobs: h.jobs[yid], mower: mw, maxPay, poor, fixes } };
@@ -7800,7 +8254,7 @@ function showHelperReport(r) {
   G.inHub = true;
   document.body.classList.add('inhub');
   $('hub').classList.add('hidden');
-  const money = (v) => '$' + v.toFixed(2), pct = (r.cut * 100).toFixed(1);
+  const money = (v) => '$' + dollars(v), pct = (r.cut * 100).toFixed(1);
   const grade = r.cut >= BIZ.fullPayCut ? txt`Great job!` : r.cut >= BIZ.okPayCut ? txt`Not bad (85% pay)` : txt`Needs more practice (half pay)`;
   const el = $('results');
   el.innerHTML = txt`
@@ -7922,7 +8376,7 @@ function weekBox(c, notes) {
 }
 // the end of a summer: a summary, then the next summer
 function summerOverCard() {
-  const c = career, s = c.sum, money = v => '$' + v.toFixed(2);
+  const c = career, s = c.sum, money = (v) => '$' + dollars(v);
   const el = $('hub');
   el.innerHTML = `<h1>${txt`Your "summery"`} <span style="font-family:'Gochi Hand',cursive">;)</span></h1>
     <h2 style="text-align:center;margin-top:0">${txt`Summer ${c.summer} is over!`}</h2>
@@ -8067,7 +8521,7 @@ function showHub() {
 
   const c = career, mw = currentMower(), wet = c.weather === 'rain';
   const left = BIZ.jobsPerDay - c.slot;
-  const money = (v) => '$' + v.toFixed(2);
+  const money = (v) => '$' + dollars(v);
   // helpers work on top of your own jobs: each can do HELP.jobsPerDay yards a day that they've learned and that are ready
   const helperLeft = (hd) => Math.max(0, HELP.jobsPerDay - (c.helpers[hd.id].today || 0));
   let helperCan = 0;
@@ -8130,7 +8584,7 @@ function showHub() {
         helperInfo += txt` · ${hd.name} knows this yard (${h.jobs[y.id] || 0} jobs)`;
         if (free && lowGas) helperInfo += ` · <span class="warn">${txt`${hd.name} needs about ${gasNeed.toFixed(1)} L of gas here — fill up your gas can first`}</span>`;
         const bad = h.poor && h.poor[y.id];
-        if (bad) helperInfo += ` · <span class="warn">${txt`${hd.name}'s last job here only brought in $${bad.got.toFixed(2)} of $${bad.max.toFixed(2)}`} — ${bad.gas ? txt`fill up the gas can` : txt`teach this yard again`}</span>`;
+        if (bad) helperInfo += ` · <span class="warn">${txt`${hd.name}'s last job here only brought in $${dollars(bad.got)} of $${dollars(bad.max)}`} — ${bad.gas ? txt`fill up the gas can` : txt`teach this yard again`}</span>`;
       } else {
         helperBtns += txt`<button class="quiet" data-teach="${hd.id}|${y.id}" ${can ? '' : 'disabled'} title="Mow it with ${hd.name}'s mower while they watch">Teach ${hd.name} ${n}/${HELP.lessonsNeeded}</button>`;
       }
@@ -8535,7 +8989,7 @@ function showTitle(page = 'main') {
     const [k, v] = b.dataset.set.split('|');
     if (k === 'sound' && (v === 'on') !== SFX.on) SFX.toggle();
     if (k === 'gfx') {
-      if (v === 'auto') { qAuto = true; qLevel = 0; try { localStorage.removeItem('lmg3d_quality'); } catch (err) {} }
+      if (v === 'auto') { qAuto = true; qLevel = autoLevel(); sharp = 0; try { localStorage.removeItem('lmg3d_quality'); } catch (err) {} }
       else { qAuto = false; qLevel = +v; try { localStorage.setItem('lmg3d_quality', qLevel); } catch (err) {} }
       applyQuality();
     }
@@ -8615,9 +9069,32 @@ function playFromTitle() {
 // the slow circle around the yard behind the title screen
 function titleCamera(dt) {
   TITLE.t += dt;
-  const a = TITLE.t * 0.045 + 1.1, R = Math.max(YARD_W, YARD_H) * 0.78;
-  camera.position.set(YARD_W / 2 + Math.cos(a) * R, 190, YARD_H / 2 + Math.sin(a) * R);
-  camera.lookAt(YARD_W / 2, 10, YARD_H / 2 - 40);
+  // swing slowly to and fro in front of the house, looking at the kid and the fresh stripes
+  const a = 1.2 + Math.sin(TITLE.t * 0.11 + 0.4) * 0.5, R = 250 + YARD_W * 0.24, cx = YARD_W * 0.52, cz = YARD_H * 0.5, up = hAt(cx, cz);
+  camera.position.set(cx + Math.cos(a) * R, 128 + up, cz + Math.sin(a) * R);
+  camera.lookAt(cx, 26 + up, cz - 40);
+  // on a wide screen the menu stands on the left, so slide the picture over to the right
+  const w = window.innerWidth, h = window.innerHeight, off = TITLE_WIDE.matches ? -Math.round(w * 0.2) : 0, v = camera.view;
+  if (!off) plainView();
+  else if (!v || !v.enabled || v.offsetX !== off || v.fullWidth !== w || v.fullHeight !== h) camera.setViewOffset(w, h, off, 0, w, h);
+}
+const TITLE_WIDE = window.matchMedia('(min-aspect-ratio: 3/2)');
+function plainView() { if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
+// the picture behind the title: a half-mowed lawn with fresh stripes, and the kid at the end of one (starting any job wipes it clean)
+function dressTitle() {
+  if (YARD.snow || YARD.rainbow) return;
+  const R = MOWER.deckRadius, step = R * 1.8, last = YARD_H * 0.4;
+  let k = 0, y = YARD_H - R - 6;
+  for (; y > last; y -= step, k++)
+    for (let x = R + 6; x < YARD_W - R - 6; x += 3) if (!obstacleHit(x, y, R * 0.8) && !inRect(x, y, YARD.driveway)) stampMask(x, y, k % 2 === 0, false);
+  // the kid: on the last stripe, at the first free spot right of the middle
+  y += step;
+  for (let x = YARD_W * 0.56; x < YARD_W - 60; x += 8) {
+    if (obstacleHit(x, y, 34) || inRect(x - 40, y, YARD.driveway)) continue;
+    G.mower = { x, y, rot: k % 2 ? 0 : Math.PI };
+    placeModel(mowerMesh, x, y, G.mower.rot);
+    break;
+  }
 }
 
 // =====================================================================
@@ -9385,7 +9862,7 @@ G.mower = { x: YARD.start.x, y: YARD.start.y, rot: YARD.start.angle };
 paintMiniUncut();
 TITLE.welcome = checkVisit();
 trackReturn();
-if (FIRST_VISIT) firstStraightIn(); else showTitle('main');
+if (FIRST_VISIT) firstStraightIn(); else { dressTitle(); showTitle('main'); }
 window.__grBooted = true;          // the start-up safety net (top of the file) can relax now
 track('lang-' + LANG);
 updateFsBtn();
@@ -9428,9 +9905,14 @@ updateCamera(0, true);
   let started = false;
   const start = () => { if (started) return; started = true; portalLoaded(); if (FIRST_VISIT) newPlayerLoaded(); requestAnimationFrame(frame); };
   try {
+    // prepare them for the way this phone will really draw (High and Medium draw to a picture in memory first, which needs
+    // other shaders), and prepare the see-through walls too, so the game doesn't stutter the first time a house fades
+    warmWalls.on = true; warmWalls();
+    renderer.setRenderTarget(QUALITY[qLevel].post ? composer.readBuffer : null);
     if (renderer.compileAsync) { renderer.compileAsync(scene, camera).then(start, start); setTimeout(start, 6000); }
     else start();
   } catch (e) { start(); }
+  renderer.setRenderTarget(null);
 }
 window.__game = { G, keys, CAMERA, tilt, readTilt, ctrl, touch, setMode, finish, newRun, mowAt, update, updateCamera,
   get camMode() { return camMode; }, toggleCamera, get career() { return career; }, startJob, showHub, nextDay, loadYard, pullCord, MOWERS, YARDS, guide, toggleTool, birds, get pet() { return pets[0] || null; }, pets, get YARD() { return YARD; }, scareBirds, spawnPet, updatePet, updateBirds,
