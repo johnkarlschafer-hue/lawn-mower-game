@@ -75,6 +75,8 @@ def bundle(html, three, out):
     html = re.sub(r'<!--[^>]*older iPhones[^>]*-->\s*', '', html, flags=re.S)
     html = re.sub(r'<script async src="[^"]*es-module-shims[^"]*"></script>\s*', '', html)
     html = re.sub(r'<script type="importmap">.*?</script>\s*', '', html, flags=re.S)
+    html = re.sub(r'<!-- start fetching all the engine.*?-->\s*', '', html, flags=re.S)
+    html = re.sub(r'<link rel="modulepreload"[^>]*>\s*', '', html)      # (everything is in one file here)
     return html
 
 # CrazyGames wants saves to go through their "Data module" (so progress follows a player who signs in, on any device,
@@ -153,13 +155,13 @@ def crazygames(site='crazygames', sdk=None):
         print(site + ': packed into one file, game.min.js', os.path.getsize(os.path.join(out, 'game.min.js')) // 1024, 'KB')
         return
     os.makedirs(os.path.join(out, 'lib'), exist_ok=True)
-    shutil.copy(os.path.join(three, 'build', 'three.module.js'), os.path.join(out, 'lib', 'three.module.js'))
+    shutil.copy(os.path.join(three, 'build', 'three.module.min.js'), os.path.join(out, 'lib', 'three.module.min.js'))
     for d in JSM:
         shutil.copytree(os.path.join(three, 'examples', 'jsm', d), os.path.join(out, 'lib', 'jsm', d))
     shutil.copy(os.path.join(shims, 'dist', 'es-module-shims.js'), os.path.join(out, 'lib', 'es-module-shims.js'))
     for d in ('lang', 'fonts'):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(out, d))
-    html = html.replace('https://cdn.jsdelivr.net/npm/three@%s/build/three.module.js' % THREE, './lib/three.module.js')
+    html = html.replace('https://cdn.jsdelivr.net/npm/three@%s/build/three.module.min.js' % THREE, './lib/three.module.min.js')
     html = html.replace('https://cdn.jsdelivr.net/npm/three@%s/examples/jsm/' % THREE, './lib/jsm/')
     html = html.replace('https://cdn.jsdelivr.net/npm/es-module-shims@%s/dist/es-module-shims.js' % SHIMS, './lib/es-module-shims.js')
     if 'cdn.jsdelivr.net' in html: sys.exit('A jsdelivr link is left in index-3d.html: update this script.')
