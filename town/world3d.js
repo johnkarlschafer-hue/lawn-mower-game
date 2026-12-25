@@ -524,6 +524,22 @@ function twGlance(t, along, dt) {
   const rot = t.rot + wrapAngle(along - t.rot) * Math.min(1, dt * 3);
   if (!truckHits(t.x, t.z, rot)) t.rot = rot;
 }
+// boxed in with no way out (it can happen among the trees in somebody's yard): after a few seconds of trying,
+// the pickup is put back on the nearest street
+function twRescue(t) {
+  let best = null;
+  for (const r of TW_ROADS) {
+    const along = r.w > r.h, rot = along ? (Math.cos(t.rot) >= 0 ? 0 : Math.PI) : (Math.sin(t.rot) >= 0 ? Math.PI / 2 : -Math.PI / 2);
+    for (let d = 140; d <= (along ? r.w : r.h) - 80; d += 40) {
+      const x = along ? r.x + d : r.x + r.w / 2, z = along ? r.z + r.h / 2 : r.z + d, far = Math.hypot(x - t.x, z - t.z);
+      if ((!best || far < best.far) && !truckHits(x, z, rot)) best = { x, z, rot, far };
+    }
+  }
+  if (!best) return;
+  Object.assign(t, { x: best.x, z: best.z, rot: best.rot, v: 0, steer: 0 });
+  TW.trailRot = best.rot;
+  note(txt`Stuck! Back onto the street.`);
+}
 function twBump(t) {
   if (Math.abs(t.v) > 90) { G.shake = 0.5; SFX.noiseHit(0.12, 300, 0.25); }
   t.v = t.v > 90 ? -t.v * 0.12 : 0;
@@ -1091,6 +1107,9 @@ function townUpdate(dt) {
   TW.wedged = drive && Math.hypot(t.x - px, t.z - pz) < dt * 8 ? (TW.wedged || 0) + dt : 0;
   if (TW.wedged > 1.6) { TW.free = 1.5; TW.wedged = 0; }
   TW.free = Math.max(0, (TW.free || 0) - dt);
+  if (!TW.jamAt || Math.hypot(t.x - TW.jamAt.x, t.z - TW.jamAt.z) > 45) { TW.jamAt = { x: t.x, z: t.z }; TW.jam = 0; }
+  else if (drive) TW.jam += dt;
+  if (TW.jam > 5) { TW.jam = 0; twRescue(t); }
   // the brake lights come on, as on any pickup
   TW.tail.emissiveIntensity = (drive < -0.02 && t.v > 1) || (drive > 0.02 && t.v < -1) ? 6 : 1;
   G.mower.x = TW.ox + t.x; G.mower.y = TW.oz + t.z; G.mower.rot = t.rot; G.throttle = Math.max(0, t.v / TRUCK.speed);

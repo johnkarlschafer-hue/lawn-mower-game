@@ -103,6 +103,7 @@
     "The yellow ring ahead is Grass Routes. Drive into it.": "El aro amarillo de delante es Grass Routes. Entra en él.",
     "The trailer is folding up. Pull forward to straighten it.": "El remolque se está doblando. Avanza para enderezarlo.",
     "Keep going": "Seguir",
+    "Stuck! Back onto the street.": "¡Atascado! De vuelta a la calle.",
     "Paused": "En pausa",
     "Start yard over": "Empezar el jardín de nuevo"
   };
