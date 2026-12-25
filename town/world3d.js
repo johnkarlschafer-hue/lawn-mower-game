@@ -689,6 +689,7 @@ function buildTown() {
 
   twTall(P, tall, signs);
   twGlue(P);
+  twLifeBuild(P);
   // Dad's pickup: the one you drive
   const tg = TW.truckG = new THREE.Group(), inner = new THREE.Group();
   const truck = twPickup(inner, 0x2f5a3c); TW.wheels = truck.userData.wheels;
@@ -697,6 +698,69 @@ function buildTown() {
   TW.trailer = twTrailer(); twGlue(TW.trailer); twNoShadow(TW.trailer);
   const tb = twBlob(120, 82); tb.position.x = -72; TW.trailer.add(tb); scene.add(TW.trailer);
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 40px "Barlow Semi Condensed"'), document.fonts.load('30px "Gochi Hand"')]).then(() => TW.redraw.forEach(f => f())).catch(() => {});
+}
+
+// ---- life in the town: neighbors out for a walk and birds going over (looks only, nothing to bump into) ----
+const TW_WALKS = [           // a stretch of pavement each: from, to
+  [460, 1224, 790, 1224], [1010, 1376, 1400, 1376], [1600, 1224, 1990, 1224], [2200, 1376, 2700, 1376],
+  [1010, 524, 1400, 524], [1700, 1690, 2350, 1690], [2500, 1840, 3100, 1840], [1424, 1420, 1424, 1660]
+];
+function twPerson(shirt, legs, hair, small) {
+  const g = new THREE.Group(), body = new THREE.Group(), skin = mat(0xe0a982, { roughness: 0.8 }), sh = mat(shirt, { roughness: 0.85 }), lg = mat(legs, { roughness: 0.9 });
+  const limb = (w, h, m, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); addMesh(new THREE.CylinderGeometry(w, w * 0.85, h, 7), m, 0, -h / 2, 0, p); g.add(p); return p; };
+  addMesh(new RoundedBoxGeometry(13, 19, 9, 1, 3), sh, 0, 30, 0, body);
+  addMesh(new THREE.SphereGeometry(6.2, 12, 9), skin, 0, 46.5, 0, body);
+  addMesh(new THREE.SphereGeometry(6.6, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(hair, { roughness: 0.9 }), 0, 47.3, -0.6, body).rotation.x = -0.25;
+  for (const x of [-2.2, 2.2]) addMesh(new THREE.SphereGeometry(0.7, 6, 4), mat(0x1d1a18), x, 47, 5.9, body);
+  g.add(body);
+  const parts = { legs: [limb(2.8, 21, lg, -3.4, 21), limb(2.8, 21, lg, 3.4, 21)], arms: [limb(2, 17, sh, -8.4, 38), limb(2, 17, sh, 8.4, 38)] };
+  twGlue(body);
+  twNoShadow(g); g.add(twBlob(24, 24));
+  g.scale.setScalar(small ? 0.78 : 1); g.userData.live = true;
+  return { g, ...parts };
+}
+function twLifeBuild(P) {
+  const looks = [[0xd9544d, 0x2f3f5c, 0x4a2f1e], [0x3f7fb5, 0x5a4a3a, 0x1f1a17], [0xf2c230, 0x3a3a40, 0x8a5a2a], [0x5d9a52, 0x2b3550, 0xd8c08a],
+                 [0x8a5fb0, 0x333333, 0x2b1b12], [0xf4f1ea, 0x4a6a8a, 0x9a3b1e], [0xe8833a, 0x3c4a32, 0x1f1a17], [0x49b0a8, 0x5a3a4a, 0x6b4a2a]];
+  TW.walkers = TW_WALKS.map(([ax, az, bx, bz], i) => {
+    const w = twPerson(...looks[i % looks.length], i % 3 === 1);
+    const len = Math.hypot(bx - ax, bz - az);
+    Object.assign(w, { ax, az, dx: (bx - ax) / len, dz: (bz - az) / len, len, at: (i * 137) % len, way: i % 2 ? -1 : 1, step: i, speed: 24 + (i * 5) % 11, side: 0, face: 0 });
+    P.add(w.g); return w;
+  });
+  TW.birds = Array.from({ length: 7 }, (_, i) => {
+    const b = buildBird(BIRD_LOOKS[i % BIRD_LOOKS.length]); b.g.scale.setScalar(2.1); for (const wg of b.wings) wg.userData.live = true;
+    twGlue(b.g); twNoShadow(b.g); b.g.userData.live = true; P.add(b.g);   // (buildBird gives it to the yard's flock; it moves to ours)
+    return Object.assign(b, { a: i * 0.9, r: 260 + (i % 3) * 55, y: 230 + (i % 4) * 16, cx: i < 4 ? 1500 : 3000, cz: i < 4 ? 1000 : 1900, flap: i * 2 });
+  });
+  twLife(0);
+}
+function twLife(dt) {
+  if (!TW.walkers) return;
+  const t = TW.truck || { x: -9999, z: -9999 };
+  for (const w of TW.walkers) {
+    let x = w.ax + w.dx * w.at, z = w.az + w.dz * w.at;
+    const near = Math.hypot(t.x - x, t.z - z), stop = near < 130;
+    if (!stop) { w.at += w.way * w.speed * dt; if (w.at > w.len || w.at < 0) { w.way *= -1; w.at = clamp(w.at, 0, w.len); } w.step += dt * w.speed / 7; }
+    // the truck came close: stop and wave; closer still: hop out of its way
+    const want = near < 75 ? ((t.x - x) * -w.dz + (t.z - z) * w.dx > 0 ? -46 : 46) : 0;
+    w.side += (want - w.side) * (1 - Math.exp(-dt * 7));
+    x += -w.dz * w.side; z += w.dx * w.side;
+    const face = stop ? Math.atan2(t.x - x, t.z - z) : Math.atan2(w.dx * w.way, w.dz * w.way);
+    w.face += Math.atan2(Math.sin(face - w.face), Math.cos(face - w.face)) * (dt ? 1 - Math.exp(-dt * 8) : 1);
+    const sw = stop ? 0 : Math.sin(w.step) * 0.55;
+    w.g.position.set(x, stop ? 0 : Math.abs(Math.cos(w.step)) * 1.2, z); w.g.rotation.y = w.face;
+    w.legs[0].rotation.x = sw; w.legs[1].rotation.x = -sw; w.arms[0].rotation.x = -sw * 0.8;
+    const wave = stop && near > 75;
+    w.arms[1].rotation.x = wave ? 0 : sw * 0.8; w.arms[1].rotation.z = wave ? 2.6 + Math.sin(performance.now() / 130) * 0.35 : 0;
+  }
+  for (const b of TW.birds) {
+    b.a += dt * 62 / b.r; b.flap += dt;
+    b.g.position.set(b.cx + Math.cos(b.a) * b.r * 1.5, b.y + Math.sin(b.a * 3) * 9, b.cz + Math.sin(b.a) * b.r);
+    b.g.rotation.y = Math.atan2(-Math.cos(b.a), -Math.sin(b.a) * 1.5);
+    const glide = Math.sin(b.flap * 0.9) > 0.35;
+    for (const wg of b.wings) wg.rotation.x = wg.userData.side * (glide ? 0.12 : Math.sin(b.flap * 15) * 0.8);
+  }
 }
 
 // ---- dressing the streets: lines, crossings, lamps, shop awnings and planters, driveways and gardens ----
@@ -919,6 +983,7 @@ function townUpdate(dt) {
   TW.steer = (TW.steer || 0) + (turn * 0.45 - (TW.steer || 0)) * (1 - Math.exp(-dt * 9));
   for (const wl of TW.wheels) { wl.spin.rotation.x = TW.spin; if (wl.front) wl.turnG.rotation.y = -TW.steer; }
   twTow(dt);
+  twLife(dt);
   townSun(false);
   twFade(dt);
   // which job are you parked at?
