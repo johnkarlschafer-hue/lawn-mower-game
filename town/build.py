@@ -66,6 +66,7 @@ def world():
     html = swap(html, '<script src="lang/es.js"></script>', first + '<script src="lang/es.js"></script>\n<script src="lang/town-es.js"></script>', 'the language line')
     if not LEAF:                                    # the town shows whole dollars everywhere (the price of a litre of gas keeps its cents)
         html = html.replace("'$' + v.toFixed(2)", "'$' + Math.round(v)")
+        html = html.replace("function dollars(v) { return v.toFixed(2).replace('.00', ''); }", 'function dollars(v) { return Math.round(v); }')
         html = re.sub(r'\$\$\{((?![^}]*gasPrice)[^{}]*?)\.toFixed\(2\)\}', r'$${Math.round(\1)}', html)
     packed = PB.bundle(html, PB.fetch('three@' + PB.THREE), OUT)
     if not packed: sys.exit('Could not pack the game (esbuild is missing for this computer).')
