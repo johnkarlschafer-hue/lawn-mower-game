@@ -4,6 +4,21 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-25: a faster start and a real neighborhood (John: "go at it hard")
+
+- **Shaders are kept, not rebuilt** (`warmWalls`): three.js throws a shader away with the last thing that used it, so every new yard built about 20 of them again.
+  The wait before a job is about a third of what it was. Shaders for Low graphics are made in the background before a phone switches to it (`shadersFor`).
+- **Faster first start:** the engine's files are fetched all at once (`modulepreload`, below the import map) and it is the small version (`three.module.min.js`).
+  When you import another three.js file, add a `modulepreload` line for it too. `tools/portal_build.py` takes those lines out again.
+- **Fewer triangles on phones, about half** (`BOX`, `barC`, `leafBlob`'s `detail`): simpler pipes and branches in yards, and plain boxes for the neighbors' houses.
+- **Even steps** (`evenStep`): movement uses a smoothed frame time, and any difference is paid back, so clocks and medals stay honest.
+- **Houses have their own colors**, the neighbors' change per customer (`PAINT`), and four more stand across the street (`acrossHouses`). They follow the same fade rule.
+- **Title:** on a wide screen the menu stands on the left beside a half-mowed, striped lawn (`dressTitle`, `titleCamera`). Starting a job wipes those stripes.
+- **Lines of cut grass** are drawn as small blades instead of square dots. They lie in the same places as before.
+- Behind the clipboard the game draws 12 pictures a second, to keep the phone cooler.
+- Money is written the way people write it: $12, and $3.40 only when there are cents (`dollars`). The sums themselves did not change.
+- On phones the "Mow the next lawn" button on the results card stays in sight at the bottom while the numbers scroll (`#results .btns.main`). Before, a player had to scroll past everything to find it. The driving hint no longer pops up over that card.
+
 ### 2026-12-24: smoother and prettier (John: "make things smoother and as pretty as possible")
 
 - **Pieces are glued together** once a yard or a mower is built (`batchStatic`, `glueModel`, `glueLeaves`; the idea comes from Snow Way Out).

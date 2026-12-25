@@ -12,7 +12,7 @@ Live at **https://grass-routes.pages.dev/** (Cloudflare Pages, deploys automatic
 
 | File | What it is |
 |---|---|
-| `index-3d.html` | **The whole game** — one big file (~9,350 lines): HTML, CSS and one `<script type="module">`. three.js 0.160 comes from a CDN via the import map. |
+| `index-3d.html` | **The whole game** — one big file (~10,000 lines): HTML, CSS and one `<script type="module">`. three.js 0.160 comes from a CDN via the import map. |
 | `lang/es.js` | Spanish text (`window.GR_LANG.es = { "English": "Español", … }`), loaded before the game script. |
 | `index.html` | Only a redirect to `index-3d.html` (keeps the link-preview tags). |
 | `fonts/` | Self-hosted fonts (woff2) + their OFL licences. No Google Fonts calls. |
