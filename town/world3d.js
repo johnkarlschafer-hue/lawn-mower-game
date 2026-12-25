@@ -790,7 +790,7 @@ function twLife(dt) {
   const t = TW.truck || { x: -9999, z: -9999 };
   for (const w of TW.walkers) {
     let x = w.ax + w.dx * w.at, z = w.az + w.dz * w.at;
-    const near = Math.hypot(t.x - x, t.z - z), stop = near < 130;
+    const near = Math.hypot(t.x - x, t.z - z), hello = near < 450 && performance.now() - (TW.honked || -1e9) < 2500, stop = near < 130 || hello;
     if (!stop) { w.at += w.way * w.speed * dt; if (w.at > w.len || w.at < 0) { w.way *= -1; w.at = clamp(w.at, 0, w.len); } w.step += dt * w.speed / 7; }
     // the truck came close: stop and wave; closer still: hop out of its way
     const want = near < 75 ? ((t.x - x) * -w.dz + (t.z - z) * w.dx > 0 ? -46 : 46) : 0;
@@ -801,7 +801,7 @@ function twLife(dt) {
     const sw = stop ? 0 : Math.sin(w.step) * 0.55;
     w.g.position.set(x, stop ? 0 : Math.abs(Math.cos(w.step)) * 1.2, z); w.g.rotation.y = w.face;
     w.legs[0].rotation.x = sw; w.legs[1].rotation.x = -sw; w.arms[0].rotation.x = -sw * 0.8;
-    const wave = stop && near > 75;
+    const wave = stop && (near > 75 || hello);
     w.arms[1].rotation.x = wave ? 0 : sw * 0.8; w.arms[1].rotation.z = wave ? 2.6 + Math.sin(performance.now() / 130) * 0.35 : 0;
   }
   const clock = performance.now() / 1000;

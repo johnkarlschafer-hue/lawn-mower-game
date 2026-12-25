@@ -186,6 +186,7 @@ function dayTick(dt) {
   if (TW.chipText !== text) { TW.chipText = text; $('twGoalText').innerHTML = text; }
 }
 function twHonk() {
+  TW.honked = performance.now();                       // neighbors nearby wave back
   SFX.init();
   for (const d of [0, 0.22]) { SFX.tone(370, 0.17, 'square', 0.06, d); SFX.tone(466, 0.17, 'square', 0.05, d); }
 }
