@@ -183,6 +183,8 @@ function twSlim(o) {
       const s = g.boundingBox.getSize(new THREE.Vector3()), c = g.boundingBox.getCenter(new THREE.Vector3());
       light = new RoundedBoxGeometry(s.x, s.y, s.z, 1, Math.min(2, Math.min(s.x, s.y, s.z) * 0.25)).translate(c.x, c.y, c.z);
     }
+    else if (g.type === 'SphereGeometry' && p.radius <= 9 && p.widthSegments > 7 && p.phiLength > 6 && p.thetaLength > 3)   // flower heads and the like
+      light = new THREE.SphereGeometry(p.radius, 6, 4);
     twLight.set(g, light);
   }
   if (light) o.geometry = light;
@@ -200,7 +202,8 @@ function twGlue(root, cellSize = 900) {
     if (!g.boundingSphere) g.computeBoundingSphere();
     c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
     const std = m.type === 'MeshStandardMaterial' && !m.normalMap && !m.emissiveMap, plain = std && !m.map && !m.vertexColors;
-    const same = [m.roughness, m.metalness, m.side, m.envMapIntensity, m.alphaTest, std ? m.emissive.getHex() : 0, m.polygonOffset ? m.polygonOffsetFactor : 0].join('|');
+    // (plain paints that are nearly as shiny as each other are glued together, to save drawing work)
+    const same = [plain ? Math.round(m.roughness * 3) : m.roughness, plain ? Math.round(m.metalness * 3) : m.metalness, m.side, plain ? Math.round(m.envMapIntensity * 2) : m.envMapIntensity, m.alphaTest, std ? m.emissive.getHex() : 0, m.polygonOffset ? m.polygonOffsetFactor : 0].join('|');
     // (pieces with the same picture and paint, such as every tree's bark, are glued too; so are pieces that already carry their colors)
     const kind = plain ? 'p|' + same : std && g.attributes.uv && m.map && !m.vertexColors ? 'm|' + m.map.uuid + '|' + m.color.getHex() + '|' + same
       : std && m.vertexColors && !m.map && g.attributes.color ? 'v|' + m.color.getHex() + '|' + same : m.uuid;
