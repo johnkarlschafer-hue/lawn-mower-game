@@ -188,3 +188,8 @@ The town's choices and its later list are in `TOWN_PLAN.md`, section 8. The shor
 - A new player gets one suggested first job (Grandpa's lawn) and then one "try next" hint at a time. It can be switched off with a tap.
 - Checked in Chromium at phone sizes and in WebKit (desktop build). Not checked on a real iPhone.
 
+
+## 2026-12-26: polish round on the test package
+- Snow Way Out is in the package, reached from the snow pond. Its lawn saves are kept apart from Grass Routes' own (`snowway_` prefix), because both games were made from the same code and use the same keys.
+- Town messages sit below the map on an upright phone, between the job button and the map on a sideways one, and hide while a card is open. The "Hold GO" hint is not repeated in town, since the welcome card says it.
+- `town/test/full.js` runs the whole package on phone-sized screens (driving, every game, layouts, saves, Snow). Her link only gets builds that pass it.
