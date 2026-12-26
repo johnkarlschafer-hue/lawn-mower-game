@@ -3,6 +3,7 @@
 (function () {
   const GAMES = ['pane-relief', 'bale-out', 'tide-and-seek', 'dough-nut', 'weed-it-and-reap', 'snow-way-out'];
   const here = GAMES.find(id => location.pathname.includes('/' + id + '/')) || null;
+  const es = (() => { try { return (localStorage.getItem('lmg3d_lang') || navigator.language || '').slice(0, 2).toLowerCase() === 'es'; } catch (e) { return false; } })();      // the same choice as in the games
   const framed = (() => { try { return window.parent !== window; } catch (e) { return true; } })();
 
   // ---- the little "Town" tab in every game, and the wallet toasts ----
@@ -18,8 +19,8 @@
       .town-tab:active { transform: translateX(-2px); }`;
     document.head.appendChild(css);
     tab = document.createElement('button');
-    tab.className = 'town-tab'; tab.title = 'Back to Odd Jobs Town';
-    tab.innerHTML = '<svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 9 L10 2 L18 9 M4.5 7.5 V16 H15.5 V7.5" fill="none" stroke="#2b2a26" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 16 V11.5 H11.5 V16" fill="none" stroke="#2b2a26" stroke-width="1.6"/></svg><span>Town</span>';
+    tab.className = 'town-tab'; tab.title = es ? 'Volver a Odd Jobs Town' : 'Back to Odd Jobs Town';
+    tab.innerHTML = '<svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 9 L10 2 L18 9 M4.5 7.5 V16 H15.5 V7.5" fill="none" stroke="#2b2a26" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 16 V11.5 H11.5 V16" fill="none" stroke="#2b2a26" stroke-width="1.6"/></svg><span>' + (es ? 'Pueblo' : 'Town') + '</span>';
     tab.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       if (framed) { try { window.parent.postMessage({ town: 'home' }, '*'); return; } catch (err) {} }

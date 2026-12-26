@@ -148,7 +148,7 @@ def no_has():
 # Snow Way Out is a 3D game of its own, copied from its branch with the same 3D engine packed beside it.
 SNOW = ('snow-plow-game', '17cd2d6')   # pinned to the commit its thread tested for the town
 # It began as a copy of Grass Routes and still reads some of its save names, so inside the town those get a drawer of their own.
-SNOW_SAVES = """<style>@media (orientation: portrait) { .town-tab { top: 108px !important; } }</style><script>(function () { var P = Storage.prototype; ['getItem', 'setItem', 'removeItem'].forEach(function (n) { var f = P[n]; P[n] = function (k) { var a = [].slice.call(arguments); if (/^lmg/.test(a[0])) a[0] = 'snowway_' + a[0]; return f.apply(this, a); }; }); })();</script>"""
+SNOW_SAVES = """<style>@media (orientation: portrait) { .town-tab { top: 108px !important; } }</style><script>(function () { var P = Storage.prototype; ['getItem', 'setItem', 'removeItem'].forEach(function (n) { var f = P[n]; P[n] = function (k) { var a = [].slice.call(arguments); if (/^lmg/.test(a[0]) && a[0] !== 'lmg3d_lang') a[0] = 'snowway_' + a[0]; return f.apply(this, a); }; }); })();</script>"""
 
 
 def snow():

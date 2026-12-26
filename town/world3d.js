@@ -1625,7 +1625,7 @@ function leafHud() {
   const s = LF.sim, f = s.fraction / LEAF.doneAt, t = G.elapsed;
   $('cutFill').style.width = Math.min(100, f * 100) + '%';
   $('cutTxt').textContent = txt`${Math.min(100, Math.floor(f * 100))}% done`;
-  $('timerTxt').textContent = `${t.toFixed(1)}s`;
+  $('timerTxt').textContent = dec(`${t.toFixed(1)}s`);
   const next = t <= LF.medal.gold ? 'gold' : t <= LF.medal.silver ? 'silver' : 'bronze';
   $('medalNext').style.display = ''; $('medalIcon').className = 'medal ' + next; $('medalTxt').className = next;
   $('medalTxt').textContent = next === 'bronze' ? txt`finish` : `${LF.medal[next]}s`;
@@ -1747,7 +1747,7 @@ function leafFinish() {
   setTimeout(() => {
     if (TW.mode !== 'leaf' || !G.finished) return;
     const el = twCard(`<h1>${txt`Yard cleared!`}</h1>
-      <table><tr><td>${twEsc(YARD.name)}</td><td>${t.toFixed(1)}s${newBest && LF.best ? ' · ' + txt`new best` : ''}</td></tr>
+      <table><tr><td>${twEsc(YARD.name)}</td><td>${dec(t.toFixed(1))}s${newBest && LF.best ? ' · ' + txt`new best` : ''}</td></tr>
       <tr><td><i class="medal" style="background:${medalCol[medal]}"></i>${medalName[medal]}</td><td>${medal === 'gold' ? '' : txt`gold under ${md.gold}s`}</td></tr>
       <tr><td>${txt`Pay`}${tip ? ' + ' + txt`tip` : ''}</td><td style="color:var(--green)">+$${earned}</td></tr>
       <tr><td>${txt`Wallet`}</td><td>$${money}</td></tr></table>
