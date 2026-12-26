@@ -751,6 +751,13 @@ function buildTown() {
   twDress(P, flat, round, signs);
   twPark(P, flat, round, tree);
 
+  // (the corner-shadow effect on big screens drew a black box behind every floating sign: keep the signs out of it)
+  if (!gtao.noSprites) {
+    const hide = gtao.overrideVisibility.bind(gtao);
+    gtao.overrideVisibility = () => { hide(); scene.traverse(o => { if (o.isSprite) o.visible = false; }); };
+    gtao.noSprites = true;
+  }
+
   // ---- every job: a ring painted on the road where you stop, and its name floating above ----
   for (const s of TW_SITES) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(s.lot ? 40 : 58, s.lot ? 47 : 68, 40), new THREE.MeshBasicMaterial({ color: s.locked ? 0xd8dde2 : 0xffe066, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -20, depthWrite: false }));
