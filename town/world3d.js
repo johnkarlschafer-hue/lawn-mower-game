@@ -70,7 +70,8 @@ function twInfo(id) {
       rows: [[txt`Beaches combed`, twKeys('tideseek_scores_')]] }),
     bale: () => ({ what: txt`Stack the hay bales on the trailer and drive them to the barn without losing the load.`,
       rows: [[txt`Fields delivered`, twKeys('baleout_scores_')]] }),
-    snow: () => ({ what: txt`Plow driveways and lots, and push the snow onto the lawns. It is always winter up by the pond.`, rows: [] }),
+    snow: () => ({ what: txt`Plow driveways and lots, and push the snow onto the lawns. It is always winter up by the pond.`,
+      rows: [[txt`Jobs cleared`, Object.keys((twJson('snow_career') || {}).best || {}).length]] }),
   })[id]();
 }
 
@@ -1319,7 +1320,7 @@ function leafCard() {
   const rows = LEAF_YARDS.map((d, i) => {
     const y = YARDS.find(v => v.id === d.id), open = leafOpen(i, c), best = leafBest(d.id, tool), md = leafMedals(y, tool);
     const medal = best ? (best <= md.gold ? 'gold' : best <= md.silver ? 'silver' : 'bronze') : null;
-    return `<div class="row"><div class="nm">${twEsc(y.name)}<small>${open ? (best ? `<i class="medal" style="background:${medalCol[medal]}"></i>${txt`best ${Math.round(best)}s`}` : c.done.includes(d.id) ? txt`cleared` : txt`the leaves are waiting`) : txt`clear the yard before first`}</small></div>
+    return `<div class="row"><div class="nm">${twEsc(y.name)}<small>${open ? (best ? `<i class="medal" style="background:${medalCol[medal]}"></i>${txt`best ${Math.round(best)}s`}` : c.done.includes(d.id) ? txt`cleared` : txt`the leaves are waiting`) : txt`opens after ${YARDS.find(v => v.id === LEAF_YARDS[i - 1].id).name}`}</small></div>
       <div class="pr">$${d.pay}</div>${open ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
   }).join('');
   const el = twCard(`<h1>Leaf Me Alone</h1><p>${tool === 'blower' ? txt`Walk behind the leaves towards the tarp. The blower runs by itself, and the leaves slide the way you walk.`
