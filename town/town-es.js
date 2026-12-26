@@ -4,7 +4,6 @@
   var L = window.GR_LANG = window.GR_LANG || {}, es = L.es = L.es || {};
   var T = {
     "done": "hecho",
-    "clear the yard before first": "antes, recoge el jardín anterior",
     "Show the way": "Guíame",
     "Next day": "Día siguiente",
     "Honk": "Pitar",
