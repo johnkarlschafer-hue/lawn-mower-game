@@ -71,6 +71,7 @@ def world():
     html = swap(html, 'function pauseGame() {\n', "function pauseGame() {\n  if (document.body.classList.contains('inleaf')) return leafPause();\n", 'the pause card')
     html = swap(html, 'if (!G.started || G.finished || RUN.watch ||', 'if (!G.started || G.finished || RUN.leaf || RUN.watch ||', 'saving a run')   # (a leaf job is not a lawn to carry on with)
     html = swap(html, '<script src="lang/es.js"></script>', first + '<script src="lang/es.js"></script>\n<script src="lang/town-es.js"></script>', 'the language line')
+    html = swap(html, "if (!G.finished && $('intro').classList.contains('hidden')) pop(G.mower.x", "if (!G.finished && !document.body.classList.contains('intown') && $('intro').classList.contains('hidden')) pop(G.mower.x", 'the steering hint')   # (the welcome card says it)
     # iPhones also call sleeping sound "interrupted", and only a finished tap may wake it (newer Grass Routes does this itself)
     if "state !== 'running' && !PAUSE.on" not in html:
         html = swap(html, "if (this.ctx.state === 'suspended') this.ctx.resume(); return; }",
