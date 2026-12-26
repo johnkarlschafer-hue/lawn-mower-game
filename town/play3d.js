@@ -251,7 +251,8 @@ if (!W3_ONLY) {
   #twGoal svg { flex: none; width: 30px; height: 30px; }
   #twGoal b { display: block; font-size: 16px; } #twGoal small { display: block; font-family: var(--hand); font-size: 16px; color: var(--green); }
   body.intown #notes { top: 116px !important; }                       /* (under the job button) */
-  @media (max-width: 560px) { body.intown #notes { top: 162px !important; } }  /* (phone upright: under the map too) */
+  @media (max-width: 560px) { body.intown #notes { top: 182px !important; } }  /* (phone upright: under the map too) */
+  body.paused #notes { visibility: hidden; }
   body.twcard #notes { visibility: hidden; }                          /* (never on top of a card) */
   @media (max-height: 430px) and (min-width: 561px) { body.intown #notes { top: 42px !important; max-width: calc(100vw - 440px); } }  /* (sideways phone: in the sky, not over the road) */
   @media (max-height: 300px) { #twCard .twHint { display: none; } }
