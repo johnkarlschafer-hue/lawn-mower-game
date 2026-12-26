@@ -4,6 +4,9 @@
   var L = window.GR_LANG = window.GR_LANG || {}, es = L.es = L.es || {};
   var T = {
     "done": "hecho",
+    "WALK": "ANDAR",
+    "Turn with your left thumb and hold WALK with your right. The blower runs by itself while you face the tarp.": "Gira con el pulgar izquierdo y mantén ANDAR con el derecho. El soplador funciona solo mientras miras hacia la lona.",
+    "Turn to aim and hold WALK to move. Face the blue tarp and the blower runs by itself.": "Gira para apuntar y mantén ANDAR para moverte. Mira hacia la lona azul y el soplador funciona solo.",
     "Show the way": "Guíame",
     "Next day": "Día siguiente",
     "Honk": "Pitar",
@@ -88,8 +91,6 @@
     "Let's go": "¡Vamos!",
     "Show me the jobs": "Ver los trabajos",
     "Today": "Hoy",
-    "Walk behind the leaves towards the tarp. The blower runs by itself, and the leaves slide the way you walk.": "Camina detrás de las hojas hacia la lona. El soplador funciona solo, y las hojas se deslizan hacia donde caminas.",
-    "Walk behind the leaves towards the blue tarp. The blower runs by itself.": "Camina detrás de las hojas hacia la lona azul. El soplador funciona solo.",
     "Knock on the door": "Llama a la puerta",
     "Rake the leaves": "Rastrilla las hojas",
     "Blow the leaves": "Sopla las hojas",

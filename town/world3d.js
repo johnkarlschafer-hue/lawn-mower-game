@@ -1330,7 +1330,7 @@ function leafCard() {
     return `<div class="row"><div class="nm">${twEsc(y.name)}<small>${open ? (best ? `<i class="medal" style="background:${medalCol[medal]}"></i>${txt`best ${Math.round(best)}s`}` : c.done.includes(d.id) ? txt`cleared` : txt`the leaves are waiting`) : txt`opens after ${YARDS.find(v => v.id === LEAF_YARDS[i - 1].id).name}`}</small></div>
       <div class="pr">$${d.pay}</div>${open ? `<button data-yard="${d.id}">${tool === 'blower' ? txt`Blow` : txt`Rake`}</button>` : ''}</div>`;
   }).join('');
-  const el = twCard(`<h1>Leaf Me Alone</h1><p>${tool === 'blower' ? txt`Walk behind the leaves towards the tarp. The blower runs by itself, and the leaves slide the way you walk.`
+  const el = twCard(`<h1>Leaf Me Alone</h1><p>${tool === 'blower' ? txt`Turn with your left thumb and hold WALK with your right. The blower runs by itself while you face the tarp.`
       : txt`The rake trails behind you. Walk through the leaves and on across the blue tarp to drop them there.`}</p>${rows}
     <div class="btns">${c.owned.includes('blower') ? `<button data-tool>${tool === 'blower' ? txt`Use the rake instead` : txt`Use the leaf blower`}</button>`
       : `<button data-buyb ${twMoney() < LEAF.blowerPrice ? 'disabled' : ''}>${txt`Buy the leaf blower · $${LEAF.blowerPrice}`}</button>`}</div>`);
@@ -1551,10 +1551,11 @@ function leafStart(id) {
   for (const id of ['hub', 'results', 'intro', 'title']) $(id).classList.add('hidden');
   $('notes').innerHTML = '';
   if (isPhone && ctrl.mode !== 'touch') setMode('touch');
+  $('gasBtn').textContent = txt`WALK`;
   SFX.setProfile('trimmer'); SFX.engine(false);
   leafHud(); leafDraw(0);
   updateCamera(0, true);
-  note(LF.tool === 'blower' ? txt`Walk behind the leaves towards the blue tarp. The blower runs by itself.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
+  note(LF.tool === 'blower' ? txt`Turn to aim and hold WALK to move. Face the blue tarp and the blower runs by itself.` : txt`Walk through the leaves and on across the blue tarp. The rake pulls them along behind you.`, '#fff3a0');
 }
 // the worker with a rake or a leaf blower (Grass Routes' own worker, the one who holds the string trimmer)
 function leafModel() {
@@ -1586,6 +1587,7 @@ function leafLeave() {
   if (LF.tarp) { scene.remove(LF.tarp); disposeModel(LF.tarp); LF.tarp = null; }
   if (LF.model) { disposeModel(LF.model); LF.model = null; }
   LF.sim = null; G.trimming = false;
+  $('gasBtn').textContent = 'GO';
   mowerMesh.visible = true;
   document.body.classList.remove('inleaf');
   SFX.engine(false);
@@ -1665,12 +1667,13 @@ function leafUpdate(dt) {
     m.x = nx; m.y = ny;
   }
   const moved = Math.hypot(m.x - px, m.y - py);
-  // the tool: the rake pulls while you walk forward; the blower blows all the time, straight ahead
-  // no button (John's call): it blows by itself while you walk towards the tarp's side of the yard, and rests while you
-  // walk away or stand still. Two thresholds, so it does not flicker.
+  // the tool: the rake pulls while you walk forward; the blower blows straight ahead
+  // no button (John's call): it blows by itself while you face the tarp's side of the yard and a thumb is down, so you can
+  // stand still and swing it from side to side (John, 2026-12-26). It rests when you face away. Two thresholds, so no flicker.
   const facing = Math.cos(wrapAngle(Math.atan2(T.y + T.h / 2 - m.y, T.x + T.w / 2 - m.x) - m.rot));
   if (facing > LEAF.blower.on) LF.air = true; else if (facing < LEAF.blower.off) LF.air = false;
-  const blow = LF.tool === 'blower' && G.started && moved > 0.1 && th > 0 && LF.air;
+  const thumb = drive > 0 || turn !== 0 || touch.id !== null;
+  const blow = LF.tool === 'blower' && G.started && thumb && LF.air;
   // a gust of wind now and then
   let wind = null;
   if (G.started && LF.tool === 'rake' && (LF.gustT -= dt) < 0) {
