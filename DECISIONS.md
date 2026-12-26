@@ -29,6 +29,10 @@ Choices made while working on the game, newest first, with the reason. Dates are
 - **Medal times checked, not changed:** compared with the test robot, the six yards added on 22 December are as strict as the older ones.
   The robot gets lost with the tractor on Whitmore and Henderson, but random driving with it cut 100% of both, so those yards are fine.
 - How the iPhone checks were done: WebKitGTK (Safari's engine on Linux, `webkit2gtk-driver`), not a real iPhone.
+- 26 December, **playing without internet works** (`keep` at the end of index-3d.html, and `sw.js`). It didn't before: Cloudflare sends `index-3d.html` on to
+  `/index-3d`, so the saved copy sat under another address than the one the home-screen icon asks for, and the engine was only saved on a second visit.
+  Now one visit is enough. The name `grass-routes-v1` stands in both files: change both together.
+- 26 December: a damaged save can't put "NaN" in the money, day or gas any more (`loadCareer`; good saves are untouched), and the yard editor keeps clear of a phone's notch.
 
 ### 2026-12-25: a faster start and a real neighborhood (John: "go at it hard")
 

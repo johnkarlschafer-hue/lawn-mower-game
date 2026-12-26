@@ -474,7 +474,7 @@ window.GR_LANG.es = {
   "street": "calle",
   "Tap the plan to put the {} there.": "Toca el plano para poner ahí: {}.",
   "Red = overlapping or outside the fence. Drag it somewhere else.": "Rojo = se solapa o está fuera de la valla. Arrástralo a otro sitio.",
-  "<div class=\"selbox\">House selected — drag it on the plan, or change it in the <b>House</b> tab.</div>": "<div class=\"selbox\">Casa seleccionada: arrástrala por el plano o cámbiala en la pestaña <b>Casa</b>.</div>",
+  "<div class=\"selbox\"><span>House selected — drag it on the plan, or change it in the <b>House</b> tab.</span></div>": "<div class=\"selbox\"><span>Casa seleccionada: arrástrala por el plano o cámbiala en la pestaña <b>Casa</b>.</span></div>",
   "<div class=\"selbox\">Driveway — drag it left or right. The garage moves with it.</div>": "<div class=\"selbox\">Camino de entrada: arrástralo a la izquierda o a la derecha. El garaje se mueve con él.</div>",
   "<button data-edsel=\"turn\">↻ Turn</button>": "<button data-edsel=\"turn\">↻ Girar</button>",
   "<p class=\"hint\">Pick something, then tap the plan to place it. Drag things to move them — the driveway too.</p><div class=\"tools\">": "<p class=\"hint\">Elige algo y toca el plano para colocarlo. Arrastra las cosas para moverlas, también el camino de entrada.</p><div class=\"tools\">",

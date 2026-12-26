@@ -634,6 +634,7 @@
   /* the yard editor on a phone held upright: the plan on top, the buttons under it (side by side, the plan was squeezed away to nothing) */
   @media (orientation: portrait) and (max-width: 700px) {
     #editor { flex-direction: column; }
+    #editor { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
     #edPlanWrap { flex: none; height: 78vw; max-height: 55vh; }
     #edSide { max-width: none; }
   }
@@ -647,6 +648,8 @@
   }
   @media (max-width: 380px) { #hud #finishBtn { font-size: 11px; } #hud .fbar { width: 22px; } }
   @media (max-width: 345px) { #hud #timer { display: none; } #hud .bar { width: 40px; } #hud .fuel { display: none; } #steerPad { transform: scale(.72) !important; } #steerPad::before, #steerPad::after { display: none; } }
+  /* the yard editor beside a notch */
+  @media (orientation: landscape) { #editor { padding-left: calc(8px + env(safe-area-inset-left)); padding-right: calc(8px + env(safe-area-inset-right)); padding-bottom: calc(6px + env(safe-area-inset-bottom)); } }
 </style>
 <!-- Three.js is the 3D engine. This tells the browser where to download it from. -->
 <script>
@@ -7943,7 +7946,11 @@ function loadCareer() {
       c.v = 2;
       (c.notes = c.notes || []).push(txt`<b>New mowers in the shop!</b> Dad found his old 30" mower for you, and the mowers you had bought were sold back for what you paid.`);
     }
-    if (c && c.v === 2) return c;
+    if (c && c.v === 2) {
+      const fresh = newCareer();
+      for (const k of ['money', 'day', 'rep', 'gasCan', 'tank']) if (!Number.isFinite(c[k]) && Number.isFinite(fresh[k])) c[k] = fresh[k];   // (a damaged number would spoil every sum after it)
+      return c;
+    }
   } catch (e) {}
   return null;
 }
@@ -8043,7 +8050,7 @@ function fitTank() {                                           // another mower 
   if (over > 0) { career.tank -= over; career.gasCan = Math.max(career.gasCan, Math.min(canSize(), career.gasCan + over)); }
 }
 function getWear() { return career.wearOf[career.mower] || 0; }
-const grassDays = (y) => career.day - career.lastMowed[y.id];
+const grassDays = (y) => career.day - (career.lastMowed[y.id] ?? career.day - BIZ.readyDays);   // (never mowed yet: just ready)
 const payFactor = (days) => days <= BIZ.overdueDays ? 1 : Math.max(BIZ.minPayFactor, 1 - (days - BIZ.overdueDays) * BIZ.overduePenalty);
 const jobPay = (y) => y.pay * payFactor(grassDays(y));
 // the mower's tank is filled from your gas can: whenever the clipboard opens, and again before a paid job
@@ -9900,7 +9907,7 @@ function edPanel() {
   const opt = (k, v, label, on) => `<button data-ed="${k}|${v}" class="${on ? 'on' : ''}">${label}</button>`;
   const sw = (k, v, col, on) => `<button data-ed="${k}|${v}" class="sw ${on ? 'on' : ''}" style="background:${col}"></button>`;
   let selHtml = '';
-  if (sel === 'house') selHtml = txt`<div class="selbox">House selected — drag it on the plan, or change it in the <b>House</b> tab.</div>`;
+  if (sel === 'house') selHtml = txt`<div class="selbox"><span>House selected — drag it on the plan, or change it in the <b>House</b> tab.</span></div>`;
   else if (sel === 'drive') selHtml = txt`<div class="selbox">Driveway — drag it left or right. The garage moves with it.</div>`;
   else if (sel !== null && d.items[sel]) {
     const it = d.items[sel], name = ED.ITEMS[it.k].label;
@@ -9989,7 +9996,16 @@ track('lang-' + LANG);
 updateFsBtn();
 // offline play: after the first visit the game opens without internet too (see sw.js)
 if (!PORTAL && 'serviceWorker' in navigator && location.protocol === 'https:') {
-  const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
+  // (the helper only starts after the first visit's files have come in, so hand it copies of those: one visit is enough)
+  const keep = async () => {
+    await navigator.serviceWorker.ready;
+    const c = await caches.open('grass-routes-v1');      // (the same name as CACHE in sw.js)
+    const here = location.origin + location.pathname;
+    const files = [here, new URL('.', here).href, ...performance.getEntriesByType('resource').map(r => r.name)
+      .filter(u => u.startsWith(new URL('.', here).href) && !u.includes('/api/') || u.startsWith('https://cdn.jsdelivr.net/'))];
+    await Promise.all([...new Set(files)].map(async u => { if (!(await c.match(u, { ignoreSearch: true }))) await c.add(u); }).map(p => p.catch(() => {})));
+  };
+  const reg = () => navigator.serviceWorker.register('sw.js').then(keep).catch(() => {});
   if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
 }
 try { if (sessionStorage.getItem('lmg3d_autoplay')) { sessionStorage.removeItem('lmg3d_autoplay'); playFromTitle(); } } catch (e) {}
