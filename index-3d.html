@@ -154,14 +154,15 @@
     animation: popin 0.22s ease-out; }
   /* the results card: the driving buttons step aside, and after the very first lawn you see your work for a moment first */
   #touchUI { transition: opacity .25s; }
-  body:has(#results:not(.hidden)) #touchUI { opacity: 0; pointer-events: none; }
-  body:has(#results:not(.hidden)) #touchUI * { pointer-events: none; }
-  body:has(#results:not(.hidden)) :is(#rotateMsg, #pops) { visibility: hidden; }
+  .card, #hub, #title, #edPanel { touch-action: pan-y; }   /* scroll with one finger, no double-tap zoom */
+  body.resultsopen #touchUI { opacity: 0; pointer-events: none; }
+  body.resultsopen #touchUI * { pointer-events: none; }
+  body.resultsopen :is(#rotateMsg, #pops) { visibility: hidden; }
   /* phones: the next-job button stays in sight at the bottom while the results scroll */
   @media (pointer: coarse) { #results .btns.main { position: sticky; bottom: -14px; z-index: 1; margin: 8px -14px 0; padding: 8px 14px 10px; background: var(--paper); border-top: 1px dashed rgba(60,50,30,.35); box-shadow: 0 8px 0 var(--paper); }
     #results .btns.main button.big { font-size: 21px; padding: 9px 14px; } }
   @media (pointer: coarse) and (max-height: 500px) {
-    #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -40px 0; padding: 6px 12px 8px; }
+    #results .btns.main { gap: 6px 10px; align-items: center; bottom: -20px; margin: 6px -28px 0; padding: 6px 12px 8px; }
     #results .btns.main button, #results .btns.main button.big { font-size: 15px; padding: 6px 12px; margin: 0; }
   }
   body.firstCut #results { animation: cardLate .3s .8s ease-out backwards; }
@@ -207,7 +208,10 @@
     .card h1 { font-size: 20px; }
     .card p { font-size: 13px; line-height: 1.35; }
     .card .btns { flex-wrap: wrap; gap: 8px; }
-    #steerPad { transform: scale(0.82); transform-origin: left bottom; }
+    #pullBtn { white-space: nowrap; font-size: min(26px, 6.2vw); padding: 16px 22px; }
+    /* low and wide, so it doesn't cover the boy; it ends just before REV */
+    #steerPad { transform: scale(0.82); transform-origin: left bottom; height: 182px; width: clamp(122px, calc((100vw - 230px) / .82), 230px); }
+    #steerPad .hint { font-size: 14px; line-height: 1.05; }
     #gasBtn { width: 96px; height: 96px; font-size: 20px; }
     #revBtn { right: 124px; width: 64px; height: 64px; font-size: 13px; }
   }
@@ -285,7 +289,8 @@
     #hub .row .sub2 { font-size: 11px; }
     #hub .row img.pic { width: 72px; height: 45px; }
     #hub .top { font-size: 13px; }
-    #pullBtn { font-size: 20px; padding: 12px 24px; }
+    #pullBtn { font-size: 20px; padding: 12px 24px; white-space: nowrap; }
+    body.touch #pullBtn { left: calc(50% + 56px); }   /* between the steering pad and REV */
   }
 
   /* =====================================================================
@@ -616,9 +621,35 @@
   @media (min-aspect-ratio: 3/2) { #title { left: calc(22px + env(safe-area-inset-left)); transform: translate(0, -50%); animation-name: popinLeft; } }
   #title .menu button[data-feedback] { grid-column: 1 / -1; justify-self: center; }
   /* a narrow phone held upright: at the gate the trimmer button needs the clock's place for a moment */
-  @media (max-width: 460px) { body:has(#toolBtn:not(.hidden)) #timer { display: none; } }
+  @media (max-width: 460px) { body.hastool #timer { display: none; } }
   /* very short screens (a phone on its side with the browser's bars showing): a smaller map, so it doesn't cover the steering pad */
   @media (max-height: 360px) { body.touch #miniWrap { width: 15vw; min-width: 96px; } }
+  /* thumbs need room: the small choice buttons (settings, yard editor) are at least 32px high on touch screens */
+  @media (pointer: coarse) {
+    #title .set button, #edPanel .set button, #edPanel .selbox button, #edPanel .tabs button { min-height: 32px; min-width: 32px; }
+    #edPanel .tools button { min-height: 34px; }
+    #edPanel button.sw { width: 30px; height: 30px; min-width: 0; min-height: 0; }
+    #title .myrow button { min-height: 32px; }
+  }
+  /* the yard editor on a phone held upright: the plan on top, the buttons under it (side by side, the plan was squeezed away to nothing) */
+  @media (orientation: portrait) and (max-width: 700px) {
+    #editor { flex-direction: column; }
+    #editor { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+    #edPlanWrap { flex: none; height: 78vw; max-height: 55vh; }
+    #edSide { max-width: none; }
+  }
+  /* phones held upright, down to 320px wide: the paper never gets wider than the screen, and Finish stays on it */
+  @media (max-width: 420px) {
+    #title { min-width: 0; width: 94vw; max-width: 94vw; }
+    #hud { gap: 4px; }
+    #hud .bar { width: 50px; }
+    #hud button, #hud #finishBtn { padding: 4px 6px; letter-spacing: 0; }
+    #hud #altBtn { font-size: 15px; line-height: 1; padding: 4px 7px; }
+  }
+  @media (max-width: 380px) { #hud #finishBtn { font-size: 11px; } #hud .fbar { width: 22px; } }
+  @media (max-width: 345px) { #hud #timer { display: none; } #hud .bar { width: 40px; } #hud .fuel { display: none; } #steerPad { transform: scale(.72) !important; } #steerPad::before, #steerPad::after { display: none; } }
+  /* the yard editor beside a notch */
+  @media (orientation: landscape) { #editor { padding-left: calc(8px + env(safe-area-inset-left)); padding-right: calc(8px + env(safe-area-inset-right)); padding-bottom: calc(6px + env(safe-area-inset-bottom)); } }
 </style>
 <!-- Three.js is the 3D engine. This tells the browser where to download it from. -->
 <script>
@@ -777,10 +808,20 @@ const PLAYER = (() => { let g = null; try { g = localStorage.getItem('lmg3d_play
 function txt(strs, ...vals) {
   const key = typeof strs === 'string' ? strs : strs.join('{}');
   const tr = PLAYER.girl && DICT[key + '@f'] !== undefined ? DICT[key + '@f'] : DICT[key];
-  if (tr === undefined) { let i = 0; return key.replace(/\{\}/g, () => vals[i++] ?? ''); }
+  if (tr === undefined) {
+    // English: "The Kowalskis" + "'s lawn" reads "the Kowalskis' lawn"
+    let i = 0;
+    return key.replace(/([a-z]:? )?\{\}('s\b)?/g, (_, before = '', own = '') => {
+      let v = vals[i++] ?? '';
+      if (typeof v === 'string' && own && v.startsWith('The ')) v = (before ? 'the ' : 'The ') + v.slice(4);
+      return before + v + (own && /s$/.test(v) ? "'" : own);
+    });
+  }
   let i = 0;
-  return tr.replace(/\{(\d*)\}/g, (_, n) => n === '' ? (vals[i++] ?? '') : (vals[+n] ?? ''));
+  return tr.replace(/\{(\d*)\}/g, (_, n) => dec(n === '' ? (vals[i++] ?? '') : (vals[+n] ?? '')));
 }
+// 12.5 is written 12,5 in Spain (only when the whole text is one number, with or without a unit)
+function dec(v) { return LANG === 'es' && /^[+-]?\d+\.\d+ ?(s|L|%)?$/.test(v) ? String(v).replace('.', ',') : v; }
 // the few words written straight into the page (the HUD, the pedals, the editor buttons…)
 function translatePage(root = document.body) {
   if (LANG === 'en') return;
@@ -884,6 +925,7 @@ const CAMERA = {
   fov: 55,
   turning: { dist: 205, height: 215, side: 34, ahead: 150, lag: 2.6 },
   fixed:   { dist: 215, height: 245, side: 0,  ahead: 95,  lag: 4 },
+  hillsUp: { height: 0.85, ahead: 1.35, back: 1.18 },   // ...the same on a phone held upright: further back, or the boy is half off the narrow screen
   hills:   { height: 0.65, ahead: 1.5 }     // on hilly yards: a lower camera that looks further ahead, so the slope shows against the horizon
 };
 
@@ -1492,7 +1534,7 @@ const SFX = {
   ctx: null,
   on: (() => { try { return localStorage.getItem('lmg_sound') !== 'off'; } catch (e) { return true; } })(),
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && !PAUSE.on) this.ctx.resume().catch(() => {}); return; }   // (iPhones say 'interrupted' after a call or Siri)
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = this.ctx = new AC();
@@ -1709,6 +1751,8 @@ const SFX = {
 };
 window.addEventListener('keydown', () => SFX.init());
 window.addEventListener('pointerdown', () => SFX.init());
+// iPhones only let sound start again when the finger goes UP
+window.addEventListener('touchend', () => { if (SFX.ctx) SFX.init(); }, { passive: true });
 document.addEventListener('visibilitychange', () => {
   if (!SFX.ctx) return;
   if (document.hidden) SFX.ctx.suspend(); else if (!PAUSE.on) SFX.ctx.resume();
@@ -1753,7 +1797,7 @@ function swingBlocks(x, y, rot) {
   return swings.some(p => circleHitsRect(ox, oy, 4, { x: p.x + 4, y: p.y + 4, w: p.w - 8, h: p.h - 8 }));
 }
 function collides(x, y, rot, noKid) {
-  const R = MOWER.bodyRadius;
+  const R = MOWER.bodyRadius - (G.squeeze || 0);
   if (x - R < 0 || x + R > YARD_W || y - R < 0 || y + R > YARD_H) return true;
   for (const p of pets) if (Math.hypot(x - p.x, y - p.y) < R + p.R) return true;    // don't run over the dog!
   return obstacleHit(x, y, R) || swingBlocks(x, y, rot) || (!noKid && kidHit(x, y, rot));
@@ -4151,8 +4195,8 @@ function buildMower(ghost, type = 'walk', parent = scene, look = null, mw = null
     const guard = add(new THREE.CylinderGeometry(7, 7, 0.8, 24, 1, false, Math.PI * 0.5, Math.PI), red, -1, 6.5, 0);   // guard
     const spin = add(new THREE.CylinderGeometry(10, 10, 0.3, 24), ghost ? M() : new THREE.MeshBasicMaterial({ color: 0xe8ffd0, transparent: true, opacity: 0.35, depthWrite: false }), 0, 3, 0);
     g.userData.spinner = spin;
-    barC([0, 5, 0], [-24, 44, 3], 1.1, metal, mg, sh);                                       // shaft
-    add(new RoundedBoxGeometry(9, 8, 7, 2, 2), red, -27, 46, 3);                             // engine
+    barC([0, 5, 0], [-27, 41, 13.5], 1.1, metal, mg, sh);                                    // shaft, up past the right hip
+    add(new RoundedBoxGeometry(9, 8, 7, 2, 2), red, -30, 43, 14);                            // engine, beside the body
     barC([-15, 38, -7], [-14, 41, 9], 1.2, black, mg, sh);                                   // handle
     pose = { legs: 'walk', hip: [-28, 34], hands: [-14.5, 40, 7], lean: -0.05 };
   } else {
@@ -4435,7 +4479,7 @@ function disposeModel(obj) {
 let mowerMesh = buildMower(false, 'walk', scene, null, mowerById('walk30'));
 let ghostMesh = buildMower(true, 'walk', scene, null, mowerById('walk30'));
 ghostMesh.visible = false;
-const trimMesh = buildMower(false, 'trimmer');
+let trimMesh = buildMower(false, 'trimmer');
 trimMesh.visible = false;
 // a glowing ring on the lawn where you swap between mower and trimmer
 const swapRing = new THREE.Mesh(new THREE.RingGeometry(BIZ.swapZone - 6, BIZ.swapZone, 64),
@@ -4791,7 +4835,7 @@ function spawnPet(force) {
   clearPets();
   if (YARD.pets) {                                     // a yard with several animals: they're always out
     for (const [kind, name] of YARD.pets) addPet(kind, name);
-    if (pets.length) setTimeout(() => pets.length && !G.finished && pop(pets[0].x, pets[0].y, txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
+    if (pets.length) setTimeout(() => pets.length && !G.finished && pop(pets[0].x, pets[0].y, YARD.snow ? txt`Rudolph is out in the snow — go around him!` : txt`The cats are out on the lawn — mow around them!`, '#ffe9a3', 18), 600);
     return;
   }
   const info = YARD.pet;
@@ -4802,7 +4846,7 @@ function spawnPet(force) {
 }
 // the pet walks or runs to a new spot (away from you, if it got startled)
 function petGo(pet, run) {
-  const to = petSpot(pet.R, run ? G.mower : null, run ? 260 : 0);
+  const to = run ? petSpot(pet.R, G.mower, 260) || petSpot(pet.R, G.mower, 150) || petSpot(pet.R, G.mower, 90) : petSpot(pet.R, null, 0);   // (small yards don't have a spot that far away)
   if (!to) return;
   pet.target = to; pet.state = run ? 'run' : 'walk';
 }
@@ -4812,6 +4856,25 @@ function petNotice(pet) {   // a bark or a meow, and off it goes
   if (pet.kind === 'dog') { SFX.bark(); pop(pet.x, pet.y, txt`Woof!`, '#ffffff', 18); }
   else { SFX.meow(); pop(pet.x, pet.y, txt`Meow!`, '#ffffff', 18); }
   petGo(pet, true);
+}
+// room for the animal at (x, y)? Moving away from the mower is always fine, and one that's boxed in between you
+// and a tree or a wall can squeeze through
+function petFits(p, x, y) {
+  const m = G.mower, R = p.R * (p.stuck > 0.6 ? 0.35 : 1), d = Math.hypot(x - m.x, y - m.y);
+  if (d < p.R + MOWER.bodyRadius && d < Math.hypot(p.x - m.x, p.y - m.y)) return false;
+  return !(x < R || y < R || x > YARD_W - R || y > YARD_H - R || obstacleHit(x, y, R));
+}
+// something in the way: take the clearest way round it for half a second (when running: the one that leads away from you)
+function petDodge(p) {
+  const m = G.mower, home = Math.atan2(p.target.y - p.y, p.target.x - p.x), away = Math.atan2(p.y - m.y, p.x - m.x);
+  let best = -1;
+  for (let i = 0; i < 16; i++) {
+    const a = home + i * Math.PI / 8;
+    let far = 0;
+    while (far < 60 && petFits(p, p.x + Math.cos(a) * (far + 6), p.y + Math.sin(a) * (far + 6))) far += 6;
+    const score = far + 14 * (1 + Math.cos(a - (p.state === 'run' ? away : home))) + Math.random() * 6;
+    if (far && score > best) { best = score; p.dodge = a; p.dodgeT = 0.25 + far / 120; }
+  }
 }
 function updatePet(dt) { for (const p of pets) updateOnePet(p, dt); }
 function updateOnePet(p, dt) {
@@ -4835,15 +4898,21 @@ function updateOnePet(p, dt) {
     const speed = p.state === 'run' ? 120 : 35;
     if (dist < 6) { p.state = 'rest'; p.timer = 7 + Math.random() * 12; }
     else {
-      const want = Math.atan2(dy, dx);
-      p.rot += wrapAngle(want - p.rot) * Math.min(1, dt * 6);
-      const nx = p.x + Math.cos(p.rot) * speed * dt, ny = p.y + Math.sin(p.rot) * speed * dt;
-      const hitMower = Math.hypot(nx - m.x, ny - m.y) < p.R + MOWER.bodyRadius;
+      p.dodgeT = (p.dodgeT || 0) - dt;
+      const off = wrapAngle((p.dodgeT > 0 ? p.dodge : Math.atan2(dy, dx)) - p.rot);
+      p.rot += off * Math.min(1, dt * (p.state === 'run' ? 12 : 6));
       // (obstacleHit counts the other animals too, so step aside from ourselves first)
       const self = pets.indexOf(p); pets.splice(self, 1);
-      const blocked = obstacleHit(nx, ny, p.R); pets.splice(self, 0, p);
-      if (blocked || nx < p.R || ny < p.R || nx > YARD_W - p.R || ny > YARD_H - p.R || hitMower) petGo(p, p.state === 'run');
-      else { p.x = nx; p.y = ny; moving = true; p.walk += speed * dt; }
+      const nx = p.x + Math.cos(p.rot) * speed * dt, ny = p.y + Math.sin(p.rot) * speed * dt;
+      if (petFits(p, nx, ny)) {
+        if (Math.abs(off) < 1.2) { p.x = nx; p.y = ny; moving = true; p.walk += speed * dt; }   // (a sharp turn: on the spot)
+        p.stuck = Math.max(0, (p.stuck || 0) - dt * 0.5);
+      } else {
+        p.stuck = (p.stuck || 0) + dt;
+        if (p.dodgeT <= 0) petDodge(p);
+        if (p.stuck > 3) { p.stuck = 1; petGo(p, p.state === 'run'); }                          // no luck: somewhere else then
+      }
+      pets.splice(self, 0, p);
     }
   }
   // animation: legs walk, tail wags (dog) or swishes (cat), lying down when resting
@@ -5588,6 +5657,7 @@ function styleMower(mw, model = mowerMesh) {
 }
 
 function newRun() {
+  if (G.finished) letGo();   // a thumb still on GO from the last job doesn't drive the next one
   if (typeof TITLE !== 'undefined' && !TITLE.on) setTimeout(() => { if (!TITLE.on && !G.inHub) uprightTip(); }, 1500);
   if (LEAVES.mesh || AUTUMN > 0) buildFallenLeaves();     // a fresh go: the fallen leaves are back
   $('finishBtn').classList.remove('ready');
@@ -5673,7 +5743,7 @@ const CREW = {
   from: 2,         // the summer it's there from the start
   week1: 4,        // ...but in the first summer it already starts in this week
   speed: 50,       // how fast the helper walks (units a second)
-  reach: 11,       // how far their trimmer cuts
+  reach: 12,       // how far their trimmer cuts
   share: 0.2       // on "pay per job", a helper who comes along gets 20% of that job (on a daily wage: nothing extra)
 };
 let crewMesh = null;
@@ -5693,7 +5763,7 @@ function crewStart() {
   }
   const s = YARD.start, sx = s.x - Math.sin(s.angle) * 26, sy = s.y + Math.cos(s.angle) * 26;   // standing beside you
   G.crew = { x: sx, y: sy, rot: s.angle, path: null, walk: null, cut: 0, tidy: 0, mode: 'edges', done: false };
-  crewMesh = buildMower(false, 'trimmer', scene);
+  crewMesh = buildMower(false, 'trimmer', scene, HELPERS.find(h => h.id === RUN.crew));   // (their own hair, shirt and cap)
   placeModel(crewMesh, sx, sy, s.angle);
 }
 // Finding the way: the yard as a grid of 8-unit squares; a square is "walkable" if the helper (body about 6 wide)
@@ -6379,6 +6449,7 @@ function tiltProblem(msg) {
 }
 clickBtn('levelBtn', () => { lockSideways(); levelSoon(txt`Level set`); });
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
+if (isPhone) document.querySelector('#pullBtn small').textContent = txt`tap fast`;
 // phones held upright get the "turn it sideways" note; tablets (wider than 700px) can be played either way
 const UPRIGHT_PHONE = '(orientation: portrait) and (pointer: coarse) and (max-width: 700px)';
 // ---- full screen: no browser bars around the game ----
@@ -6454,7 +6525,7 @@ function setMode(mode) {
   if (isTouch) lockSideways();
   else if (!tilt.on) startTilt();
   const hint = { auto: txt`Nudge forward to go · back to stop`, tilt: txt`Tilt away from you to go!`, touch: txt`Hold GO · drag the pad to steer` }[mode];
-  setTimeout(() => { if (!G.finished) pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20); }, 400);
+  setTimeout(() => { if (!G.finished && $('intro').classList.contains('hidden')) pop(G.mower.x, G.mower.y, hint, '#fff3a0', 20); }, 400);
 }
 clickBtn('ctrlBtn', () => setMode(ctrl.mode === 'auto' ? 'tilt' : ctrl.mode === 'tilt' ? 'touch' : 'auto'));
 
@@ -6699,15 +6770,18 @@ function frame(now) {
 //  switch apps, get a call, lock the phone, or hold the phone upright.
 // =====================================================================
 const PAUSE = { on: false, drawn: 0 };
+// let go of every key, button and pad
+function letGo() {
+  keys.clear(); pointer.active = false; ctrl.sm = { turn: 0, drive: 0 };
+  touch.id = null; touch.steer = 0; touch.gas = touch.rev = false;
+  for (const id of ['gasBtn', 'revBtn']) $(id).classList.remove('on');
+  $('knob').style.transform = '';
+}
 function pauseGame() {
   if (PAUSE.on || !G.started || G.finished || G.inHub) return;
   saveRun();                                    // pausing (or the phone sending the game to the background) saves your yard
   PAUSE.on = true; PAUSE.drawn = 0;
-  // let go of everything, so the mower doesn't drive off by itself when you come back
-  keys.clear(); pointer.active = false;
-  touch.id = null; touch.steer = 0; touch.gas = touch.rev = false;
-  for (const id of ['gasBtn', 'revBtn']) $(id).classList.remove('on');
-  $('knob').style.transform = '';
+  letGo();   // so the mower doesn't drive off by itself when you come back
   if (SFX.ctx) SFX.ctx.suspend();
   document.body.classList.add('paused');
   const locked = RUN.paid && !RUN.watch;   // paid jobs: no do-overs, no leaving halfway
@@ -6741,12 +6815,14 @@ window.addEventListener('pagehide', pauseGame);
 // upright phones: a wider camera, and once per visit (when a yard starts) a small tip that sideways is roomier
 const UPRIGHT = { mq: window.matchMedia(UPRIGHT_PHONE), told: false };
 function uprightTip() {
-  if (UPRIGHT.told || !UPRIGHT.mq.matches) return;
+  if (UPRIGHT.told || !UPRIGHT.mq.matches || TITLE.on || G.inHub || G.finished) return;
+  if (!$('intro').classList.contains('hidden') || PAUSE.on || $('notes').children.length) { setTimeout(uprightTip, 1500); return; }   // (not on top of a card or a note)
   UPRIGHT.told = true; track('played-upright');
   const m = $('rotateMsg'); m.classList.add('show');
   setTimeout(() => m.classList.remove('show'), 4500);
 }
 
+const SQUEEZE = { near: 14, after: 1, slack: 4 };
 function update(dt) {
   if (G.finished || G.inHub) return;
   if (RUN.watch) return watchUpdate(dt);
@@ -6868,6 +6944,11 @@ function update(dt) {
     m.x = nx; m.y = ny;
   }
   const moved = Math.hypot(m.x - prevX, m.y - prevY);
+  // Some gaps (between a tree and the fence, say) are exactly as wide as a mower: you could slide in and never line up
+  // well enough to get out again. Pushing for a second without getting anywhere makes the mower a tiny bit slimmer until it's free.
+  if (G.squeeze) { const q = G.squeeze; G.squeeze = 0; if (collides(m.x, m.y, m.rot, true)) G.squeeze = q; }
+  if (!G.anchor || drive === 0 || Math.hypot(m.x - G.anchor.x, m.y - G.anchor.y) > SQUEEZE.near) G.anchor = { x: m.x, y: m.y, t: 0 };
+  else if ((G.anchor.t += dt) > SQUEEZE.after) G.squeeze = SQUEEZE.slack;
 
   let newlyCut = 0;
   if (G.started && !G.stalled) {
@@ -7326,8 +7407,8 @@ function updateCamera(dt, snap) {
     camYaw = snap ? targetYaw : camYaw + wrapAngle(targetYaw - camYaw) * (1 - Math.exp(-dt * cfg.lag));
     const fx = Math.cos(camYaw), fz = Math.sin(camYaw), rx = -fz, rz = fx;
     const z = G.trimming ? 0.8 : activeMower().cam;   // bigger machines: the camera sits a bit further back
-    const gh = hAt(m.x, m.y), hl = HG.on ? CAMERA.hills : { height: 1, ahead: 1 };
-    const px = m.x - fx * cfg.dist * z + rx * cfg.side, pz = m.y - fz * cfg.dist * z + rz * cfg.side;
+    const gh = hAt(m.x, m.y), hl = HG.on ? CAMERA[UPRIGHT.mq.matches ? 'hillsUp' : 'hills'] : { height: 1, ahead: 1 }, back = cfg.dist * z * (hl.back || 1);
+    const px = m.x - fx * back + rx * cfg.side, pz = m.y - fz * back + rz * cfg.side;
     const lx = m.x + fx * cfg.ahead * z * hl.ahead, lz = m.y + fz * cfg.ahead * z * hl.ahead;
     // on hills the camera looks at the ground ahead of you, so it tips up when you drive uphill and down when you go downhill
     pos = new THREE.Vector3(px, cfg.height * z * hl.height + Math.max(gh, hAt(px, pz)), pz);
@@ -7404,6 +7485,13 @@ function updateFading(dt) {
 //  HUD, FLOATING TEXT, INTRO AND RESULTS
 // =====================================================================
 const $ = (id) => document.getElementById(id);
+// the style sheet needs to know when these two are on screen (:has() would do it, but iPhones before iOS 15.4 don't know it)
+for (const [id, cls] of [['results', 'resultsopen'], ['toolBtn', 'hastool']]) {
+  const el = $(id), sync = () => document.body.classList.toggle(cls, !el.classList.contains('hidden'));
+  new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['class'] }); sync();
+}
+// iPhones ignore "no zooming": two fingers on a card would leave the whole game zoomed in
+document.addEventListener('gesturestart', (e) => e.preventDefault());
 function updateHud() {
   const f = G.cutCount / grassTotal, pct = Math.floor(f * 100);
   $('cutFill').style.width = (f * 100) + '%';
@@ -7413,7 +7501,7 @@ function updateHud() {
   fuel.style.width = (ff * 100) + '%';
   fuel.style.background = ff > 0.5 ? '#8fd16a' : ff > 0.2 ? '#f2c94c' : '#ff5c4a';
   fuel.classList.toggle('low', ff <= 0.2);
-  $('timerTxt').textContent = RUN.testDrive ? `${Math.max(0, TEST_SECS - G.elapsed).toFixed(1)}s` : `${G.elapsed.toFixed(1)}s`;
+  $('timerTxt').textContent = RUN.testDrive ? dec(`${Math.max(0, TEST_SECS - G.elapsed).toFixed(1)}s`) : dec(`${G.elapsed.toFixed(1)}s`);
   $('medalNext').style.display = RUN.testDrive ? 'none' : '';   // (a test drive counts down instead)
   const t = G.elapsed;
   const next = t <= medalT.gold ? 'gold' : t <= medalT.silver ? 'silver' : 'bronze';   // (finishing always earns bronze)
@@ -7442,7 +7530,13 @@ function updateHud() {
 // Short shouts ("Bonk!", "+12") float up from the mower. Anything four words or longer goes on a
 // paper slip at the top instead, and stays up long enough to read (longer for longer messages).
 const NOTE_COL = { '#ffab7a': '#c0634a', '#ff8a6b': '#b3261e', '#fff3a0': '#d9a400', '#ffe9a3': '#d9a400', '#c6f0a8': '#4f8f3a', '#9be37a': '#4f8f3a' };
-function note(text, color) {
+function note(text, color, yard = YARD) {
+  if (yard !== YARD) return;                                     // (it waited, and you're on another job by now)
+  if (!$('intro').classList.contains('hidden') || PAUSE.on) {    // a card is up: wait until it's gone, instead of lying on top of it
+    clearTimeout(note.wait?.[text]);
+    (note.wait ||= {})[text] = setTimeout(() => note(text, color, yard), 300);
+    return;
+  }
   const box = $('notes');
   for (const el of box.children) if (el.textContent === text && !el.classList.contains('out')) { clearTimeout(el.t); el.t = setTimeout(() => noteOut(el), el.ms); return; }
   while (box.children.length >= 2) box.firstChild.remove();       // two at a time is plenty
@@ -7456,7 +7550,7 @@ function note(text, color) {
 }
 function noteOut(el) { el.classList.add('out'); setTimeout(() => el.remove(), 400); }
 // money as people write it: 12 for twelve dollars, 3.40 with cents
-function dollars(v) { return v.toFixed(2).replace('.00', ''); }
+function dollars(v) { return dec(v.toFixed(2).replace('.00', '')); }
 
 function pop(x, y, text, color = '#ffffff', size = 19) {
   if (String(text).trim().split(/\s+/).length >= 4) return note(text, color);
@@ -7497,7 +7591,7 @@ function showIntro() {
       ${['gold', 'silver', 'bronze'].map(k => `<span class="m ${k}"><span class="medal ${k}"></span>${k === 'bronze' ? txt`finish` : medalT[k] + 's'}</span>`).join('')}
     </div>`}
     ${RUN.lesson && G.ghostData ? txt`<p style="color:#2f6fae">The see-through mower is your first lesson. Follow the same route so ${HELPERS.find(v => v.id === RUN.lesson).name} learns it well.</p>` : ''}
-    ${isPhone
+    ${!RUN.paid ? txt`<p>Long, straight stripes are quickest · chain them for a combo · don't overlap</p>` : isPhone
       ? txt`<p>Straight stripes earn tips · chain them for a combo · don't overlap · watch your gas </p>`
       : txt`<p>Long, straight stripes on uncut grass earn tips.<br>Do them in a row for a combo!<br>
          Don't drive over cut grass too long, and watch your gas </p>`}
@@ -7670,7 +7764,7 @@ function finish(reason) {
       : YARD.pay ? txt`Practice — a paid job would have earned ${money(total)}` : '',
     ...bizLines,
     ghostLine, comment, mowerHint(medal),
-    isBest ? txt`★ New personal best!` : (bestDone ? txt`Your best: ${best.time.toFixed(1)}s` : '')
+    isBest ? (done && txt`★ New personal best!`) : (bestDone ? txt`Your best: ${best.time.toFixed(1)}s` : '')
   ].filter(Boolean);
   const title = reason === 'gas' && medal === 'none' ? txt`Out of gas!` :
                 medal === 'none' ? (done ? txt`Too slow for a medal` : txt`Not finished`) : txt`${MEDAL_NAME[medal]} medal!`;
@@ -7678,7 +7772,7 @@ function finish(reason) {
   const scoreBox = `<div class="lawnScore"><span class="grade g${LS.grade}">${LS.grade}</span>
       <div><div class="big">${txt`Lawn score <b>${LS.score}</b>/100`}${LS.perfect ? `<span class="perfect">${txt`Perfect lawn`}</span>` : ''}</div>
       <div class="small">${txt`Cut ${LS.parts.cut}/60 · Straight lines ${LS.parts.lines}/20 · Little overlap ${LS.parts.overlap}/10 · Speed ${LS.parts.speed}/10`}</div>
-      <div class="small">${newBestScore ? txt`★ Your best score on this yard!` : txt`Your best score here: ${bestScore}`}</div></div></div>`;
+      <div class="small">${newBestScore ? (done ? txt`★ Your best score on this yard!` : '') : txt`Your best score here: ${bestScore}`}</div></div></div>`;
   const goal = RUN.paid && !RUN.lesson && !RUN.daily ? nextGoal() : null;
   if (first) {
     // the first results card: the medal, the money and the next lawn. The numbers start from the second yard.
@@ -7800,7 +7894,7 @@ function buyThing(id) {
     const m = MOWERS.find(v => v.id === id);
     if (!m || m.hidden || c.money < m.price || c.owned.includes(id)) return false;
     c.money -= m.price; c.owned.push(m.id); c.mower = m.id; c.wearOf[m.id] = 0;
-    c.tank = Math.min(c.tank, m.tank);
+    fitTank();
   }
   saveCareer(); SFX.medal('gold'); track('bought-' + id);
   return true;
@@ -7854,7 +7948,11 @@ function loadCareer() {
       c.v = 2;
       (c.notes = c.notes || []).push(txt`<b>New mowers in the shop!</b> Dad found his old 30" mower for you, and the mowers you had bought were sold back for what you paid.`);
     }
-    if (c && c.v === 2) return c;
+    if (c && c.v === 2) {
+      const fresh = newCareer();
+      for (const k of ['money', 'day', 'rep', 'gasCan', 'tank']) if (!Number.isFinite(c[k]) && Number.isFinite(fresh[k])) c[k] = fresh[k];   // (a damaged number would spoil every sum after it)
+      return c;
+    }
   } catch (e) {}
   return null;
 }
@@ -7948,9 +8046,13 @@ function helperWaiting(hd) {
   if (career.rep < hd.stars || (hd.summer || 1) > (career.summer || 1)) return false;
   return !hd.after || hd.after.helpers.every(id => yardsKnown(id) >= hd.after.yards);
 }
-const canSize = () => Math.max(BIZ.canSize, Math.round(currentMower().tank * 2.5));
+const canSize = () => Math.max(BIZ.canSize, ...career.owned.map(id => Math.round(mowerById(id).tank * 2.5)));   // the biggest can you own (going back to a small mower doesn't shrink it)
+function fitTank() {                                           // another mower with a smaller tank: the gas that doesn't fit goes back in the can
+  const over = career.tank - currentMower().tank;
+  if (over > 0) { career.tank -= over; career.gasCan = Math.max(career.gasCan, Math.min(canSize(), career.gasCan + over)); }
+}
 function getWear() { return career.wearOf[career.mower] || 0; }
-const grassDays = (y) => career.day - career.lastMowed[y.id];
+const grassDays = (y) => career.day - (career.lastMowed[y.id] ?? career.day - BIZ.readyDays);   // (never mowed yet: just ready)
 const payFactor = (days) => days <= BIZ.overdueDays ? 1 : Math.max(BIZ.minPayFactor, 1 - (days - BIZ.overdueDays) * BIZ.overduePenalty);
 const jobPay = (y) => y.pay * payFactor(grassDays(y));
 // the mower's tank is filled from your gas can: whenever the clipboard opens, and again before a paid job
@@ -8051,7 +8153,7 @@ function testDriveCard(cut) {
     <p><b>${mw.name}</b></p>
     <p>${txt`You cut ${pct(cut)} of the test lawn in ${TEST_SECS} seconds.`}${before && cut <= before ? ' ' + txt`(Your best with it: ${pct(before)}.)` : ''}</p>
     <p>${cmp}</p>
-    <p class="small">${GOOD_FOR[mw.id] || mw.like} ${HILL_NOTE[mw.type] || ''}</p>
+    <p class="small">${GOOD_FOR[mw.id] || mw.like[0].toUpperCase() + mw.like.slice(1) + '.'} ${HILL_NOTE[mw.type] || ''}</p>
     <p class="small">${owned ? txt`You already own this one.` : txt`Price $${mw.price} · you have $${dollars(career.money)}`}</p>
     <div class="btns">
       ${owned || !afford ? '' : `<button id="tdBuy">${txt`Buy · $${mw.price}`}</button>`}
@@ -8069,7 +8171,7 @@ function testDriveCard(cut) {
     const c = career;
     if (c.money < mw.price || c.owned.includes(mw.id)) return;
     c.money -= mw.price; c.owned.push(mw.id); c.mower = mw.id; c.wearOf[mw.id] = 0;
-    c.tank = Math.min(c.tank, mw.tank);
+    fitTank();
     saveCareer(); SFX.medal('gold'); track('bought-after-test-' + mw.id);
     endTestDrive();
   });
@@ -8419,7 +8521,7 @@ function rollDay() {
   for (const hd of hired()) {
     const h = career.helpers[hd.id];
     h.today = 0;
-    if (h.plan === 'wage') { career.money -= HELP.wage; h.cost += HELP.wage; }
+    if (h.plan === 'wage') { const w = Math.min(HELP.wage, Math.max(0, career.money)); career.money -= w; h.cost += w; }   // (never into debt)
   }
   career.day++;
   career.slot = 0;
@@ -8599,7 +8701,7 @@ function showHub() {
   const wear = getWear();
   const cond = wear < 25 ? txt`<span class="good">Runs well</span>` : wear < 50 ? txt`A bit worn` : txt`<span class="warn">Needs a tune-up — it may stall!</span>`;
   const meter = (f) => `<span class="meter"><i style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></i></span>`;
-  const can = canSize(), fillL = can - c.gasCan, fillCost = Math.min(fillL * BIZ.gasPrice, c.money);
+  const can = canSize(), fillL = Math.max(0, can - c.gasCan), fillCost = Math.max(0, Math.min(fillL * BIZ.gasPrice, c.money));
   const bladeRow = c.owned.includes('walk30') && !(c.upg && c.upg.blade)
     ? `<div class="row"><div class="info"><div class="name">${txt`Sharp new blade`}</div><div class="sub2">${txt`For Dad's mower: it cuts cleaner, so you walk faster`}</div></div>
       <button data-goalbuy="blade" ${c.money >= BIZ.bladePrice ? '' : 'disabled'}>${txt`Buy · $${BIZ.bladePrice}`}</button></div>` : '';
@@ -8724,12 +8826,12 @@ function showHub() {
   on('[data-buy]', b => {
     const m = MOWERS.find(v => v.id === b.dataset.buy);
     c.money -= m.price; c.owned.push(m.id); c.mower = m.id; c.wearOf[m.id] = 0;
-    c.tank = Math.min(c.tank, m.tank);
+    fitTank();
     SFX.medal('gold'); showHub();
   });
   on('[data-goalbuy]', b => { if (buyThing(b.dataset.goalbuy)) showHub(); });
   on('[data-test]', b => startTestDrive(b.dataset.test));
-  on('[data-use]', b => { c.mower = b.dataset.use; c.tank = Math.min(c.tank, currentMower().tank); showHub(); });
+  on('[data-use]', b => { c.mower = b.dataset.use; fitTank(); showHub(); });
   // secret: tap the title 5 times to show or hide the practice tools
   $('hubTitle').addEventListener('click', () => {
     const now = performance.now();
@@ -9020,6 +9122,7 @@ function setPlayer(girl) {
   PLAYER.girl = girl;
   mowerPics = null;                                   // (the clipboard's mower photos show the worker too)
   mowerMesh.userData.mowerId = null; setMowerModel(currentMower());
+  disposeModel(trimMesh); trimMesh = buildMower(false, 'trimmer'); trimMesh.visible = false;   // (and the same person holds the trimmer)
 }
 // a brand-new player lands straight in Grandpa's yard: no menu, no questions
 function firstStraightIn() {
@@ -9139,7 +9242,9 @@ function edDefault() {
     house: { x: 208, y: 24, size: 'M', storeys: 1, wall: 0xf3e6c9, roof: '#8a3b32', garages: 1, side: 'L', porch: false, columns: false, chimney: true },
     items: [{ k: 'tree', x: 112, y: 288, r: 24 }, { k: 'tree', x: 544, y: 128, r: 28 }, { k: 'bed', x: 32, y: 32, w: 112, h: 40 }] };
 }
-function edLoad() { try { ED.slots = JSON.parse(localStorage.getItem(ED.KEY)) || []; } catch (e) { ED.slots = []; } }
+function edLoad() {
+  try { ED.slots = (JSON.parse(localStorage.getItem(ED.KEY)) || []).map(s => ({ ...s, id: String(s.id).replace(/\W/g, ''), design: edClean(s.design) })).filter(s => s.design); } catch (e) { ED.slots = []; }
+}
 function edSave() { try { localStorage.setItem(ED.KEY, JSON.stringify(ED.slots)); } catch (e) {} }
 const edBest = (id) => { try { return JSON.parse(localStorage.getItem('lmg3d_best_my_' + id)); } catch (e) { return null; } };
 
@@ -9179,6 +9284,12 @@ function edCheck(d) {
 }
 
 // ---- turn a design into a yard the game can load (the same kind of thing as the customers' yards) ----
+// the car in the driveway, if there's one and it leaves room for you to start behind it (a house far forward has a short driveway)
+function edCar(d, g) {
+  if (d.car === 'none') return null;
+  const w = d.car === 'pickup' ? 58 : 62, h = d.car === 'pickup' ? 136 : 146, y = g.drive.y + 10;
+  return y + h > g.L.h - 33 - 52 ? null : { x: g.drive.x + (g.drive.w - w) / 2, y, w, h };
+}
 function edToYard(d, id) {
   const g = edGeom(d), h = d.house, S = g.S, L = g.L, two = h.storeys === 2;
   const look = { wall: h.wall, roof: h.roof, garages: g.garages, door: g.door, storeys: two ? 2 : 1, doorColor: 0x2f5d8a };
@@ -9203,9 +9314,9 @@ function edToYard(d, id) {
     if (it.k === 'shed') Object.assign(p, { wall: 0xb9603f, roof: '#5a4636' });
     return p;
   });
-  if (d.car !== 'none') {
-    const cw = d.car === 'pickup' ? 58 : 62, ch = d.car === 'pickup' ? 136 : 146;
-    props.push({ kind: d.car, x: g.drive.x + (g.drive.w - cw) / 2, y: g.drive.y + 10, w: cw, h: ch, color: d.car === 'pickup' ? 0x7a1f1f : 0x1c2f45 });
+  const car = edCar(d, g);
+  if (car) {
+    props.push({ kind: d.car, ...car, color: d.car === 'pickup' ? 0x7a1f1f : 0x1c2f45 });
   }
   return { id: 'my_' + id, custom: true, slotId: id, name: d.name, pay: 0, stars: 0, w: L.w, h: L.h, ref: L.ref,
     story: txt`${d.name} — a yard you designed. Mow it as fast as you can, then share it and see if your friends can beat your time.`,
@@ -9380,7 +9491,7 @@ function dailyShare(n) {
   track('daily-share');
   const link = shareBase() + '#daily=' + n;
   const text = txt`Grass Routes · Daily Yard #${n}` + '\n' + b.grid + '\n' +
-    txt`Lawn score ${b.score}/100 (${b.grade})${b.perfect ? ' · ' + txt`Perfect lawn` : ''} · ${(b.cut * 100).toFixed(1)}% · ${b.time.toFixed(1)}s` + '\n' + link;
+    txt`Lawn score ${b.score}/100 (${b.grade})${b.perfect ? ' · ' + txt`Perfect lawn` : ''} · ${dec((b.cut * 100).toFixed(1))}% · ${dec(b.time.toFixed(1))}s` + '\n' + link;
   if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
   const done = () => pop(G.mower.x, G.mower.y, txt`Copied! Paste it into a message.`, '#c6f0a8', 20);
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt('', text)); else prompt('', text);
@@ -9436,9 +9547,9 @@ function boardShow(card, day, result) {
     if (!b) { box.remove(); return; }
     // (the same score and time share a place, like the server counts it)
     const place = b.top.map((r, i) => i); for (let i = 1; i < b.top.length; i++) if (b.top[i].score === b.top[i - 1].score && b.top[i].time === b.top[i - 1].time) place[i] = place[i - 1];
-    const rows = b.top.slice(0, BOARD.show).map((r, i) => `<li class="${r.me ? 'me' : ''}"><span class="r">${place[i] + 1}</span><span class="nm">${boardName(r.name)}</span><span class="sc">${r.score}</span><span class="tm">${r.time.toFixed(1)}s</span></li>`);
+    const rows = b.top.slice(0, BOARD.show).map((r, i) => `<li class="${r.me ? 'me' : ''}"><span class="r">${place[i] + 1}</span><span class="nm">${boardName(r.name)}</span><span class="sc">${r.score}</span><span class="tm">${dec(r.time.toFixed(1))}s</span></li>`);
     if (b.me && b.me.rank > BOARD.show && !me.hide)
-      rows.push(`<li class="gap">…</li><li class="me"><span class="r">${b.me.rank}</span><span class="nm">${boardName(b.me.name)}</span><span class="sc">${b.me.score}</span><span class="tm">${b.me.time.toFixed(1)}s</span></li>`);
+      rows.push(`<li class="gap">…</li><li class="me"><span class="r">${b.me.rank}</span><span class="nm">${boardName(b.me.name)}</span><span class="sc">${b.me.score}</span><span class="tm">${dec(b.me.time.toFixed(1))}s</span></li>`);
     const more = b.top.length > BOARD.show ? ` · <button class="link" data-bd="more">${BOARD.show === BOARD.few ? txt`Top 10` : txt`Fewer`}</button>` : '';
     const who = me.hide
       ? `${txt`You're not on the board.`} <button class="link" data-bd="join">${txt`Join the board`}</button>`
@@ -9481,6 +9592,26 @@ function dailyFromLink() {
 }
 
 // ---- sharing: the whole design fits in a short code, so a link is all it takes (no server needed) ----
+// A design can come from a stranger's link, and its name and time end up on the page: rebuild it from known parts only,
+// so a made-up link can't put anything else in the game (or crash it).
+const edCleanName = (n) => String(n ?? '').replace(/[<>&"`]/g, '').trim().slice(0, 28);
+const edHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // (Object.hasOwn is missing before iOS 15.4)
+function edClean(d) {
+  if (!d || d.v !== 1 || !d.house || typeof d.house !== 'object' || !Array.isArray(d.items) || !edHas(ED.LOTS, d.lot)) return null;
+  const h = d.house, L = ED.LOTS[d.lot], one = (v, list) => list.includes(v) ? v : list[0];
+  const num = (v, lo, hi, or) => typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : or;
+  const out = { v: 1, name: edCleanName(d.name) || txt`My yard`, lot: d.lot, fence: one(d.fence, ['wood', 'picket', 'chain', 'iron']), car: one(d.car, ['none', 'pickup', 'sedan']), roses: !!d.roses,
+    house: { x: num(h.x, 0, L.w, 208), y: num(h.y, 0, L.h, 24), size: one(h.size, ['M', 'S', 'L']), storeys: one(h.storeys, [1, 2]), wall: one(h.wall, ED.WALLS), roof: one(h.roof, ED.ROOFS),
+      garages: one(h.garages, [1, 2, 3]), side: one(h.side, ['L', 'R']), porch: !!h.porch, columns: !!h.columns, chimney: !!h.chimney },
+    items: d.items.filter(it => it && edHas(ED.ITEMS, it.k)).slice(0, 60).map(it => {
+      const I = ED.ITEMS[it.k], o = { k: it.k, x: num(it.x, 0, L.w, 0), y: num(it.y, 0, L.h, 0) };
+      if (it.k === 'tree') o.r = num(it.r, 14, 40, I.r); else { o.w = num(it.w, 20, 320, I.w); o.h = num(it.h, 20, 320, I.h); }
+      return o;
+    }) };
+  if (typeof h.gx === 'number' && isFinite(h.gx)) out.house.gx = h.gx;
+  if (num(d.best, 1, 36000, 0)) out.best = +d.best.toFixed(1);
+  return out;
+}
 function edEncode(d, best) {
   const j = JSON.stringify({ ...d, best: best || undefined });
   return btoa(unescape(encodeURIComponent(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -9489,9 +9620,7 @@ function edDecode(code) {
   try {
     const s = code.trim().replace(/^.*#yard=/, '').replace(/-/g, '+').replace(/_/g, '/');
     const d = JSON.parse(decodeURIComponent(escape(atob(s + '==='.slice((s.length + 3) % 4)))));
-    if (!d || d.v !== 1 || !ED.LOTS[d.lot] || !d.house || !Array.isArray(d.items)) return null;
-    d.items = d.items.filter(it => ED.ITEMS[it.k]).slice(0, 60);
-    return d;
+    return edClean(d);
   } catch (e) { return null; }
 }
 function edLink(s) {
@@ -9677,7 +9806,8 @@ function edDraw() {
   x.fillStyle = edHex(d.house.wall); x.fillRect(H.x, H.y + H.h - 8, H.w, 8);
   x.fillStyle = '#ffffff'; for (const [gx, gw] of g.garages) x.fillRect(H.x + gx - gw / 2, H.y + H.h - 6, gw, 6);
   x.fillStyle = '#2f5d8a'; x.fillRect(H.x + g.door - 10, H.y + H.h - 6, 20, 6);
-  if (d.car !== 'none') { x.fillStyle = d.car === 'pickup' ? '#7a1f1f' : '#1c2f45'; x.fillRect(g.drive.x + (g.drive.w - 58) / 2, g.drive.y + 10, 58, 136); }
+  const car = edCar(d, g);
+  if (car) { x.fillStyle = d.car === 'pickup' ? '#7a1f1f' : '#1c2f45'; x.fillRect(car.x, car.y, car.w, car.h); }
   x.fillStyle = 'rgba(0,0,0,0.55)'; x.font = `${Math.max(12, 14 / ED.scale * 0.9)}px 'Gochi Hand', cursive`; x.textAlign = 'center';
   x.fillText(d.name, H.x + H.w / 2, H.y + H.h / 2 - 6);
   // the things you placed
@@ -9779,7 +9909,7 @@ function edPanel() {
   const opt = (k, v, label, on) => `<button data-ed="${k}|${v}" class="${on ? 'on' : ''}">${label}</button>`;
   const sw = (k, v, col, on) => `<button data-ed="${k}|${v}" class="sw ${on ? 'on' : ''}" style="background:${col}"></button>`;
   let selHtml = '';
-  if (sel === 'house') selHtml = txt`<div class="selbox">House selected — drag it on the plan, or change it in the <b>House</b> tab.</div>`;
+  if (sel === 'house') selHtml = txt`<div class="selbox"><span>House selected — drag it on the plan, or change it in the <b>House</b> tab.</span></div>`;
   else if (sel === 'drive') selHtml = txt`<div class="selbox">Driveway — drag it left or right. The garage moves with it.</div>`;
   else if (sel !== null && d.items[sel]) {
     const it = d.items[sel], name = ED.ITEMS[it.k].label;
@@ -9838,7 +9968,7 @@ function edPanel() {
   const nm = $('edName');
   if (nm) {
     nm.addEventListener('focus', () => nm.select());                      // tap it and just type: the old name goes
-    nm.addEventListener('input', () => { d.name = nm.value.trim() || txt`My yard`; edDraw(); edSave(); });
+    nm.addEventListener('input', () => { d.name = edCleanName(nm.value) || txt`My yard`; edDraw(); edSave(); });
     nm.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') nm.blur(); });   // (typing doesn't drive the mower)
   }
 }
@@ -9868,7 +9998,16 @@ track('lang-' + LANG);
 updateFsBtn();
 // offline play: after the first visit the game opens without internet too (see sw.js)
 if (!PORTAL && 'serviceWorker' in navigator && location.protocol === 'https:') {
-  const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
+  // (the helper only starts after the first visit's files have come in, so hand it copies of those: one visit is enough)
+  const keep = async () => {
+    await navigator.serviceWorker.ready;
+    const c = await caches.open('grass-routes-v1');      // (the same name as CACHE in sw.js)
+    const here = location.origin + location.pathname;
+    const files = [here, new URL('.', here).href, ...performance.getEntriesByType('resource').map(r => r.name)
+      .filter(u => u.startsWith(new URL('.', here).href) && !u.includes('/api/') || u.startsWith('https://cdn.jsdelivr.net/'))];
+    await Promise.all([...new Set(files)].map(async u => { if (!(await c.match(u, { ignoreSearch: true }))) await c.add(u); }).map(p => p.catch(() => {})));
+  };
+  const reg = () => navigator.serviceWorker.register('sw.js').then(keep).catch(() => {});
   if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
 }
 try { if (sessionStorage.getItem('lmg3d_autoplay')) { sessionStorage.removeItem('lmg3d_autoplay'); playFromTitle(); } } catch (e) {}

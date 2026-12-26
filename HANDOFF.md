@@ -62,10 +62,9 @@ more than 5 minutes on average, stop if two test rounds stay under 4. The reason
 - **Camera inside a neighbor's house:** fixed on 23 December 2026, see `DECISIONS.md` (`updateFading`).
 - **Far haze on Low graphics:** fixed on 24 December 2026, see `DECISIONS.md`.
   Snow Way Out moves `fog_fragment` before `tonemapping_fragment` in `THREE.ShaderLib`. That fix is not in this game.
-- **A held touch button may carry over into the next job.** Snow Way Out had this. Here `touch` is cleared when you pause (`pauseGame`), not in `newRun`. Not tested on a phone.
+- **A held touch button no longer carries over into the next job:** fixed on 25 December 2026 (`letGo` in `newRun`).
 - Riders' noses and tails can clip fences (collision is one circle). Left alone on purpose, see `DECISIONS.md`.
-- Upright phone: the steering pad's hint text sticks out of its box, and the start view is mostly house and sky.
-- **Medal times** come from a formula based on a robot, times 1.2 / 1.5 / 1.9 (`MEDALS`), with `medalEase` on some yards. The six yards added on 22 December have not been checked with real players.
+- **Medal times** come from a formula based on a robot, times 1.2 / 1.5 / 1.9 (`MEDALS`), with `medalEase` on some yards. The six yards added on 22 December match the others in a robot test (25 December), but have not been checked with real players.
 - **Lawn score and Daily Yard** are tuned with robots only.
 - Speed on a cheap Android phone has never been measured. Add `#perf` to the address for a meter.
 
@@ -208,3 +207,4 @@ machines, so run a failed yard again before looking for a bug. `maplehill` and `
 - No outside links in portal copies.
 - No Poki exclusive deal for a game that is live elsewhere. App stores come after the web version holds players.
 - John uploads to game sites himself, after playing the build. Claude commits and pushes.
+- **2026-12-26, Spanish (John: Castilian Spanish from the Madrid area, in all games).** The title keeps its English name; in Spanish the small line under it is "Césped a raya" (John chose this, 2026-12-26). In the town, one language choice (`lmg3d_lang`) now counts for every game, Snow Way Out included. The word list for all games is `LANG_ES.md` in the game-kit repo; people keep their English names (Mrs. Peterson), and `dec()` writes 12.5 as 12,5.
