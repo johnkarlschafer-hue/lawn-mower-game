@@ -7550,7 +7550,7 @@ function note(text, color, yard = YARD) {
 }
 function noteOut(el) { el.classList.add('out'); setTimeout(() => el.remove(), 400); }
 // money as people write it: 12 for twelve dollars, 3.40 with cents
-function dollars(v) { return v.toFixed(2).replace('.00', ''); }
+function dollars(v) { return dec(v.toFixed(2).replace('.00', '')); }
 
 function pop(x, y, text, color = '#ffffff', size = 19) {
   if (String(text).trim().split(/\s+/).length >= 4) return note(text, color);
@@ -9547,7 +9547,7 @@ function boardShow(card, day, result) {
     if (!b) { box.remove(); return; }
     // (the same score and time share a place, like the server counts it)
     const place = b.top.map((r, i) => i); for (let i = 1; i < b.top.length; i++) if (b.top[i].score === b.top[i - 1].score && b.top[i].time === b.top[i - 1].time) place[i] = place[i - 1];
-    const rows = b.top.slice(0, BOARD.show).map((r, i) => `<li class="${r.me ? 'me' : ''}"><span class="r">${place[i] + 1}</span><span class="nm">${boardName(r.name)}</span><span class="sc">${r.score}</span><span class="tm">${r.time.toFixed(1)}s</span></li>`);
+    const rows = b.top.slice(0, BOARD.show).map((r, i) => `<li class="${r.me ? 'me' : ''}"><span class="r">${place[i] + 1}</span><span class="nm">${boardName(r.name)}</span><span class="sc">${r.score}</span><span class="tm">${dec(r.time.toFixed(1))}s</span></li>`);
     if (b.me && b.me.rank > BOARD.show && !me.hide)
       rows.push(`<li class="gap">…</li><li class="me"><span class="r">${b.me.rank}</span><span class="nm">${boardName(b.me.name)}</span><span class="sc">${b.me.score}</span><span class="tm">${dec(b.me.time.toFixed(1))}s</span></li>`);
     const more = b.top.length > BOARD.show ? ` · <button class="link" data-bd="more">${BOARD.show === BOARD.few ? txt`Top 10` : txt`Fewer`}</button>` : '';
