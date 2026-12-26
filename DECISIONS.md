@@ -4,6 +4,36 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-25: the bug hunt (John: "keep testing until they're finished")
+
+- **Sound on iPhones:** Safari can report the sound as `interrupted`, not only `suspended`, and then the old check never switched it back on.
+  `SFX.init` now resumes whenever the state isn't `running` (not while paused), and `touchend` counts as a tap too.
+- **Older iPhones:** no `Object.hasOwn` and no `:has()` for anything that matters (both need iOS 15.4). The body classes `resultsopen` and `hastool` do that job.
+  Two fingers or a double tap no longer zoom the page.
+- **No more traps** (`SQUEEZE`): a mower could slide into a gap exactly its own size and never get out. When it hardly moves for a second it gets up to 4 units thinner until it is free.
+- **Gas:** the can is as big as your biggest mower needs (`canSize`), and gas that doesn't fit after switching mowers goes back in the can (`fitTank`).
+  A helper's day wage never takes your money below zero.
+- **Shared yards are rebuilt from known parts** (`edClean`): the name and time from a link end up on the page, so a made-up link could have put code in the game.
+  A new editor item or option must be in `ED` or in `edClean`'s lists, or it is dropped.
+- A driveway car that would block the start is left out (`edCar`).
+- A helper who trims reaches the fence corners now (`CREW.reach` 12, it was 11: they always missed one). At Pine Lake they still can't get between the house and the flower bed; you can.
+- **The yard editor works upright** (the plan on top, the tools below), and touch buttons are at least 32 px.
+- The "Hold GO" hint and the "sideways" tip wait until the job card is gone.
+- A thumb still on GO from the last job no longer drives the next one or starts its clock (`letGo` in `newRun`).
+- **Animals no longer freeze beside the mower** (`petFits`, `petDodge`): a startled cat or dog picked a new spot every frame while it was blocked, so it never turned round,
+  and in small yards no spot counted as far enough. In a test with 150 starts per yard, about a quarter stayed longer than 5 seconds; now almost none do.
+- **Held upright:** on hilly yards the camera stands further back (`CAMERA.hillsUp`), and the steering pad is low and wide, so the boy is always in view.
+- **Notes wait** while the job card or the pause card is up (`note`).
+- Jobs that don't pay don't promise tips, and an unfinished lawn isn't called a personal best.
+- The person with the trimmer is always the right one: you as you chose (`setPlayer` rebuilds `trimMesh`), and a helper beside you in their own clothes (`crewStart`).
+- **Medal times checked, not changed:** compared with the test robot, the six yards added on 22 December are as strict as the older ones.
+  The robot gets lost with the tractor on Whitmore and Henderson, but random driving with it cut 100% of both, so those yards are fine.
+- How the iPhone checks were done: WebKitGTK (Safari's engine on Linux, `webkit2gtk-driver`), not a real iPhone.
+- 26 December, **playing without internet works** (`keep` at the end of index-3d.html, and `sw.js`). It didn't before: Cloudflare sends `index-3d.html` on to
+  `/index-3d`, so the saved copy sat under another address than the one the home-screen icon asks for, and the engine was only saved on a second visit.
+  Now one visit is enough. The name `grass-routes-v1` stands in both files: change both together.
+- 26 December: a damaged save can't put "NaN" in the money, day or gas any more (`loadCareer`; good saves are untouched), and the yard editor keeps clear of a phone's notch.
+
 ### 2026-12-25: a faster start and a real neighborhood (John: "go at it hard")
 
 - **Shaders are kept, not rebuilt** (`warmWalls`): three.js throws a shader away with the last thing that used it, so every new yard built about 20 of them again.
