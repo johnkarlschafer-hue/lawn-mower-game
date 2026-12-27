@@ -19,6 +19,10 @@ Line numbers are for `index-3d.html` as of commit `c0e3079`; search for the name
   site, except the notes and tools listed in `_redirects` and `_config.yml`. Try work in progress on a branch.
 - The Daily Yard board is `functions/api/daily.js` (a Cloudflare Pages Function). It needs the D1 database
   `grass-routes-board` bound to the Pages project as `DB`. The table creates itself.
+- **The play log (27 Dec 2026), for all of John's games:** `functions/api/plays.js` receives it, in the same D1 database as the board (it makes its own tables),
+  and `plays.html` shows it at grass-routes.pages.dev/plays, only with the key from John's link (the repo holds just its fingerprint, `KEY_PRINT`).
+  Here the game's part is the `<playlog>` block in `index-3d.html`: `play-`, `finish-` and `fail-` plus `runName()`. The same code is `kit/playlog.js` in the 2D games
+  and a block in Snow Way Out: change all of them together. `tools/portal_build.py` takes it out of copies for sites that don't allow outside counters. `/plays#demo` shows made-up numbers.
 - Visitor counting is GoatCounter (`grass-routes.goatcounter.com`), only on pages.dev, never in portal copies.
 - The game has not had a full launch anywhere yet. On 23 December CrazyGames declined it for full release. The figures are in the
   Game Studio Hub. In short, people leave after about two and a half minutes. They accept a clearly improved game later.

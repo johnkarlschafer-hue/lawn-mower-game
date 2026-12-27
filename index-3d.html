@@ -6847,7 +6847,7 @@ function update(dt) {
     }
   }
 
-  if ((turn !== 0 || drive !== 0) && !G.started) { G.started = true; trackNew('new-3-mowing'); hideIntro(); SFX.startUp(); if (YARD.snow) pop(G.mower.x, G.mower.y, txt`Ho ho ho!`, '#ffffff', 28); }
+  if ((turn !== 0 || drive !== 0) && !G.started) { G.started = true; PLAYLOG.step('play-' + runName()); trackNew('new-3-mowing'); hideIntro(); SFX.startUp(); if (YARD.snow) pop(G.mower.x, G.mower.y, txt`Ho ho ho!`, '#ffffff', 28); }
   if (G.started) {
     G.elapsed += dt;
     if (RUN.testDrive && G.elapsed >= TEST_SECS) { G.elapsed = TEST_SECS; finish('test'); return; }
@@ -7656,6 +7656,7 @@ function finish(reason) {
   // the medal time is how long the MOWING took — trimming the edges afterwards doesn't count against you
   const cut = G.cutCount / grassTotal, t = G.mowDoneAt ?? G.elapsed, done = cut >= 0.95;
   const trimFrac = G.trimTotal ? G.trimCount / G.trimTotal : 0;
+  PLAYLOG.step((done || RUN.testDrive ? 'finish-' : 'fail-') + runName());
   if (RUN.testDrive) return testDriveCard(G.cutCount / grassTotal);
   if (RUN.daily) track(done ? 'daily-finished' : 'daily-gave-up');
   else if (done) trackOnce('first-yard-finished');
@@ -8600,6 +8601,7 @@ window.addEventListener('keydown', (e) => {
   if (typed === 'cheat') { typed = ''; toggleCheats(); }
 });
 function showHub() {
+  PLAYLOG.step('menu');
   $('notes').innerHTML = '';
   if (G.started && !G.finished && !PAUSE.on) clearRun();   // left a practice lawn halfway: forget it
   if (TITLE.on) { TITLE.on = false; $('title').classList.add('hidden'); document.body.classList.remove('intitle'); }
@@ -8944,6 +8946,7 @@ function resumeRun(sv) {
 const GAME_TITLE = 'Grass Routes', GAME_TAG = txt`a summer of stripes`;
 const TITLE = { on: false, t: 0 };
 function showTitle(page = 'main') {
+  PLAYLOG.step('menu');
   $('notes').innerHTML = '';
   $('editor').classList.add('hidden');
   TITLE.on = true;
@@ -9344,12 +9347,88 @@ const DAILY_START = Date.UTC(2026, 11, 1);
 const DAILY_WIDE = 40;   // see dailyDesign
 // the address in links people share (so it's the same whichever address you played on)
 const SITE = 'https://grass-routes.pages.dev/';
+// ---- the play log: how far players get and where they stop (27 Dec 2026) ----
+// The same code as kit/playlog.js in the 2D games: change both. The place it sends to is functions/api/plays.js in the
+// Grass Routes repo. Nothing about who is playing is sent or kept. tools/portal_build.py takes everything between the two
+// marks out of the copies for game sites that don't allow outside counters.
+// <playlog>
+const makePlayLog = (() => {
+  const HOME = 'https://grass-routes.pages.dev/api/plays';
+  const OK_SITES = ['', 'itch', 'town'];
+  const OK_HOSTS = [/^[a-z0-9-]+\.pages\.dev$/, /^[a-z0-9-]+\.johnkarlschafer\.workers\.dev$/, /\.itch\.zone$/];
+  const MAX_STEPS = 80, IDLE = 60;          // a minute without touching anything is not playing
+
+  return function makePlayLog({ game, version = '', site = '', prefix = game + '_', lang = '', fresh = null }) {
+    const test = window.__PLAYLOG_TEST || '';             // the tests send to their own server
+    const host = location.hostname, off = { step() {}, stop() {}, on: false };
+    const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    if (/[#&]nocount\b/.test(location.hash)) write('playlog_off', '1');
+    else if (/[#&]count\b/.test(location.hash)) write('playlog_off', '');
+    if (!test && (read('playlog_off') || !OK_SITES.includes(site) || !OK_HOSTS.some(h => h.test(host)))) return off;
+
+    // first visit, or how many days after it; -1 = played before this log existed
+    const now = new Date(), today = Math.floor((now.getTime() - now.getTimezoneOffset() * 6e4) / 864e5), key = prefix + 'firstday';
+    let first = read(key), days = 0, seen = 1;
+    if (first === null) {
+      let old = fresh === false;              // (a game that knows it better says so itself)
+      if (fresh === null) try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(prefix)) old = true; } catch (e) {}
+      write(key, first = old ? 'old' : String(today));
+      seen = old ? 1 : 0;
+    }
+    days = first === 'old' ? -1 : Math.max(0, today - (+first || today));
+
+    let framed = ''; try { if (!site && window.top !== window.self && /\bitch\.(io|zone)/.test(document.referrer)) framed = 'itch'; } catch (e) {}
+    const id = Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    const steps = [];
+    let secs = 0, quiet = 0, held = false, sentSecs = -1, sentSteps = -1, timer = 0, dead = false;
+
+    function send() {
+      clearTimeout(timer); timer = 0;
+      if (dead || (secs === sentSecs && steps.length === sentSteps)) return;
+      sentSecs = secs; sentSteps = steps.length;
+      const body = JSON.stringify({ g: game, s: site || framed || 'own', v: String(version), id, l: lang || (navigator.language || '').slice(0, 2),
+        d: matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer', n: seen, day: days, t: secs, steps });
+      // plain text and no cookies, so the browser sends it without asking first; the game never waits for it
+      try { fetch(test || HOME, { method: 'POST', body, keepalive: true, credentials: 'omit', mode: 'no-cors', headers: { 'content-type': 'text/plain' } }).catch(() => {}); } catch (e) {}
+    }
+    const soon = () => { if (!timer) timer = setTimeout(send, 2000); };
+    function step(name) {
+      if (dead || steps.length >= MAX_STEPS) return;
+      name = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+      if (!name || (steps.length && steps[steps.length - 1][0] === name && name === 'menu')) return;
+      steps.push([name, secs]); quiet = 0; soon();
+    }
+
+    const busy = () => { quiet = 0; if (!steps.some(s => s[0] === 'touch')) step('touch'); };
+    const opts = { capture: true, passive: true };
+    addEventListener('pointerdown', () => { held = true; busy(); }, opts);
+    addEventListener('keydown', busy, opts);
+    addEventListener('pointermove', () => { quiet = 0; }, opts);
+    for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, () => { held = false; }, opts);
+    setInterval(() => {
+      if (dead || document.hidden || (!held && ++quiet > IDLE)) return;
+      secs++;
+      if (secs % (secs < 300 ? 30 : 60) === 0) send();     // now and then, in case the last message never leaves
+    }, 1000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+    addEventListener('pagehide', send);
+    soon();
+    return { step, stop() { dead = true; }, on: true };
+  };
+})();
+// </playlog>
+const PLAYLOG = makePlayLog({ game: 'grassroutes', version: '2026-12-27', site: window.__PORTAL || '', prefix: 'lmg3d_', lang: LANG,
+  fresh: (() => { try { return !localStorage.getItem('lmg_seenHowTo') && !localStorage.getItem(CAREER_KEY) && !localStorage.getItem('lmg3d_first_day'); } catch (e) { return true; } })() });
+// what this run is called in the play log: the customer's id, or the kind of lawn
+const runName = () => YARD.first ? 'first' : RUN.testDrive ? 'testdrive' : RUN.daily ? 'daily' : RUN.watch ? 'watching' : RUN.secret ? 'secret' : YARD.custom ? 'own-yard' : YARD.id;
 // ---- visitor counter (GoatCounter: no cookies, no personal data) ----
 // Only counts on the real site, so testing on this computer doesn't add to the numbers. Never on game sites
 // (CrazyGames, Newgrounds...: they keep their own statistics). (The itch.io page still counts: it shows this site in a window.)
 // track('name') records an "event" (e.g. someone tapped Feedback); they show on the GoatCounter page.
 const GC = { on: location.hostname === 'grass-routes.pages.dev' && !window.__PORTAL, ready: false, queue: [] };
 function track(name) {
+  if (!/^(perf|freeze|lang|new)-/.test(name)) PLAYLOG.step(name);
   if (!GC.on) return;
   if (!GC.ready) { GC.queue.push(name); return; }
   try { window.goatcounter.count({ path: name, title: name, event: true }); } catch (e) {}
@@ -10043,7 +10122,7 @@ updateCamera(0, true);
 // (If it takes too long, or the browser can't, the game simply starts anyway.)
 {
   let started = false;
-  const start = () => { if (started) return; started = true; portalLoaded(); if (FIRST_VISIT) newPlayerLoaded(); requestAnimationFrame(frame); };
+  const start = () => { if (started) return; started = true; portalLoaded(); PLAYLOG.step('ready'); if (FIRST_VISIT) newPlayerLoaded(); requestAnimationFrame(frame); };
   try {
     // prepare them for the way this phone will really draw (High and Medium draw to a picture in memory first, which needs
     // other shaders), and prepare the see-through walls too, so the game doesn't stutter the first time a house fades

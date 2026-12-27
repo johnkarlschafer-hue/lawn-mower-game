@@ -126,6 +126,13 @@ CG_SAVE = """<script>window.__PORTAL = "crazygames";</script>
 </script>
 """
 
+# The play log (where players stop) is only for places that allow outside counters: John's own sites, itch.io and the town
+# (John, 27 Dec 2026). Every other game site's copy gets the game without it.
+def without_playlog(html):
+    page, n = re.subn(r'// <playlog>.*?// </playlog>', "const makePlayLog = () => ({ step() {}, stop() {}, on: false });   // (left out of this copy)", html, flags=re.S)
+    if n != 1: sys.exit('The <playlog> marks are gone from the game file: update tools/portal_build.py.')
+    return page
+
 def crazygames(site='crazygames', sdk=None):
     """A complete copy of the game for a game site (dist/<site>): the 3D engine is packed in, nothing is downloaded
     from elsewhere. CrazyGames also gets their SDK; other sites just get told which site they are."""
@@ -136,6 +143,7 @@ def crazygames(site='crazygames', sdk=None):
     os.makedirs(out)
     three, shims = fetch('three@' + THREE), fetch('es-module-shims@' + SHIMS)
     html = open(os.path.join(ROOT, 'index-3d.html'), encoding='utf-8').read()
+    if site not in ('itch', 'town'): html = without_playlog(html)
     try:
         packed = bundle(html, three, out)
     except Exception as e:
