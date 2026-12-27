@@ -208,3 +208,4 @@ machines, so run a failed yard again before looking for a bug. `maplehill` and `
 - No Poki exclusive deal for a game that is live elsewhere. App stores come after the web version holds players.
 - John uploads to game sites himself, after playing the build. Claude commits and pushes.
 - **2026-12-26, Spanish (John: Castilian Spanish from the Madrid area, in all games).** The title keeps its English name; in Spanish the small line under it is "Césped a raya" (John chose this, 2026-12-26). In the town, one language choice (`lmg3d_lang`) now counts for every game, Snow Way Out included. The word list for all games is `LANG_ES.md` in the game-kit repo; people keep their English names (Mrs. Peterson), and `dec()` writes 12.5 as 12,5.
+- **2026-12-27, one feedback form for all games (John).** Every game opens this game's Google Form and puts its own name first in "where" (`openFeedback`, and the start-up error note), so the answers sheet shows which game it is about.

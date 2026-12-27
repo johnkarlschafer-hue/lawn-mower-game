@@ -667,7 +667,7 @@
     var es = lang === 'es';
     var detail = (why === 'timeout' ? 'did not start' : 'error') + ': ' + (errs.join(' | ') || 'no error message').slice(0, 400);
     var url = 'https://docs.google.com/forms/d/e/1FAIpQLSfeEc5BrNvS9j3MbIM88R2cvqQOoM163rK8ggISUFYFVKIuSw/viewform?usp=pp_url' +
-      '&entry.2139265917=' + encodeURIComponent('Problem starting the game — ' + detail) +
+      '&entry.2139265917=' + encodeURIComponent('Grass Routes · problem starting the game — ' + detail) +
       '&entry.1663798182=' + encodeURIComponent(navigator.userAgent + ' · ' + screen.width + 'x' + screen.height);
     // count it on GoatCounter too (no personal data: just the kind of problem and the phone/computer system),
     // so John can see failed starts even when nobody presses the button
@@ -8195,7 +8195,8 @@ function startJob(id, paid, lesson = null) {
 }
 
 // a lesson: the helper remembers your route for this yard (only the mowing parts, not the trimming)
-// ---- feedback: a short Google Form. The game fills in where you were and what device you're on. ----
+// ---- feedback: a short Google Form, the same one for all of John's games. The game fills in its own name, where you were
+// and what device you're on. ----
 const FEEDBACK = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSfeEc5BrNvS9j3MbIM88R2cvqQOoM163rK8ggISUFYFVKIuSw/viewform',
                    where: 'entry.2139265917', device: 'entry.1663798182' };
 function openFeedback(where) {
@@ -8203,7 +8204,7 @@ function openFeedback(where) {
   track(TITLE.on ? 'feedback-title-screen' : 'feedback-after-yard');
   const dev = `${isPhone ? 'phone' : 'computer'} · ${innerWidth}×${innerHeight} · ${navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)?.[1] || 'other'}`;
   const q = new URLSearchParams({ usp: 'pp_url' });
-  if (FEEDBACK.where) q.set(FEEDBACK.where, where);
+  if (FEEDBACK.where) q.set(FEEDBACK.where, `Grass Routes · ${where}`);           // the game's name first, so John can tell the games apart
   if (FEEDBACK.device) q.set(FEEDBACK.device, dev);
   window.open(FEEDBACK.url + '?' + q, '_blank', 'noopener');
 }
