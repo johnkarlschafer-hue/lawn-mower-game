@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Play log</title>
+<!-- John's private page: how far players get in each game and where they stop. The numbers come from functions/api/plays.js
+     and only open with the key at the end of John's link (#key=...). Open it with #demo to see it with made-up numbers. -->
+<style>
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; src: url(fonts/BarlowSemiCondensed-Medium.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url(fonts/BarlowSemiCondensed-SemiBold.woff2) format('woff2'); }
+:root { --paper: #f6f1e4; --card: #fffdf6; --ink: #2b2a26; --ink2: #6a665b; --line: #ddd5c1; --bar: #3f7d3a; --track: #e6ead8; --red: #b3372b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.4 'Barlow Semi Condensed', 'Roboto Condensed', system-ui, sans-serif; }
+main { max-width: 780px; margin: 0 auto; padding: 18px 14px 60px; }
+h1 { font-size: 27px; margin: 0 0 10px; } h2 { font-size: 21px; margin: 0 0 2px; }
+p { margin: 0 0 10px; } .small { color: var(--ink2); font-size: 15px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 14px; margin: 12px 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+select { font: inherit; min-height: 44px; padding: 6px 10px; border: 1px solid var(--ink2); border-radius: 5px; background: var(--card); color: var(--ink); max-width: 100%; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; }
+.tile b { display: block; font-size: 29px; line-height: 1.15; font-weight: 600; } .tile span { color: var(--ink2); font-size: 15px; }
+.row { display: grid; grid-template-columns: minmax(105px, 34%) 1fr 48px; gap: 8px; align-items: center; min-height: 34px; padding: 3px 0; }
+.row .track { background: var(--track); height: 16px; border-radius: 0 4px 4px 0; } .row .fill { background: var(--bar); height: 16px; border-radius: 0 4px 4px 0; }
+.row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.row .under { grid-column: 1 / -1; color: var(--ink2); font-size: 15px; margin-top: -4px; }
+.wide { overflow-x: auto; } table { border-collapse: collapse; width: 100%; } th { text-align: left; color: var(--ink2); font-weight: 500; font-size: 15px; }
+th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+td button { font: inherit; background: none; border: 0; padding: 8px 0; color: var(--ink); text-decoration: underline; text-align: left; cursor: pointer; }
+.drop { border-left: 4px solid var(--red); padding-left: 10px; margin: 8px 0 0; }
+.demo { color: var(--red); font-weight: 600; }
+</style>
+</head>
+<body>
+<main id="main"><h1>Play log</h1><p id="msg">Opening the numbers...</p></main>
+<script>
+'use strict';
+const GAMES = { grassroutes: 'Grass Routes', snowwayout: 'Snow Way Out', baleout: 'Bale Out', doughnut: 'Dough Nut', leafme: 'Leaf Me Alone',
+  panerelief: 'Pane Relief', stopmotion: 'Stop Motion', tideseek: 'Tide and Seek', weedit: 'Weed It and Reap' };
+const SITES = { own: 'your own sites', itch: 'itch.io', town: 'the town' };
+// names of the levels, where the game's own short name says too little
+const LEVELS = {
+  '*': { today: "Today's job", daily: 'The daily one', first: 'The first little job', storm: "Today's storm" },
+  grassroutes: { first: 'The first small lawn', testdrive: 'A test drive', watching: 'Watching a helper', secret: 'A secret lawn', 'own-yard': 'Their own yard' },
+  baleout: { field0: "Gran's Paddock", field1: 'Long Field', field2: 'Muddy Bottom', field3: 'Creek Crossing', field4: 'Windy Ridge', field5: 'Counting Sheep', field6: 'Hill Country', field7: 'Frosty Morning', field8: 'The Long Haul' },
+  tideseek: { puddle: 'Puddle Beach', cove: 'Sunny Cove', twins: 'Twin Wave Bay', flats: 'Low Tide Flats', crabs: 'Crab Corner', gulls: 'Gull Rock', storm: 'Stormy Point', moon: 'Moonlight Bay' },
+  stopmotion: { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' },
+  panerelief: { home: "Grandma's Window", cottage: 'Rose Cottage', corner: 'The Corner Shop', parlour: 'Ice Cream Parlour', laundrette: 'The Laundrette', toyshop: 'The Toy Shop', bank: 'The Old Bank', school: 'The School', cinema: 'The Picture House', hotel: 'The Grand Hotel', tower: 'Sky Tower' },
+  snowwayout: { duplex: 'The Lindqvist sisters', rink: 'The skating pond', bell: "Mrs. Bell's paths", hospital: 'The night storm' }
+};
+const FEW = 30;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const levelName = (g, id) => (LEVELS[g] || {})[id] || LEVELS['*'][id] || id.replace(/^day(\d+)$/, 'Day $1').replace(/-rake$/, ' (rake)').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+const mins = (s) => s < 60 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min ' + String(Math.round(s % 60)).padStart(2, '0') + ' s';
+const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
+const middle = (l) => { if (!l.length) return 0; const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const people = (n) => n + (n === 1 ? ' visit' : ' visits');
+
+// where a visit ended: in the middle of a level, after one, in the menu, or before anything started
+function ending(r) {
+  let at = { kind: 'load' };
+  if (!has(r, /^touch$/)) return { kind: has(r, /^(ready|menu|play-)/) ? 'ready' : 'load' };      // (some games start their first level by themselves)
+  for (const [name, t] of r.steps) {
+    const m = /^(play|finish|fail)-(.+)$/.exec(name);
+    if (m) at = { kind: m[1], level: m[2], t };
+    else if (name === 'menu') at = { kind: 'menu', t };
+    else if (name === 'ready' && at.kind === 'load') at = { kind: 'ready', t };
+    else if (name === 'touch' && (at.kind === 'load' || at.kind === 'ready')) at = { kind: 'touch', t };
+  }
+  return at;
+}
+const has = (r, re) => r.steps.some(s => re.test(s[0]));
+const levelsOf = (r, what) => [...new Set(r.steps.map(s => new RegExp('^' + what + '-(.+)$').exec(s[0])).filter(Boolean).map(m => m[1]))];
+
+const state = { days: 30, game: '', site: '', who: '' };
+let data = null, key = '';
+const main = document.getElementById('main');
+
+async function load() {
+  if (location.hash === '#demo') { data = demo(); draw(); return; }
+  const m = /key=([\w-]+)/.exec(location.hash);
+  if (m) { key = m[1]; try { localStorage.setItem('plays_key', key); } catch (e) {} history.replaceState(null, '', location.pathname); }
+  else try { key = localStorage.getItem('plays_key') || ''; } catch (e) {}
+  main.style.opacity = 0.5;
+  let said = '';
+  try {
+    const res = await fetch('/api/plays?days=' + state.days, { headers: { 'x-key': key } });
+    if (res.status === 401) said = 'This page needs the key. Open it with the full link Claude gave you.';
+    else if (!res.ok) said = 'The numbers did not open (' + res.status + '). Try again in a minute.';
+    else { data = await res.json(); for (const r of data.rows) try { r.steps = JSON.parse(r.steps); } catch (e) { r.steps = []; } }
+  } catch (e) { said = 'No connection. Try again in a minute.'; }
+  main.style.opacity = 1;
+  if (said) main.replaceChildren(el('h1', { textContent: 'Play log' }), el('p', { textContent: said })); else draw();
+}
+
+function pick(label, value, options, onpick) {
+  const s = el('select', { ariaLabel: label }, ...options.map(([v, t]) => el('option', { value: v, textContent: t, selected: String(v) === String(value) })));
+  s.addEventListener('change', () => onpick(s.value)); return s;
+}
+function bars(list) {        // [{ name, n, of, under }]
+  const box = el('div');
+  for (const b of list) {
+    const p = b.of ? 100 * b.n / b.of : 0, tip = `${b.name}: ${b.n} of ${b.of}`;
+    const fill = el('div', { className: 'fill' }); fill.style.width = p + '%';
+    box.append(el('div', { className: 'row', title: tip }, el('span', { textContent: b.name }), el('div', { className: 'track' }, fill), el('span', { className: 'num', textContent: pct(b.n, b.of) }),
+      b.under ? el('div', { className: 'under', textContent: b.under }) : null));
+  }
+  return box;
+}
+function table(heads, rows) {
+  return el('div', { className: 'wide' }, el('table', {}, el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { textContent: h, className: i ? 'n' : '' })))),
+    el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map((c, i) => el('td', { className: i ? 'n' : '' }, c)))))));
+}
+const tile = (value, label) => el('div', { className: 'tile' }, el('b', { textContent: value }), el('span', { textContent: label }));
+const card = (title, note, ...kids) => el('section', {}, el('h2', { textContent: title }), note ? el('p', { className: 'small', textContent: note }) : null, ...kids);
+
+function draw() {
+  const rows = data.rows.filter(r => (!state.site || r.site === state.site) && (!state.who || (state.who === 'new' ? !r.seen : r.seen)) && (!state.game || r.game === state.game));
+  const set = (k) => (v) => { state[k] = v; k === 'days' && location.hash !== '#demo' ? load() : draw(); };
+  const out = [el('h1', { textContent: 'Play log' })];
+  if (location.hash === '#demo') out.push(el('p', { className: 'demo', textContent: 'Made-up numbers, to show what this page looks like.' }));
+  out.push(el('div', { className: 'filters' },
+    pick('Period', state.days, [[1, 'Today'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [365, 'Last year']], v => set('days')(+v)),
+    pick('Game', state.game, [['', 'All games'], ...Object.entries(GAMES)], set('game')),
+    pick('Site', state.site, [['', 'All sites'], ['own', 'Your own sites'], ['itch', 'itch.io'], ['town', 'The town']], set('site')),
+    pick('Players', state.who, [['', 'All players'], ['new', 'First visits only'], ['old', 'Players who came back']], set('who'))));
+  if (data.rows.length >= data.most) out.push(el('p', { className: 'small', textContent: `Only the newest ${data.most} visits are shown.` }));
+  if (!rows.length) out.push(card('Nothing yet', 'No visits match these choices.'));
+  else state.game ? one(out, rows) : all(out, rows);
+  main.replaceChildren(...out);
+}
+
+function all(out, rows) {
+  const list = Object.keys(GAMES).map(g => ({ g, rows: rows.filter(r => r.game === g) })).filter(x => x.rows.length).sort((a, b) => b.rows.length - a.rows.length);
+  out.push(card('All games', 'Tap a game to see where its players stop.', table(['Game', 'Visits', 'Middle play time', 'Finished a level', 'Came back'], list.map(({ g, rows: l }) => {
+    const b = el('button', { textContent: GAMES[g] }); b.addEventListener('click', () => { state.game = g; draw(); scrollTo(0, 0); });
+    return [b, String(l.length), mins(middle(l.map(r => r.secs))), pct(l.filter(r => has(r, /^finish-/)).length, l.length), pct(l.filter(r => r.seen).length, l.length)];
+  }))));
+  sites(out, rows);
+}
+
+function one(out, rows) {
+  const g = state.game, n = rows.length, secs = rows.map(r => r.secs);
+  out.push(card(GAMES[g], n < FEW ? `Only ${people(n)} so far. Don't read patterns into this yet: wait for about ${FEW}.` : '', el('div', { className: 'tiles' },
+    tile(String(n), 'visits'), tile(mins(middle(secs)), 'middle play time (half play longer)'), tile(mins(secs.reduce((a, b) => a + b, 0) / n), 'average play time'),
+    tile(pct(rows.filter(r => r.seen).length, n), 'of visits are by players who came back'))));
+
+  // the first steps, one after the other
+  const started = rows.map(r => has(r, /^touch$/) ? levelsOf(r, 'play').length : 0), done = rows.map(r => levelsOf(r, 'finish').length);
+  const count = (l, k) => l.filter(v => v >= k).length;
+  const steps = [['Opened the game', n], ['Game finished loading', rows.filter(r => has(r, /^(ready|menu|play-)/)).length], ['Touched something', rows.filter(r => has(r, /^touch$/)).length],
+    ['Started a level', count(started, 1)], ['Finished a level', count(done, 1)], ['Started a second one', count(started, 2)], ['Finished two', count(done, 2)], ['Finished four', count(done, 4)]];
+  let worst = null;
+  for (let i = 1; i < steps.length; i++) { const lost = steps[i - 1][1] - steps[i][1]; if (lost > 0 && (!worst || lost > worst.lost)) worst = { lost, from: steps[i - 1], to: steps[i] }; }
+  out.push(card('How far they get', 'Of all visits, how many reached each step.', bars(steps.map(([name, k]) => ({ name, n: k, of: n }))),
+    worst && n >= FEW ? el('p', { className: 'drop', textContent: `Biggest loss: ${worst.lost} of the ${worst.from[1]} visits that got to "${worst.from[0]}" never got to "${worst.to[0]}".` }) : null));
+
+  const marks = [[10, '10 seconds'], [30, '30 seconds'], [60, '1 minute'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes'], [600, '10 minutes'], [1200, '20 minutes']];
+  out.push(card('Still playing after', 'Only time really spent playing counts.', bars(marks.map(([s, name]) => ({ name, n: secs.filter(v => v >= s).length, of: n })))));
+
+  // where the visits ended
+  const ends = new Map();
+  for (const r of rows) {
+    const e = ending(r), k = e.kind + (e.level || '');
+    if (!ends.has(k)) ends.set(k, { e, n: 0, into: [] });
+    const x = ends.get(k); x.n++; if (e.kind === 'play') x.into.push(r.secs - e.t);
+  }
+  const say = { load: () => 'While it was loading', ready: () => 'Before touching anything', touch: () => 'Before starting a level', menu: () => 'In the menu',
+    play: (l) => 'In the middle of ' + l, finish: (l) => 'After finishing ' + l, fail: (l) => 'After failing ' + l };
+  out.push(card('Where they stop', 'The last place each visit got to.', bars([...ends.values()].sort((a, b) => b.n - a.n).slice(0, 12).map(x => ({
+    name: say[x.e.kind](x.e.level ? levelName(g, x.e.level) : ''), n: x.n, of: n,
+    under: x.into.length ? `half of them left within ${mins(middle(x.into))} of starting it` : '' })))));
+
+  // level by level
+  const lv = new Map();
+  for (const r of rows) {
+    const p = levelsOf(r, 'play'), f = levelsOf(r, 'finish'), e = ending(r);
+    for (const id of new Set([...p, ...f])) {
+      if (!lv.has(id)) lv.set(id, { started: 0, done: 0, quit: 0 });
+      const x = lv.get(id); x.started++; if (f.includes(id)) x.done++; if (e.kind === 'play' && e.level === id) x.quit++;
+    }
+  }
+  if (lv.size) out.push(card('Level by level', '', table(['Level', 'Visits', 'Finished it', 'Stopped in it'], [...lv].sort((a, b) => b[1].started - a[1].started).map(([id, x]) => [levelName(g, id), String(x.started), pct(x.done, x.started), pct(x.quit, x.started)]))));
+  sites(out, rows);
+}
+
+function sites(out, rows) {
+  const by = (k, names) => { const m = {}; for (const r of rows) { const v = r[k] || '?'; (m[v] = m[v] || []).push(r); }
+    return Object.entries(m).sort((a, b) => b[1].length - a[1].length).map(([v, l]) => [names[v] || v, String(l.length), mins(middle(l.map(r => r.secs)))]); };
+  out.push(card('Where and how they play', '', table(['Played on', 'Visits', 'Middle play time'], [...by('site', SITES), ...by('device', { phone: 'phone or tablet', computer: 'computer' }), ...by('lang', { en: 'in English', es: 'in Spanish' })])),
+    el('p', { className: 'small', textContent: 'CrazyGames, Playgama, Y8 and Newgrounds are not in here. Those copies count nothing, so look at the numbers the site itself gives you.' }));
+}
+
+function demo() {
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, rows = [];
+  const lists = { grassroutes: ['first', 'grandpa', 'peterson', 'alvarez', 'kowalski'], baleout: ['field0', 'field1', 'field2', 'field3', 'field4'], snowwayout: ['first', 'grandpa', 'novak', 'church', 'shop'] };
+  for (const g in lists) for (let i = 0; i < (g === 'snowwayout' ? 22 : 140); i++) {
+    const steps = [['ready', 0]]; let t = Math.round(2 + rnd() * 6);
+    if (rnd() > 0.08) { steps.push(['touch', t]); for (const l of lists[g]) { if (rnd() < 0.08) break; steps.push(['play-' + l, t]); if (rnd() < 0.27) { t += Math.round(rnd() * 70); break; } t += Math.round(35 + rnd() * 90); steps.push(['finish-' + l, t]); if (rnd() < 0.15) break; t += 6; } }
+    rows.push({ day: 0, at: 0, game: g, site: rnd() < 0.6 ? 'itch' : 'own', device: rnd() < 0.5 ? 'phone' : 'computer', lang: rnd() < 0.8 ? 'en' : 'es', seen: rnd() < 0.2 ? 1 : 0, since: 0, secs: t, steps });
+  }
+  return { today: 0, days: 30, most: 5000, rows };
+}
+load();
+</script>
+</body>
+</html>

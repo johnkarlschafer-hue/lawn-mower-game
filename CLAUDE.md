@@ -17,6 +17,7 @@ Live at **https://grass-routes.pages.dev/** (Cloudflare Pages, deploys automatic
 | `index.html` | Only a redirect to `index-3d.html` (keeps the link-preview tags). |
 | `fonts/` | Self-hosted fonts (woff2) + their OFL licences. No Google Fonts calls. |
 | `functions/api/daily.js` | The Daily Yard board (a Cloudflare Pages Function with a D1 database bound as `DB`). Names are made up by the game (`BOARD_WORDS`), so players never type anything. Each result keeps its score parts, for tuning the lawn score with real players. |
+| `functions/api/plays.js`, `plays.html` | The play log for all of John's games: how far players get and where they stop. See `HANDOFF.md`, section 1. |
 | `sw.js` | Offline helper (service worker): game files network-first, three.js cache-first. Bump `CACHE` only if something gets stuck. |
 | `manifest.json`, `icon-*.png`, `preview.jpg` | "Add to Home Screen" and the WhatsApp/social preview card. |
 | `old-2d.html` | The first 2D Phaser version. Kept for history; not used. |

@@ -132,6 +132,8 @@ Choices made while working on the game, newest first, with the reason. Dates are
 - **Top bar on small phones:** the mower and trimmer buttons show only their icon below 900 px wide. In
   Spanish at 667 px the labels ran into the clock.
 
+- 2026-12-27 **One play log for all games, on our own server** (John: "something inside the game, and we take it out when it's not allowed"). GoatCounter only counts separate events, so it can't say where a visit ended. This one keeps the steps of a visit together, uses the Cloudflare database Grass Routes already has, costs nothing, and John reads it on one page (`plays.html`).
+
 ## Later (not built)
 
 - Nose and tail collision for the riding mowers (see above).
