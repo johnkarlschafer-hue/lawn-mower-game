@@ -4,6 +4,13 @@ Choices made while working on the game, newest first, with the reason. Dates are
 
 ## Decisions
 
+### 2026-12-30: pictures can't go missing
+
+- John's Android phone emptied a picture of Pane Relief while it was being painted: a house was gone. The pictures here (grass, roofs, walls, sky) had the same risk.
+  `canvas2d` now paints in ordinary memory, where the phone can't lose them. Only the mini-map stays on the graphics chip (`live = true`), because it is painted on while you mow.
+- If a live one is lost while you play, the game saves, reloads and carries on (`GFX.recover`), at most once a minute. Before, that only happened when you came back from another app.
+- Not confirmed on a real phone.
+
 ### 2026-12-25: the bug hunt (John: "keep testing until they're finished")
 
 - **Sound on iPhones:** Safari can report the sound as `interrupted`, not only `suspended`, and then the old check never switched it back on.
