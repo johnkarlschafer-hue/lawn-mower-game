@@ -1835,10 +1835,13 @@ function seeded(seed) {
 // Phones (Android Chrome especially) can wipe the game's pictures from memory while you're in another app.
 // Then the grass, the mini-map and the lighting come back dark or blank. We notice it and quietly reload,
 // carrying on exactly where you were (the same way "Continue" works).
-const GFX = { lost: false };
-const canvas2d = (w, h) => {
+const GFX = { lost: false, recover: null };
+// Pictures are painted in ordinary memory, where the phone can't lose them halfway (30 Dec 2026: Pane Relief lost a whole house that way).
+// live = one that is painted on while you play: it stays on the graphics chip, which is faster, and if it is lost the game reloads by itself.
+const canvas2d = (w, h, live = false) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.addEventListener('contextlost', () => { GFX.lost = true; });
+  if (!live) c.getContext('2d', { willReadFrequently: true });
+  c.addEventListener('contextlost', () => { GFX.lost = true; if (GFX.recover) GFX.recover(); });
   return c;
 };
 
@@ -5337,9 +5340,9 @@ let routeLine = null;
 //  MINIMAP (the old overhead view, in the corner)
 // =====================================================================
 const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
-const miniLawn = canvas2d(YARD_W, YARD_H), mlctx = miniLawn.getContext('2d');
-const miniGhost = canvas2d(YARD_W, YARD_H), mgctx = miniGhost.getContext('2d');
-const miniStatic = canvas2d(YARD_W, YARD_H);
+const miniLawn = canvas2d(YARD_W, YARD_H, true), mlctx = miniLawn.getContext('2d');
+const miniGhost = canvas2d(YARD_W, YARD_H, true), mgctx = miniGhost.getContext('2d');
+const miniStatic = canvas2d(YARD_W, YARD_H, true);
 let miniK = 1;   // bigger yards: draw the arrows and dots bigger so they're still easy to see
 const uncutMini = canvas2d(TILE_W, TILE_H);
 uncutMini.getContext('2d').drawImage(uncutCanvas, 0, 0, TILE_W, TILE_H);
@@ -10103,19 +10106,22 @@ try {
 // coming back to the game: were the pictures wiped? (some phones don't say so, so also check one picture is still there)
 function gfxWiped() {
   if (GFX.lost) return true;
-  try { return uncutCanvas.getContext('2d').getImageData(4, 4, 1, 1).data[3] === 0; } catch (e) { return false; }
+  try { return mlctx.getImageData(4, 4, 1, 1).data[3] === 0; } catch (e) { return false; }
 }
-document.addEventListener('visibilitychange', () => {
+GFX.recover = () => {
   if (document.visibilityState !== 'visible') return;
   setTimeout(() => {
     if (!gfxWiped()) return;
+    // (never twice within a minute, so a phone that keeps losing pictures isn't stuck reloading)
+    try { if (Date.now() - (+sessionStorage.getItem('lmg3d_gfxreload') || 0) < 60000) return; sessionStorage.setItem('lmg3d_gfxreload', Date.now()); } catch (e) {}
     track('gfx-reload');
     const playing = G.started && !G.finished && !G.inHub;
     if (playing) saveRun();
     if (!TITLE.on) try { sessionStorage.setItem(playing && savedRun() ? 'lmg3d_autoresume' : 'lmg3d_autoplay', '1'); } catch (e) {}
     location.reload();
   }, 300);
-});
+};
+document.addEventListener('visibilitychange', GFX.recover);
 updateCamera(0, true);
 // Prepare (compile) the 3D shaders before the first picture, in the background where the browser can do it on
 // other processor cores. Without this, the first frame freezes the phone for a few seconds while it compiles them.
