@@ -38,8 +38,8 @@ td button { font: inherit; background: none; border: 0; padding: 8px 0; color: v
 <script>
 'use strict';
 const GAMES = { grassroutes: 'Grass Routes', snowwayout: 'Snow Way Out', baleout: 'Bale Out', doughnut: 'Dough Nut', leafme: 'Leaf Me Alone',
-  panerelief: 'Pane Relief', stopmotion: 'Stop Motion', tideseek: 'Tide and Seek', weedit: 'Weed It and Reap' };
-const SITES = { own: 'your own sites', itch: 'itch.io', town: 'the town' };
+  panerelief: 'Pane Relief', stopmotion: 'Stop Motion', tideseek: 'Tide and Seek', weedit: 'Weed It and Reap', hauntedhouse: 'The Haunted House' };
+const SITES = { own: 'your own sites', itch: 'itch.io', town: 'the town', copy: 'a downloaded copy', other: "somebody else's site" };
 // names of the levels, where the game's own short name says too little
 const LEVELS = {
   '*': { today: "Today's job", daily: 'The daily one', first: 'The first little job', storm: "Today's storm" },
@@ -48,8 +48,17 @@ const LEVELS = {
   tideseek: { puddle: 'Puddle Beach', cove: 'Sunny Cove', twins: 'Twin Wave Bay', flats: 'Low Tide Flats', crabs: 'Crab Corner', gulls: 'Gull Rock', storm: 'Stormy Point', moon: 'Moonlight Bay' },
   stopmotion: { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' },
   panerelief: { home: "Grandma's Window", cottage: 'Rose Cottage', corner: 'The Corner Shop', parlour: 'Ice Cream Parlour', laundrette: 'The Laundrette', toyshop: 'The Toy Shop', bank: 'The Old Bank', school: 'The School', cinema: 'The Picture House', hotel: 'The Grand Hotel', tower: 'Sky Tower' },
-  snowwayout: { duplex: 'The Lindqvist sisters', rink: 'The skating pond', bell: "Mrs. Bell's paths", hospital: 'The night storm' }
+  snowwayout: { duplex: 'The Lindqvist sisters', rink: 'The skating pond', bell: "Mrs. Bell's paths", hospital: 'The night storm' },
+  hauntedhouse: { hall: 'Front hall', tower: 'Tower',
+    parlour: 'Ubuntu: Parlour', gallery: 'Ubuntu: Portrait gallery', study: 'Ubuntu: Study', dark: 'Ubuntu: Darkroom', draw: 'Ubuntu: Drawing room', shop: 'Ubuntu: Village shop', boiler: 'Ubuntu: Boiler room',
+    reception: 'Mint: Reception', ballroom: 'Mint: Ballroom', corridor: 'Mint: Corridor', 'luggage-room': 'Mint: Luggage room', 'dressing-room': 'Mint: Dressing room', 'gift-shop': 'Mint: Gift shop', 'clock-room': 'Mint: Clock room',
+    newsroom: 'Fedora: Newsroom', 'layout-room': 'Fedora: Layout room', 'back-stairs': 'Fedora: Back stairs', 'wire-room': 'Fedora: Wire room', morgue: 'Fedora: Morgue', stockroom: 'Fedora: Stockroom', 'press-room': 'Fedora: Press room',
+    'arch-library': 'Arch: Library', 'arch-slab': 'Arch: Slab', 'arch-sewing': 'Arch: Sewing room', 'arch-organs': 'Arch: Organ store', 'arch-skull': 'Arch: Skull', 'arch-lightning': 'Arch: Lightning room', 'arch-parcels': 'Arch: Parcel room', 'arch-infirmary': 'Arch: Infirmary',
+    foyer: 'Omarchy: Foyer', mosaic: 'Omarchy: Mosaic hall', lantern: 'Omarchy: Lantern room', 'wing-attic': 'Omarchy: Attic', stairwells: 'Omarchy: Stairwells', pantry: 'Omarchy: Pantry', wardrobe: 'Omarchy: Wardrobe', workbench: 'Omarchy: Workbench' }
 };
+// a game whose levels have another name, and one whose first level is long enough to follow lesson by lesson (its steps did-NAME)
+const PLACE = { hauntedhouse: 'room' };
+const LESSONS = { hauntedhouse: { level: 'hall', title: 'The Front hall, lesson by lesson', list: [['ls', 'ls: look around'], ['cat', 'cat: read a note'], ['pwd', 'pwd: where am I'], ['cd', 'cd: walk to a room'], ['tab', 'Tab finishes a name'], ['mv', 'mv: take something'], ['ls-a', 'ls -a: find the hidden key']] } };
 const FEW = 30;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const levelName = (g, id) => (LEVELS[g] || {})[id] || LEVELS['*'][id] || id.replace(/^day(\d+)$/, 'Day $1').replace(/-rake$/, ' (rake)').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
@@ -124,7 +133,7 @@ function draw() {
   out.push(el('div', { className: 'filters' },
     pick('Period', state.days, [[1, 'Today'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [365, 'Last year']], v => set('days')(+v)),
     pick('Game', state.game, [['', 'All games'], ...Object.entries(GAMES)], set('game')),
-    pick('Site', state.site, [['', 'All sites'], ['own', 'Your own sites'], ['itch', 'itch.io'], ['town', 'The town']], set('site')),
+    pick('Site', state.site, [['', 'All sites'], ['own', 'Your own sites'], ['itch', 'itch.io'], ['town', 'The town'], ['copy', 'Downloaded copies'], ['other', "Other people's sites"]], set('site')),
     pick('Players', state.who, [['', 'All players'], ['new', 'First visits only'], ['old', 'Players who came back']], set('who'))));
   if (data.rows.length >= data.most) out.push(el('p', { className: 'small', textContent: `Only the newest ${data.most} visits are shown.` }));
   if (!rows.length) out.push(card('Nothing yet', 'No visits match these choices.'));
@@ -142,7 +151,7 @@ function all(out, rows) {
 }
 
 function one(out, rows) {
-  const g = state.game, n = rows.length, secs = rows.map(r => r.secs);
+  const g = state.game, place = PLACE[g] || 'level', n = rows.length, secs = rows.map(r => r.secs);
   out.push(card(GAMES[g], n < FEW ? `Only ${people(n)} so far. Don't read patterns into this yet: wait for about ${FEW}.` : '', el('div', { className: 'tiles' },
     tile(String(n), 'visits'), tile(mins(middle(secs)), 'middle play time (half play longer)'), tile(mins(secs.reduce((a, b) => a + b, 0) / n), 'average play time'),
     tile(pct(rows.filter(r => r.seen).length, n), 'of visits are by players who came back'))));
@@ -151,7 +160,7 @@ function one(out, rows) {
   const started = rows.map(r => has(r, /^touch$/) ? levelsOf(r, 'play').length : 0), done = rows.map(r => levelsOf(r, 'finish').length);
   const count = (l, k) => l.filter(v => v >= k).length;
   const steps = [['Opened the game', n], ['Game finished loading', rows.filter(r => has(r, /^(ready|menu|play-)/)).length], ['Touched something', rows.filter(r => has(r, /^touch$/)).length],
-    ['Started a level', count(started, 1)], ['Finished a level', count(done, 1)], ['Started a second one', count(started, 2)], ['Finished two', count(done, 2)], ['Finished four', count(done, 4)]];
+    ['Started a ' + place, count(started, 1)], ['Finished a ' + place, count(done, 1)], ['Started a second one', count(started, 2)], ['Finished two', count(done, 2)], ['Finished four', count(done, 4)]];
   let worst = null;
   for (let i = 1; i < steps.length; i++) { const lost = steps[i - 1][1] - steps[i][1]; if (lost > 0 && (!worst || lost > worst.lost)) worst = { lost, from: steps[i - 1], to: steps[i] }; }
   out.push(card('How far they get', 'Of all visits, how many reached each step.', bars(steps.map(([name, k]) => ({ name, n: k, of: n }))),
@@ -167,11 +176,16 @@ function one(out, rows) {
     if (!ends.has(k)) ends.set(k, { e, n: 0, into: [] });
     const x = ends.get(k); x.n++; if (e.kind === 'play') x.into.push(r.secs - e.t);
   }
-  const say = { load: () => 'While it was loading', ready: () => 'Before touching anything', touch: () => 'Before starting a level', menu: () => 'In the menu',
+  const say = { load: () => 'While it was loading', ready: () => 'Before touching anything', touch: () => 'Before starting a ' + place, menu: () => 'In the menu',
     play: (l) => 'In the middle of ' + l, finish: (l) => 'After finishing ' + l, fail: (l) => 'After failing ' + l };
   out.push(card('Where they stop', 'The last place each visit got to.', bars([...ends.values()].sort((a, b) => b.n - a.n).slice(0, 12).map(x => ({
     name: say[x.e.kind](x.e.level ? levelName(g, x.e.level) : ''), n: x.n, of: n,
     under: x.into.length ? `half of them left within ${mins(middle(x.into))} of starting it` : '' })))));
+
+  // lesson by lesson. Only first visits: whoever comes back did the early lessons another day
+  const ls = LESSONS[g], pupils = ls ? rows.filter(r => !r.seen && levelsOf(r, 'play').includes(ls.level)) : [];
+  if (pupils.length) out.push(card(ls.title, `Of the ${people(pupils.length)} by new players who began it.`, bars([...ls.list.map(([id, name]) => ({ name, n: pupils.filter(r => r.steps.some(s => s[0] === 'did-' + id)).length, of: pupils.length })),
+    { name: 'Finished the hall', n: pupils.filter(r => levelsOf(r, 'finish').includes(ls.level)).length, of: pupils.length }])));
 
   // level by level
   const lv = new Map();
@@ -182,7 +196,7 @@ function one(out, rows) {
       const x = lv.get(id); x.started++; if (f.includes(id)) x.done++; if (e.kind === 'play' && e.level === id) x.quit++;
     }
   }
-  if (lv.size) out.push(card('Level by level', '', table(['Level', 'Visits', 'Finished it', 'Stopped in it'], [...lv].sort((a, b) => b[1].started - a[1].started).map(([id, x]) => [levelName(g, id), String(x.started), pct(x.done, x.started), pct(x.quit, x.started)]))));
+  if (lv.size) out.push(card(place === 'room' ? 'Room by room' : 'Level by level', '', table([place === 'room' ? 'Room' : 'Level', 'Visits', 'Finished it', 'Stopped in it'], [...lv].sort((a, b) => b[1].started - a[1].started).map(([id, x]) => [levelName(g, id), String(x.started), pct(x.done, x.started), pct(x.quit, x.started)]))));
   sites(out, rows);
 }
 
@@ -200,6 +214,13 @@ function demo() {
     const steps = [['ready', 0]]; let t = Math.round(2 + rnd() * 6);
     if (rnd() > 0.08) { steps.push(['touch', t]); for (const l of lists[g]) { if (rnd() < 0.08) break; steps.push(['play-' + l, t]); if (rnd() < 0.27) { t += Math.round(rnd() * 70); break; } t += Math.round(35 + rnd() * 90); steps.push(['finish-' + l, t]); if (rnd() < 0.15) break; t += 6; } }
     rows.push({ day: 0, at: 0, game: g, site: rnd() < 0.6 ? 'itch' : 'own', device: rnd() < 0.5 ? 'phone' : 'computer', lang: rnd() < 0.8 ? 'en' : 'es', seen: rnd() < 0.2 ? 1 : 0, since: 0, secs: t, steps });
+  }
+  for (let i = 0; i < 90; i++) {       // the Haunted House: seven lessons, then rooms
+    const steps = [['ready', 0]]; let t = 4;
+    if (rnd() > 0.1) { steps.push(['touch', t], ['play-hall', t]); let on = true;
+      for (const l of ['ls', 'cat', 'pwd', 'cd', 'tab', 'mv', 'ls-a']) { if (rnd() < 0.1) { on = false; break; } t += Math.round(30 + rnd() * 120); steps.push(['did-' + l, t]); }
+      if (on) for (const l of ['hall', 'tower', 'foyer', 'mosaic']) { if (l !== 'hall') steps.push(['play-' + l, t]); if (rnd() < 0.25) { t += Math.round(20 + rnd() * 300); break; } t += Math.round(200 + rnd() * 500); steps.push(['finish-' + l, t]); } }
+    rows.push({ day: 0, at: 0, game: 'hauntedhouse', site: ['own', 'itch', 'copy', 'other'][Math.floor(rnd() * 4)], device: 'computer', lang: rnd() < 0.8 ? 'en' : 'es', seen: 0, since: 0, secs: t, steps });
   }
   return { today: 0, days: 30, most: 5000, rows };
 }
