@@ -1,7 +1,7 @@
 // The play log: how far players get in each of John's games, and where they stop.
 // A Cloudflare Pages Function, runs on grass-routes.pages.dev/api/plays, in the same D1 database as the Daily Yard board (DB).
 //
-//   POST /api/plays   one visit, sent again as it goes on (kit/playlog.js in the 2D games, the <playlog> part here and in Snow Way Out)
+//   POST /api/plays   one visit, sent again as it goes on (kit/playlog.js in the 2D games, the <playlog> part here and in Snow Way Out, js/playlog.js in the Haunted House)
 //   GET  /api/plays?days=30   with the header "x-key": everything, for the page plays.html
 //
 // What is kept: the game, the site, phone or computer, the language, first visit or not, seconds played, and the steps.
@@ -14,9 +14,11 @@
 // To try it: npx wrangler pages dev . --d1 DB=local-board --binding PLAYS_TEST=1   (then localhost may send too)
 
 const KEY_PRINT = '0edbbb5cdccfa8a1b61ed06ad16df1a5b98da96b406af926aa4f512462aa28e6';
-const GAMES = ['grassroutes', 'snowwayout', 'baleout', 'doughnut', 'leafme', 'panerelief', 'stopmotion', 'tideseek', 'weedit'];
-const SITES = ['own', 'itch', 'town'];
+const GAMES = ['grassroutes', 'snowwayout', 'baleout', 'doughnut', 'leafme', 'panerelief', 'stopmotion', 'tideseek', 'weedit', 'hauntedhouse'];
+const SITES = ['own', 'itch', 'town', 'copy', 'other'];      // copy: a downloaded one, opened as a file; other: somebody else's site
 const FROM = [/^https:\/\/[a-z0-9-]+\.pages\.dev$/, /^https:\/\/[a-z0-9-]+\.johnkarlschafer\.workers\.dev$/, /^https:\/\/[a-z0-9.-]+\.itch\.zone$/];
+// The Haunted House will be open source, so it is counted wherever people put it: any https site, or a file on somebody's computer (its origin is the word null).
+const ANYWHERE = ['hauntedhouse'], ANY = /^(https:\/\/[^/]+|null)$/;
 const PER_DAY = 25000, MOST = 5000, KEEP_DAYS = 400;
 
 let ready = false;
@@ -44,7 +46,8 @@ export async function onRequest({ request, env }) {
   try {
     if (request.method === 'POST') {
       const from = request.headers.get('origin') || '';
-      if (!env.PLAYS_TEST && !FROM.some(r => r.test(from))) return answer({ error: 'Not from here' }, 403);
+      const known = !!env.PLAYS_TEST || FROM.some(r => r.test(from));
+      if (!known && !ANY.test(from)) return answer({ error: 'Not from here' }, 403);
       const text = await request.text();
       if (text.length > 8000) return answer({ error: 'Too big' }, 413);
       let r; try { r = JSON.parse(text); } catch (e) { return answer({ error: 'Not JSON' }, 400); }
@@ -54,6 +57,7 @@ export async function onRequest({ request, env }) {
         && Array.isArray(r.steps) && r.steps.length <= 80
         && r.steps.every(s => Array.isArray(s) && s.length === 2 && typeof s[0] === 'string' && /^[a-z0-9-]{1,40}$/.test(s[0]) && int(s[1], 0, 86400));
       if (!ok) return answer({ error: 'That does not look right' }, 400);
+      if (!known && !ANYWHERE.includes(r.g)) return answer({ error: 'Not from here' }, 403);
       await setup(db);
       const c = await db.prepare(`INSERT INTO plays_count (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n`).bind(today, PER_DAY).first();
       if (!c) return answer({ error: 'Enough for today' }, 429);
